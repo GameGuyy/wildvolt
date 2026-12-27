@@ -318,7 +318,7 @@ export function drawProps(gl, program, kept, placed, view, eye, reach, stats) {
       const dx = balls[g * 4] - eye[0];
       const dz = balls[g * 4 + 2] - eye[2];
       const far = Math.sqrt(dx * dx + dz * dz);
-      if (far > end + 100 || !inSight(view, balls[g * 4], balls[g * 4 + 1] + 10, balls[g * 4 + 2], kind.end > 700 ? 130 : 95)) continue;
+      if (far > end + 100 || !inSight(view, balls, g * 4, 10, kind.end > 700 ? 130 : 95)) continue;
       for (let k = starts[g]; k < starts[g + 1]; k++) {
         const from = k * PLACE_FLOATS;
         const x = places[from] - eye[0];

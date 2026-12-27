@@ -8,6 +8,8 @@ import { record } from './music.js';
 const GEARS = [0, 0.17, 0.33, 0.5, 0.67, 0.84, 1.02, 1.5];
 const SMOOTH = 0.05;
 
+const glide = (now, param, value, time = SMOOTH) => param.setTargetAtTime(value, now, time);
+
 export class Sound {
   constructor(game, settings) {
     this.game = game;
@@ -172,25 +174,24 @@ export class Sound {
     turns *= 1.9;
     const load = car.braking || car.crashed > 0 ? 0.4 : now < this.shifting ? 0.35 : 1;
     const loud = quiet ? 0 : 1;
-    const to = (param, value, time = SMOOTH) => param.setTargetAtTime(value, now, time);
-    to(this.low.source.playbackRate, turns);
-    to(this.high.source.playbackRate, turns);
+    glide(now, this.low.source.playbackRate, turns);
+    glide(now, this.high.source.playbackRate, turns);
     const high = clamp(turns / 1.9 - 0.35, 0, 1);
-    to(this.low.volume.gain, loud * (0.34 - high * 0.2) * (0.55 + load * 0.45));
-    to(this.high.volume.gain, loud * (0.05 + high * 0.24) * load);
-    to(this.high.filter.frequency, 700 + 3600 * high * load);
-    to(this.low.filter.frequency, 500 + 1100 * load);
-    to(this.wind.volume.gain, loud * share * share * 0.16 * (car.air ? 1.8 : 1));
-    to(this.wind.filter.frequency, 350 + share * 900);
-    to(this.flame.volume.gain, loud * (car.burst ? 0.16 + car.burst * 0.07 : car.pad > 0 ? 0.1 : 0), 0.08);
-    to(this.flame.filter.frequency, 500 + car.burst * 420, 0.1);
+    glide(now, this.low.volume.gain, loud * (0.34 - high * 0.2) * (0.55 + load * 0.45));
+    glide(now, this.high.volume.gain, loud * (0.05 + high * 0.24) * load);
+    glide(now, this.high.filter.frequency, 700 + 3600 * high * load);
+    glide(now, this.low.filter.frequency, 500 + 1100 * load);
+    glide(now, this.wind.volume.gain, loud * share * share * 0.16 * (car.air ? 1.8 : 1));
+    glide(now, this.wind.filter.frequency, 350 + share * 900);
+    glide(now, this.flame.volume.gain, loud * (car.burst ? 0.16 + car.burst * 0.07 : car.pad > 0 ? 0.1 : 0), 0.08);
+    glide(now, this.flame.filter.frequency, 500 + car.burst * 420, 0.1);
     const slip = car.air || car.crashed > 0 ? 0 : car.drift ? 0.75 : car.braking && car.speed > 12 ? 0.4 : clamp(Math.abs(car.steer) - 0.75, 0, 0.25) * 0.7 * share;
-    to(this.tyres.volume.gain, loud * slip * 0.15, 0.07);
-    to(this.tyres.source.playbackRate, 0.8 + share * 0.3 + Math.abs(car.slide) * 0.18);
-    to(this.scrape.volume.gain, loud * (car.wallRest > 0 ? 0.13 : 0), 0.04);
-    to(this.other.volume.gain, loud * rival * rival * 0.15);
-    to(this.other.source.playbackRate, turns * 0.93 + 0.06);
-    if (this.pan) to(this.pan.pan, side);
+    glide(now, this.tyres.volume.gain, loud * slip * 0.15, 0.07);
+    glide(now, this.tyres.source.playbackRate, 0.8 + share * 0.3 + Math.abs(car.slide) * 0.18);
+    glide(now, this.scrape.volume.gain, loud * (car.wallRest > 0 ? 0.13 : 0), 0.04);
+    glide(now, this.other.volume.gain, loud * rival * rival * 0.15);
+    glide(now, this.other.source.playbackRate, turns * 0.93 + 0.06);
+    if (this.pan) glide(now, this.pan.pan, side);
   }
 
   // ---- Music ----

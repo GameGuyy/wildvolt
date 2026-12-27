@@ -59,7 +59,7 @@ void main() {
     float edge = 1. - max(dot(v, vUp), 0.);
     edge *= edge;
     c *= 1. - .45 * wet;
-    c += mirrorUp(r, 2.) * (edge * edge * .85 + .03 + .05 * uSunCol.a) * wet;
+    c += min(mirrorUp(r, 2.), vec3(.62, .58, .54)) * (edge * edge * .85 + .03 + .05 * uSunCol.a) * wet;
   }
   float snow = uLine.a * smoothstep(.62, 1.05, abs(across) + (t.b - .5) * .35 + (t.r - .55) * .3);
   c = mix(c, vec3(.80, .85, .92) * light, snow * .85);
@@ -342,8 +342,9 @@ function drawRuns(gl, mesh, starts, road, view, eye, reach, stats) {
     let now = -1;
     if (c < chunks) {
       const n = c * 4;
-      const far = Math.hypot(balls[n] - eye[0], balls[n + 1] - eye[1], balls[n + 2] - eye[2]);
-      if (far < reach && inSight(view, balls[n], balls[n + 1], balls[n + 2], balls[n + 3])) now = far < CLOSE ? 0 : 1;
+      const x = balls[n] - eye[0]; const y = balls[n + 1] - eye[1]; const z = balls[n + 2] - eye[2];
+      const far = Math.sqrt(x * x + y * y + z * z);
+      if (far < reach && inSight(view, balls, n, 0, balls[n + 3])) now = far < CLOSE ? 0 : 1;
     }
     if (now === level) continue;
     if (level >= 0) {
@@ -396,7 +397,7 @@ export function drawGround(gl, programs, world, air, paved, view, stats) {
   let from = 0;
   let count = 0;
   for (let i = 0; i <= blocks.length; i += 6) {
-    const seen = i < blocks.length && inSight(view, blocks[i + 2], blocks[i + 3], blocks[i + 4], blocks[i + 5]);
+    const seen = i < blocks.length && inSight(view, blocks, i + 2, 0, blocks[i + 5]);
     if (seen) { if (!count) from = blocks[i]; count += blocks[i + 1]; continue; }
     if (!count) continue;
     gl.drawElements(gl.TRIANGLES, count, mesh.type, from * 2);

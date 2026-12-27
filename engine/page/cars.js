@@ -212,7 +212,8 @@ export function drawCars(gl, programs, garage, wheels, views, detail, stats) {
     if (view.far < detail * 6) addWheels(near ? wheels.near : wheels.far, car, view);
   }
   gl.useProgram(programs.wheel.program);
-  for (const kind of [wheels.near, wheels.far]) {
+  for (let far = 0; far < 2; far++) {
+    const kind = far ? wheels.far : wheels.near;
     if (!kind.count) continue;
     send(gl, kind, kind.count * WHEEL_FLOATS);
     gl.bindVertexArray(kind.mesh.vao);
