@@ -5,7 +5,7 @@ import { isTall, Layout, openMiddle, placeParts, reachOf, unitFor } from '../ui/
 import { dialMiddle, iconOf, inkOf, needleAngle, shapesOf } from '../ui/paint.mjs';
 import { startScreen } from '../ui/parts.mjs';
 import { marks } from '../ui/skin.mjs';
-import { paletteOf, PLAIN } from '../ui/style.mjs';
+import { paletteOf, PLAIN, typeOf } from '../ui/style.mjs';
 import { comeIn } from './motion.js';
 
 const $ = (id) => document.getElementById(id);
@@ -54,7 +54,7 @@ export class Screens {
     this.shown = new Map(); // name: { build, press, el, placed, kept }
     this.glow = '#35e0ff';
     this.p = paletteOf(style, this.glow);
-    document.body.dataset.motion = style.motion;
+    Object.assign(document.body.dataset, { motion: style.motion, surface: style.surface });
     addEventListener('resize', () => this.again());
     // The letters are in the file, but the browser takes a moment to read them.
     this.lettered = style.letters === 'none' ? Promise.resolve() : Promise.all(['wv-display', 'wv-text'].map((name) => document.fonts.load(`20px ${name}`))).catch(() => {}).then(() => { widths = new Map(); this.again(); });
@@ -76,6 +76,12 @@ export class Screens {
   about(name) {
     const [w, h] = [innerWidth, innerHeight];
     return { style: this.style, p: this.p, w, h, tall: isTall(w, h), unit: unitFor(w, h), arrange: this.asked[name]?.arrange, places: this.asked[name]?.usual ?? {} };
+  }
+
+  /** Gives `el`, which is no part of a screen, the letters of a kind of text, of at least so many px. */
+  letter(el, type, least = 0) {
+    const { px, face, track, caps } = typeOf(this.style, type);
+    Object.assign(el.style, { font: `${Math.max(least, px * unitFor(innerWidth, innerHeight)).toFixed(1)}px/1 ${FAMILY[face]}`, letterSpacing: `${track}em`, textTransform: caps ? 'uppercase' : '' });
   }
 
   /** What a phone keeps for its camera: [top, right, bottom, left]. */

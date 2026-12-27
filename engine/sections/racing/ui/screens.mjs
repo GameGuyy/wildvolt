@@ -139,7 +139,7 @@ export function playingScreen(ctx, now, places = {}) {
     paper: () => ({ ...row([say(String(now.place), 'place', { id: 'placeNo', sample: '8', tight: true }), say(`/${now.cars}`, 'item', { id: 'placeAll', sample: '/8', align2: 'end' })], { skin: 'tag', w: 82, h: 58, justify: 'center', gap: 2, pad: [0, 6, 4, 6] }), tilt: -4 }),
     ']surface:paper': 0,
     '[surface:metal': 0,
-    metal: () => tag([say(String(now.place), 'name', { id: 'placeNo', sample: '8', ink: 'accentInk' }), say(`/${now.cars}`, 'button', { id: 'placeAll', sample: '/8' })], { h: 46, pad: [0, 18] }),
+    metal: () => tag([say(String(now.place), 'number', { id: 'placeNo', sample: '8', ink: 'accentInk' }), say(`/${now.cars}`, 'button', { id: 'placeAll', sample: '/8' })], { h: 46, pad: [0, 18] }),
     ']surface:metal': 0,
   }[surface];
   const small = (id, text, sample) => ({

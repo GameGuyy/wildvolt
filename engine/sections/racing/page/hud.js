@@ -3,7 +3,6 @@
 import { Callouts } from '../../../core/page/callouts.js';
 import { stay } from '../../../core/page/motion.js';
 import { setBar, setNeedle } from '../../../core/page/screens.js';
-import { LETTERS } from '../../../core/ui/style.mjs';
 import { KMH, NITRO_MIN, PERFECT_FROM, PERFECT_TO } from '../rules/sim.mjs';
 import { outline } from '../ui/outline.mjs';
 import { clockText, playingScreen } from '../ui/screens.mjs';
@@ -25,7 +24,6 @@ export class Hud extends Callouts {
   /** Builds the screen, or puts it in its places again, and finds the parts that change. A game may have turned some off. */
   draw() {
     this.screens.draw('playing', (about) => {
-      document.documentElement.style.setProperty('--flash', about.unit * LETTERS[about.style.letters].display[1]);
       this.about = about;
       this.at = null;
       return playingScreen(about, this.now, this.places);
@@ -39,6 +37,8 @@ export class Hud extends Callouts {
     this.words.hint = $('hintBox');
     // Words that flash up stand clear of the hint.
     const [, y, , h] = this.screens.boxOf('hud', 'hint');
+    this.screens.letter(this.words.say, 'said', 28);
+    this.screens.letter(this.words.big, 'count');
     this.words.say.style.top = `${y + h + 8}px`;
     this.words.big.style.top = `${Math.max(y + h, innerHeight * 0.26)}px`;
   }

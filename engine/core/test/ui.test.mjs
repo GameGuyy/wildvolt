@@ -8,7 +8,7 @@ import { missingIn, widthOf, writeFont } from '../kit/letters.mjs';
 import { drawScreen, placeScreen, screenFindings, SIZES } from '../kit/screens.mjs';
 import { isTall, Layout, placeParts, SWIPE, unitFor } from '../ui/layout.mjs';
 import { button, col, placedAs, say } from '../ui/parts.mjs';
-import { contrast, LETTERS, paletteOf, PLAIN, READABLE, wholeStyle } from '../ui/style.mjs';
+import { contrast, LETTERS, paletteOf, PLAIN, READABLE, typeOf, wholeStyle } from '../ui/style.mjs';
 
 const STYLE = { ...PLAIN, letters: 'narrow' };
 const place = (parts, [w, h] = SIZES.wide, style = STYLE, safe) => placeParts(new Layout(style, unitFor(w, h), measurer(fontsFor(style))), parts, { w, h, safe });
@@ -204,4 +204,13 @@ describe('findings', () => {
       assert.equal(isTall(...size), size[1] > size[0]);
     }
   });
+});
+
+test('words over a game are never in the thinner of two fonts', () => {
+  const face = (letters, type) => typeOf({ ...PLAIN, letters }, type).face;
+  for (const type of ['said', 'number']) {
+    assert.deepEqual(['narrow', 'round', 'stencil', 'hand', 'none'].map((letters) => face(letters, type)), Array(5).fill('display'));
+    assert.deepEqual(['wide', 'thin'].map((letters) => face(letters, type)), ['text', 'text']);
+  }
+  assert.equal(face('wide', 'title'), 'display');
 });

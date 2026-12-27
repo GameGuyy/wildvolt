@@ -34,21 +34,21 @@ export const PLAIN = {
 
 /**
  * For each word: the two fonts, one for what is large or matters and one for the rest, how large they look beside the
- * others, and how far apart their signs stand, in parts of their size. A game's file holds only its own: see onlyUsed in
- * core/fill.mjs.
+ * others, and how far apart their signs stand, in parts of their size. `strong` is the font that stands out over a game,
+ * where that is not the first. A game's file holds only its own: see onlyUsed in core/fill.mjs.
  */
 export const LETTERS = {
   '[letters:narrow': 0,
   narrow: { display: ['narrow', 1.04, 0.002], text: ['narrow text', 1.08, 0.008] },
   ']letters:narrow': 0,
   '[letters:wide': 0,
-  wide: { display: ['wide', 0.7, 0.01], text: ['wide text', 0.92, 0.004] },
+  wide: { display: ['wide', 0.7, 0.01], text: ['wide text', 0.92, 0.004], strong: 'text' },
   ']letters:wide': 0,
   '[letters:round': 0,
   round: { display: ['round', 0.92, 0], text: ['round text', 0.94, 0.004] },
   ']letters:round': 0,
   '[letters:thin': 0,
-  thin: { display: ['thin', 1, 0.03], text: ['thin text', 1, 0.02] },
+  thin: { display: ['thin', 1, 0.03], text: ['thin text', 1, 0.02], strong: 'text' },
   ']letters:thin': 0,
   '[letters:stencil': 0,
   stencil: { display: ['stencil', 0.86, 0.01], text: ['narrow text', 1.08, 0.01] },
@@ -64,17 +64,18 @@ export function fontsOf({ letters, slant }) {
   return { display: { name: display[0], leans: slant && Boolean(display[0]) }, text: { name: text[0], leans: false } };
 }
 
-/** Kinds of text: [size, which font]. `caps` lists those that a surface writes in capitals. */
+/** Kinds of text: [size, which font: display, text, or the stronger of the two]. `caps` lists those that a surface writes in capitals. */
 const TYPES = {
   title: [52, 'display'], name: [30, 'display'], head: [28, 'display'], item: [21, 'display'], main: [25, 'display'], huge: [92, 'display'],
-  count: [124, 'display'], said: [31, 'display'], place: [48, 'display'], speed: [36, 'display'],
+  count: [118, 'display'], said: [31, 'strong'], number: [34, 'strong'], place: [48, 'display'], speed: [36, 'display'],
   button: [17, 'text'], body: [16, 'text'], note: [14, 'text'], small: [13, 'text'],
 };
-const CAPS = { glass: ['title', 'name', 'main'], paper: [], metal: ['title', 'name', 'main', 'small'] };
+const CAPS = { glass: ['title', 'name', 'main'], paper: [], metal: ['title', 'name', 'main', 'small', 'said'] };
 
 /** { px, face, track, caps } of a kind of text, before the size of the screen. */
 export function typeOf(style, type) {
-  const [size, face] = TYPES[type];
+  const [size, kind] = TYPES[type];
+  const face = kind === 'strong' ? LETTERS[style.letters].strong ?? 'display' : kind;
   const [, scale, track] = LETTERS[style.letters][face];
   const caps = CAPS[style.surface].includes(type);
   return { px: size * scale, face, track: track + (caps && style.surface === 'metal' ? 0.04 : 0), caps };
