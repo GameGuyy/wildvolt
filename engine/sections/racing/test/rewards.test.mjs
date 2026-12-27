@@ -280,6 +280,13 @@ test('a goal that the author names is taken, or the one that came instead is tol
   assert.ok(told.text.endsWith(`The kit chose ${kind}. Write goal: ${kind}, or leave the line out.`), told.text);
 });
 
+test('the goal to beat the main rival, in a race where that one does not start, is told with the reason', () => {
+  const { game: other, problems: [told, ...more] } = compile(changed('level: 0.3', 'goal: beat_rival, level: 0.3'));
+  const { kind } = other.races[1].goals[0];
+  assert.deepEqual([more, told.level], [[], 'warn']);
+  assert.ok(told.text.includes(`: the main rival, "Vex", does not start in it. That one always starts in the first race, in every third race after it and in the last. The kit chose ${kind}. Write goal: ${kind}, or leave the line out.`), told.text);
+});
+
 test('there is always one main rival, who comes back, and everybody has a name and a mood', () => {
   const people = game.rivals;
   assert.equal(people.length, 8);

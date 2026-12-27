@@ -4,7 +4,7 @@ import {
   LOOK, MUSIC, Reader, colour, compileWith, fill, fillOrUsual, isMark, name, named, namedBlocks, number, onlyBlock, quote,
   readBlocks, scopeOf, shown, suggest, word, yesNo,
 } from '../../../core/lang.mjs';
-import { MOODS } from './cast.mjs';
+import { MOODS, castFor } from './cast.mjs';
 import { COINS, FLAMES, GOALS, LONGEST, PAINTS, SAYS, addRewards, castOf } from './plan.mjs';
 import { roadFor } from './sim.mjs';
 
@@ -375,7 +375,10 @@ function assemble(blocks, reportIn, fine, kept) {
     game.races = made.race.map(({ value }) => ({ ...value }));
     addRewards(game, money, kept, (index, kind, other) => {
       const { block, value } = made.race[index];
-      reportIn(block.file, block.lines.goal, `The goal ${kind} does not fit race ${quote(value.name)}: the careful driver cannot meet it. The kit chose ${other}. Write goal: ${other}, or leave the line out.`, 'warn', { scope: 'game' });
+      const { name } = game.rivals.find(({ main }) => main);
+      const absent = kind === 'beat_rival' && !castFor(game, index).some((i) => game.rivals[i].main);
+      const why = absent ? `the main rival, ${quote(name)}, does not start in it. That one always starts in the first race, in every third race after it and in the last` : 'the careful driver cannot meet it';
+      reportIn(block.file, block.lines.goal, `The goal ${kind} does not fit race ${quote(value.name)}: ${why}. The kit chose ${other}. Write goal: ${other}, or leave the line out.`, 'warn', { scope: 'game' });
     });
   }
   return game;
