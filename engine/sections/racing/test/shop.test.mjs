@@ -101,6 +101,14 @@ test('what was bought goes with the line to copy, and an old line gives no coins
   assert.deepEqual(shopOf(game, keys, { ...mine, purse }).filter(({ owned }) => owned).map(({ id }) => id), ['flame.1', 'smoke.1']);
 });
 
+test('what was bought for the last coin is in the line to copy', () => {
+  const progress = saves.emptyProgress(game);
+  progress.purse.coins = 300;
+  assert.ok(get(progress, 'flame.1'));
+  const { purse } = saves.fromLine(saves.toLine(progress, ID), ID, game);
+  assert.deepEqual([purse.coins, purse.goods, purse.flame], [0, 1, 1]);
+});
+
 test('stored nonsense gives nothing for free, and what is not owned is not worn', () => {
   const clean = (purse) => saves.clean({ purse }, game).purse;
   for (const goods of ['x', null, {}, -1, NaN]) assert.equal(clean({ goods }).goods, 0);

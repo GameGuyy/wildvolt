@@ -138,7 +138,7 @@ export function packPurse({ coins, steps, paint, goals, again, misses, wins, due
     return `${key}.${(goals[key] ?? 0) + 4 * (paid[key] ?? 0)}.${stars}.${Math.round(best * 1000).toString(36)}.${misses[`${key}.1`] ?? 0}${misses[`${key}.2`] ?? 0}`;
   });
   const bought = LINES.map((line) => steps[line]).join('');
-  if (!coins && !races.length && !Number(bought)) return '';
+  if (!coins && !races.length && !Number(bought) && !goods) return '';
   return [`${coins.toString(36)}.${bought}.${paint || '0.0'}.${duel.met}.${duel.won}.${wins}.${duel.beat}.${goods.toString(36)}.${flame}.${smoke}`, ...races].join('_');
 }
 
