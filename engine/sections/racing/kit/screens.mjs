@@ -1,11 +1,12 @@
 // The screens of a racing game, with an example of what a player has, over pictures of its own first race.
 import { clamp } from '../../../core/maths.mjs';
-import { drawScreen, placeScreen, screenFindings, screenSheet, SIZES } from '../../../core/kit/screens.mjs';
+import { drawScreen, JUDGED, placeScreen, screenFindings, screenSheet, SIZES } from '../../../core/kit/screens.mjs';
 import { openMiddle } from '../../../core/ui/layout.mjs';
 import { pauseScreen, settingsScreen, startScreen } from '../../../core/ui/parts.mjs';
 import { Chase } from '../page/chase.js';
 import { frameAt } from '../rules/track.mjs';
 import { outline } from '../ui/outline.mjs';
+import { HINTS } from '../ui/playing.mjs';
 import { finishScreen, menuFacts, menuScreen, playingScreen } from '../ui/screens.mjs';
 import { roadOf } from './playtest.mjs';
 import { Scene } from './scene.mjs';
@@ -32,9 +33,11 @@ export function buildersOf(game, longest, have = { stars: Math.min(7, game.races
   return {
     start: (about) => startScreen(about, { title: game.title }),
     menu: (about) => menuScreen(about, { ...menuFacts(game, car, race, have), track: roadOf(game, game.races[race]).track }, game.screens.menu.places),
-    playing: (about) => playingScreen(about, { place: 2, cars, lap: game.races[0].laps > 1 ? `Lap 1/${game.races[0].laps}` : 'Sprint', clock: '0:41.7', speed: Math.round(game.cars[0].speed * 0.94), nitro: 0.62, track, dots, hint: 'Hold Drift while you steer. Drifting fills your nitro.' }, game.screens.playing.places),
+    playing: (about) => playingScreen(about, { place: 2, cars, lap: game.races[0].laps > 1 ? `Lap 1/${game.races[0].laps}` : 'Sprint', clock: '0:41.7', speed: Math.round(game.cars[0].speed * 0.94), nitro: 0.62, track, dots, hint: HINTS.drift }, game.screens.playing.places),
     pause: (about) => pauseScreen(about, { home: 'Garage' }),
-    finish: (about) => finishScreen(about, { place: 1, seconds: 78.95, stars: 3, race: game.races[race].name, news: ['New best time!'], hasNext: true, podium: [{ me: true }, { name: rival }, { name: game.cars[Math.min(1, game.cars.length - 1)].name }] }),
+    finish: (about) => finishScreen(about, longest
+      ? { place: 5, seconds: 108.95, stars: 0, race: game.races[race].name, news: ['New best time!'], hasNext: true, podium: [...[1, 2, 3].map((place) => ({ place, name: game.cars[car].name })), { place: 5, me: true }] }
+      : { place: 1, seconds: 78.95, stars: 3, race: game.races[race].name, news: ['New best time!'], hasNext: true, podium: [{ me: true, place: 1 }, { name: rival, place: 2 }, { place: 3, name: game.cars[Math.min(1, game.cars.length - 1)].name }] }),
     settings: (about) => settingsScreen(about, { rows: [
       { key: 'sound', text: 'Sound', on: true }, { key: 'music', text: 'Music', on: true }, { key: 'vibration', text: 'Vibration', on: true }, { key: 'calm', text: 'Less movement', on: false },
       { key: 'steering', text: 'Steering', value: 'buttons', names: { buttons: 'Buttons', drag: 'Drag', tilt: 'Tilt' } },
@@ -43,28 +46,32 @@ export function buildersOf(game, longest, have = { stars: Math.min(7, game.races
 }
 
 const glowOf = (game) => game.looks[game.tracks.find(({ name }) => name === game.races[0].track).look].glow;
-const placed = (game, builders, size) => Object.entries(builders).map(([name, build]) => placeScreen(game, name, build, SIZES[size], glowOf(game)));
+const placed = (game, builders, size) => Object.entries(builders).map(([name, build]) => placeScreen(game, name, build, size, glowOf(game)));
 
-/** Where the player's own car is while racing, in parts of the screen. */
-const CAR = { wide: { what: 'the player\'s car', box: [0.42, 0.5, 0.16, 0.2] }, tall: { what: 'the player\'s car', box: [0.3, 0.53, 0.4, 0.17] } };
+/** The line of the game that a finding is about, in words. `key` is as in screenFindings. */
+function lineOf(key, find) {
+  const [type, name, part] = key.split(' ');
+  const rest = key.slice(type.length + 1);
+  const { file, line } = type === 'style' ? find.at('style', '', name) : type === 'screen' ? find.at('screen', name, part) : find.at(type, type === 'game' ? '' : rest);
+  if (file) return `${JSON.stringify(file)} line ${line}`;
+  return type === 'style' ? `add a line "${name}: ..." to a style block` : `add a block: screen ${name} { ... }`;
+}
 
-/** What is wrong with the screens: { level, text }[], each with the line to change. `find` is from makeFinder. */
+/** What is wrong with the screens, and what is only told: { findings, notes }, both { level, text }[], each with the line to change. `find` is from makeFinder. */
 export function judgeScreens(game, find) {
   const seen = new Map();
   for (const longest of [false, true]) {
-    const builders = buildersOf(game, longest);
-    for (const size of Object.keys(SIZES)) {
-      for (const screen of placed(game, builders, size)) {
-        for (const { part, key, text } of screenFindings(screen, screen.name === 'playing' ? CAR[size] : null)) seen.set(`${screen.name} ${part} ${text.replace(/ when the phone is held \w+/, '')}`, { screen: screen.name, key, text });
+    for (const size of JUDGED) {
+      for (const screen of placed(game, buildersOf(game, longest), size)) {
+        for (const { part, key, text, note, once } of screenFindings(screen)) {
+          const same = once ?? `${screen.name} ${part} ${text.replace(/ when (the|a small) phone is held \w+/, '')}`;
+          if (!seen.has(same)) seen.set(same, { level: note ? 'NOTE' : 'WARN', text: `Screen ${screen.name}: ${text} -> ${lineOf(key, find)}` });
+        }
       }
     }
   }
-  return [...seen.values()].map(({ screen, key, text }) => {
-    const [type, ...words] = key.split(' ');
-    const { file, line } = type === 'style' ? find.at('style', '', words[0]) : find.at('screen', words[0], words[1]);
-    const where = file ? `${JSON.stringify(file)} line ${line}` : type === 'style' ? `add a line "${words[0]}: ..." to a style block` : `add a block: screen ${words[0]} { ... }`;
-    return { level: 'WARN', text: `Screen ${screen}: ${text} -> ${where}` };
-  });
+  const all = [...seen.values()];
+  return { findings: all.filter(({ level }) => level === 'WARN'), notes: all.filter(({ level }) => level === 'NOTE') };
 }
 
 /** The eye behind a car, where the page's camera settles, also for a phone held upright. */
@@ -101,12 +108,13 @@ function behind(game, scene, track, middle, kind, [w, h], fine) {
 
 /** The six screens for one way to hold the phone, side by side: { png, about, whole }. Less fine with little time. */
 function drawScreens(game, size, until) {
-  const fine = until - Date.now() > 5000 ? 0.8 : 0.4;
+  const left = until - Date.now();
+  const fine = left > 5000 ? 0.8 : left > 1500 ? 0.4 : 0.25;
   const { def, track } = roadOf(game, game.races[0]);
   const scene = new Scene(game, def, track);
   const [w, h] = SIZES[size];
   const pictures = {};
-  const drawn = placed(game, buildersOf(game, false), size).map((screen) => {
+  const drawn = placed(game, buildersOf(game, false), SIZES[size]).map((screen) => {
     const kind = { playing: 'race', pause: 'race', finish: 'end' }[screen.name] ?? 'garage';
     const key = kind !== 'garage' ? kind : screen.name === 'settings' ? 'menu' : screen.name;
     pictures[key] ??= behind(game, scene, track, openMiddle(screen.placed.taken, w, h, kind === 'end' ? 0.5 : 0), kind, [w, h], fine);

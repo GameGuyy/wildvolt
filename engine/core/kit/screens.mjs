@@ -2,23 +2,25 @@
 // wrong with them.
 import { isTall, Layout, placeParts, reachOf, SWIPE, TOUCH, unitFor, walk } from '../ui/layout.mjs';
 import { dialMiddle, iconOf, inkOf, needleAngle, shapesOf } from '../ui/paint.mjs';
-import { bow, circle } from '../ui/skin.mjs';
+import { partOf, poly } from '../ui/lines.mjs';
 import { contrast, paletteOf, READABLE } from '../ui/style.mjs';
 import { Painting } from './draw.mjs';
 import { fontsFor, measurer } from './fonts.mjs';
-import { missingIn } from './letters.mjs';
+import { missingIn, stemOf } from './letters.mjs';
 import { png } from './picture.mjs';
 
 /** The two ways to hold a phone. */
 export const SIZES = { wide: [800, 360], tall: [360, 800] };
+/** What screens are judged on: those, and small phones. */
+export const JUDGED = [...Object.values(SIZES), [667, 320], [360, 640]];
 
 /** Places the parts of one screen: { name, about, shade, placed }. `build` and `asked` are as for the page's Screens. */
 export function placeScreen(game, name, build, [w, h], glow) {
   const { style } = game;
   const asked = game.screens[name];
   const about = { style, p: paletteOf(style, glow), w, h, tall: isTall(w, h), unit: unitFor(w, h), arrange: asked?.arrange, places: asked?.usual ?? {} };
-  const { shade, parts } = build(about);
-  return { name, about, shade, placed: placeParts(new Layout(style, about.unit, measurer(fontsFor(style))), parts, { w, h }) };
+  const { shade, parts, keep } = build(about);
+  return { name, about, shade, keep, placed: placeParts(new Layout(style, about.unit, measurer(fontsFor(style))), parts, { w, h, keep }) };
 }
 
 // ---- Drawing ----
@@ -51,7 +53,7 @@ function drawNode(painting, node, skins, about, fonts) {
     paint(drawn.needle);
     painting.back();
   }
-  if (drawn.ring && node.value > 0.01) paint([{ d: node.value > 0.99 ? circle(w / 2, h / 2, drawn.ring.r) : bow(w / 2, h / 2, drawn.ring.r, -Math.PI / 2, (node.value * 4 - 1) * (Math.PI / 2)), stroke: drawn.ring.full, width: drawn.ring.width }]);
+  if (drawn.ring && node.value > 0.01) paint([{ d: poly(partOf(drawn.ring.line, node.value), true), stroke: drawn.ring.full, width: drawn.ring.width }]);
   node.dots?.({ paint, w, h, about });
   node.kids?.forEach((kid) => drawNode(painting, kid, own, about, fonts));
   if (node.tilt) painting.back();
@@ -111,50 +113,81 @@ export function screenSheet(pictures, columns) {
 // ---- What is wrong ----
 
 const list = (names) => names.map((name) => name.replaceAll('_', ' ')).join(' and ');
+/** Text on the game itself needs strokes of this many points: thinner ones vanish before windows and a crowd. */
+const STROKE = 1.3;
 
 /**
- * What is wrong with one screen: { text, part, key }[], the same words for both ways to hold a phone. `key` is the line
- * of the game that decides about it: 'style accent', 'screen playing speed'. `free`: { what, box: [x, y, w, h] in parts
- * of the screen }, what the player must see and no part may cover.
+ * What is wrong with one screen: { part, key, text, note, once }[], the same words for both ways to hold a phone. `key`
+ * is the line of the game that decides about it: 'style accent', 'screen playing speed', 'game', 'car Comet'. `note`: it
+ * is only told, not wrong. `once`: findings with the same one are the same, on whatever screen.
  */
-export function screenFindings({ name, about, placed }, free = null) {
+export function screenFindings({ name, about, keep, placed }) {
   const found = [];
-  const say = (part, key, text) => found.push({ part, key, text });
-  const { w, h, tall, style } = about;
-  const way = tall ? 'upright' : 'sideways';
-  const fonts = fontsFor(style);
+  const say = (part, key, text, more) => found.push({ part, key, text, ...more });
+  const { w, h, tall } = about;
+  const held = `${Math.min(w, h) < 360 || Math.max(w, h) < 700 ? 'a small phone' : 'the phone'} is held ${tall ? 'upright' : 'sideways'}`;
+  /**
+   * The part whose line can help: of these the one that the author placed, or the one placed in the same column that
+   * has pushed them away from their edge.
+   */
+  const blame = (names) => {
+    const those = placed.parts.filter((part) => names.includes(part.name));
+    const [x, y, pw] = those[0].box;
+    const way = /bottom/.test(String(those[0].place)) ? -1 : 1;
+    const pushing = placed.parts.filter((part) => part.asked && (y - part.box[1]) * way > 0 && part.box[0] < x + pw && x < part.box[0] + part.box[2]);
+    return those.find((part) => part.asked) ?? pushing.sort((a, b) => (b.box[1] - a.box[1]) * way)[0] ?? those[0];
+  };
+  const keyOf = (part) => (part.asked ? `screen ${name} ${part.name}` : `screen ${name}`);
+  /** What can be done about a part that is in the way. */
+  const advice = (part) => (part.wants === 'L' ? `Give ${list([part.name])} the size M, or another place` : part.size === 'S' ? `Give ${list([part.name])} another place` : `Give ${list([part.name])} another place, or the size S`);
+
   for (const { parts, with: other } of placed.clashes) {
-    const asked = placed.parts.filter((part) => parts.includes(part.name) || other.includes(part.name)).filter((part) => part.asked);
-    const blame = asked[0]?.name ?? parts[0];
-    say(blame, `screen ${name} ${blame}`, other.length ? `${list(parts)} and ${list([...new Set(other)])} lie on each other when the phone is held ${way}. Give one of them another place or a smaller size, S` : `${list(parts)} do not fit on the screen when the phone is held ${way}. Move a part to another place, or make it smaller with S`);
+    const part = blame([...parts, ...other]);
+    const what = other.length ? `${list(parts)} and ${list([...new Set(other)])} lie on each other` : `${list(parts)} do${parts.length > 1 ? '' : 'es'} not fit on the screen`;
+    say(part.name, keyOf(part), `${what} when ${held}. ${advice(part)}`);
   }
-  if (free) {
-    const [fx, fy, fw, fh] = free.box.map((v, i) => v * (i % 2 ? h : w));
+  if (keep) {
+    const [fx, fy, fw, fh] = keep.box.map((v, i) => v * (i % 2 ? h : w));
     const over = placed.parts.filter(({ box: [x, y, pw, ph] }) => Math.min(x + pw, fx + fw) - Math.max(x, fx) > fw * 0.3 && Math.min(y + ph, fy + fh) - Math.max(y, fy) > fh * 0.25);
-    if (over.length) say(over[0].name, `screen ${name} ${(over.find((part) => part.asked) ?? over[0]).name}`, `${list(over.map((part) => part.name))} cover${over.length > 1 ? '' : 's'} ${free.what} when the phone is held ${way}. Put ${over.length > 1 ? 'one of them' : 'it'} somewhere else`);
+    if (over.length) {
+      const part = blame(over.map((one) => one.name));
+      say(part.name, keyOf(part), `${list(over.map((one) => one.name))} cover${over.length > 1 ? '' : 's'} ${keep.what} when ${held}. ${advice(part)}`);
+    }
   }
-  const held = placed.parts.filter((part) => part.held);
-  if (held.length === 2) {
-    const [a, b] = held.map((part) => reachOf(part.box, w, h));
-    if (a[0] === b[0]) { const moved = held.find((part) => part.asked) ?? held[0]; say(moved.name, `screen ${name} ${moved.name}`, `${list(held.map((part) => part.name))} are under the same thumb when the phone is held ${way}. Put one at bottom_left and one at bottom_right`); }
+  const pads = placed.parts.filter((part) => part.held);
+  if (pads.length === 2) {
+    const [a, b] = pads.map((part) => reachOf(part.box, w, h));
+    if (a[0] === b[0]) { const moved = pads.find((part) => part.asked) ?? pads[0]; say(moved.name, `screen ${name} ${moved.name}`, `${list(pads.map((part) => part.name))} are under the same thumb when ${held}. Put one at bottom_left and one at bottom_right`); }
   }
   for (const part of placed.parts) {
-    const key = part.asked ? `screen ${name} ${part.name}` : `screen ${name}`;
+    const key = keyOf(part);
     const [bx, by, bw, bh] = part.box;
+    if (part.asked && part.wants && part.size !== part.wants) say(part.name, key, `${list([part.name])} is ${part.wants} but there is only room for ${part.size} when ${held}`, { note: true });
     if (part.held && (bx < SWIPE - 1 || bx + bw > w - SWIPE + 1)) say(part.name, key, `${list([part.name])} is so near the edge that a swipe would leave the game`);
-    if (bx < -1 || by < -1 || bx + bw > w + 1 || by + bh > h + 1) say(part.name, key, `${list([part.name])} is cut off by the edge of the screen when the phone is held ${way}`);
+    if (bx < -1 || by < -1 || bx + bw > w + 1 || by + bh > h + 1) say(part.name, key, `${list([part.name])} is cut off by the edge of the screen when ${held}`);
     for (const [node, above] of walk(part.node)) {
       if (node.hide || above.some((box) => box.hide)) continue;
       if (node.press && (node.box[2] < TOUCH - 0.5 || node.box[3] < TOUCH - 0.5)) say(part.name, key, `the button ${node.press} is smaller than a finger needs (44)`);
-      if (node.text === undefined) continue;
-      const words = JSON.stringify(String(node.text));
-      if (node.cut) say(part.name, node.from ?? key, `${words} is cut off when the phone is held ${way}. Use a shorter text`);
-      const missing = missingIn(fonts[node.look.face], node.said.join(''));
-      if (missing.length) say(part.name, node.from ?? 'style letters', `the letters "${style.letters}" have no ${missing.join(' ')}, as in ${words}. Write it without, or choose other letters`);
-      const { colour, on } = inkOf(node, [...above, node].filter((box) => box.skin), about);
-      const worst = Math.min(...on.map((ground) => contrast(colour, ground)));
-      if (worst < READABLE - 0.02) say(part.name, node.skin === 'main' || above.some((box) => box.skin === 'main') ? 'style accent' : 'style panel', `${words} is hard to read: the contrast is ${worst.toFixed(1)}, and 4.5 is needed. Use a clearly lighter or darker colour`);
+      if (node.text !== undefined) for (const one of textFindings(node, [...above, node].filter((box) => box.skin), about, held)) say(part.name, one.key ?? node.from ?? key, one.text, one);
     }
   }
-  return found;
+  return found.map(({ part, key, text, note, once }) => ({ part, key, text, note, once }));
+}
+
+/** What is wrong with one text: { key, text, note, once }[]. `key` is left out where the text itself is to be changed. */
+function* textFindings(node, skins, about, held) {
+  const { style } = about;
+  const words = JSON.stringify(String(node.text));
+  const font = fontsFor(style)[node.look.face];
+  if (node.cut) yield { text: `${words} is cut off when ${held}. Use a shorter text` };
+  const missing = missingIn(font, node.said.join(''));
+  // All kinds of letters have the same signs, so choosing others would not help.
+  if (missing.length) yield { note: true, once: 'signs', text: `none of the kinds of letters has ${missing.slice(0, 6).join(' ')}, as in ${words}, so the phone shows such a text in letters of its own` };
+  const { colour, on, halo } = inkOf(node, skins, about);
+  const worst = Math.min(...on.map((ground) => contrast(colour, ground)));
+  if (worst < READABLE - 0.02) {
+    const key = skins.some((box) => box.skin === 'main') ? 'style accent' : 'style panel';
+    yield { key, once: key, text: `${words} is hard to read: the contrast is ${(Math.floor(worst * 10) / 10).toFixed(1)}, and 4.5 is needed. Use a clearly lighter or darker colour` };
+  }
+  if (halo && (stemOf(font) / 1000) * node.px < STROKE) yield { key: 'style letters', once: 'stroke', text: `${words} is written so thin that it is lost over the game. Choose other letters: narrow, round or wide` };
 }

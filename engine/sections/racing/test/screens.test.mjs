@@ -96,11 +96,46 @@ test('any part may be off while any other has a place or a size, in every style 
   }
 });
 
+test('the names a game has given are found at their own line, and a colour once', () => {
+  const files2 = files.map(({ name, text }) => ({ name, text: text.replace(/^(car )"Comet"/m, '$1"Comet ★"').replace(/"Comet"/g, '"Comet ★"') }));
+  const { game, problems } = compile(files2);
+  assert.deepEqual(problems.filter(({ level }) => level === 'error'), []);
+  const { findings, notes } = section.screens(game, files2);
+  assert.deepEqual(findings, []);
+  assert.equal(notes.length, 1);
+  const { name, text } = files2.find((file) => /^car "Comet ★"/m.test(file.text));
+  const line = text.split('\n').findIndex((one) => one.startsWith('car "Comet ★"')) + 1;
+  assert.ok(notes[0].text.endsWith(`-> ${JSON.stringify(name)} line ${line}`), notes[0].text);
+});
+
+test('any colours give a game without a finding: the kit takes the ink that can be read', () => {
+  for (const base of Object.keys(STYLES)) for (const panel of ['#7a4fb0', '#808080', '#ff66cc', '#d04040']) {
+    const { game } = made(`style { base: ${base}, panel: ${panel}, accent: ${panel} }`);
+    assert.deepEqual(section.screens(game, files).findings, [], `${base} ${panel}`);
+  }
+});
+
+test('words over the open game are strong enough in every style with all letters', () => {
+  for (const base of Object.keys(STYLES)) for (const letters of ['narrow', 'wide', 'round', 'thin', 'stencil', 'hand']) {
+    const { game } = made(`style { base: ${base}, letters: ${letters} }`);
+    assert.deepEqual(section.screens(game, files).findings, [], `${base} ${letters}`);
+  }
+});
+
+test('large buttons never lie on the car: there they get smaller, and the author is told', () => {
+  for (const base of Object.keys(STYLES)) {
+    const text = `style { base: ${base} }\nscreen playing {\n  buttons: L\n}`;
+    const { findings, notes } = section.screens(made(text).game, withLines(text));
+    assert.deepEqual(findings, [], base);
+    assert.match(notes.map((one) => one.text).join('\n'), /buttons is L but there is only room for [MS] when the phone is held upright -> "style\.wv" line 3/, base);
+  }
+});
+
 test('a bad place is found with its file and line', () => {
-  const text = 'screen playing {\n  buttons: bottom_left\n  map: middle L\n}';
+  const text = 'screen playing {\n  buttons: bottom_left\n  map: bottom L\n  speed: bottom L\n  place: bottom L\n}';
   const found = section.screens(made(text).game, withLines(text)).findings.map((one) => one.text);
   assert.ok(found.some((one) => /same thumb.*-> "style\.wv" line 2$/.test(one)), found.join('\n'));
-  assert.ok(found.some((one) => /cover.* the player's car.*-> "style\.wv" line 3$/.test(one)), found.join('\n'));
+  assert.ok(found.some((one) => /cover.* the player's car.*-> "style\.wv" line [3-5]$/.test(one)), found.join('\n'));
 });
 
 test('the screens are drawn fast, and the same each time', () => {

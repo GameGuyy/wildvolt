@@ -45,7 +45,7 @@ export default {
       },
     }];
   },
-  screens: () => ({ findings: [], pictures: [] }),
+  screens: () => ({ findings: [], notes: [], pictures: [] }),
   unknown: 'how it feels, sounds and runs on the phone, and whether it is fun.',
   page: buildGame,
 };

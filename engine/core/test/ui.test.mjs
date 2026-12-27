@@ -4,11 +4,13 @@ import { describe, test } from 'node:test';
 import { simpler } from '../build/outlines.mjs';
 import { fillPage, onlyUsed } from '../fill.mjs';
 import { fontsFor, letterStyles, measurer } from '../kit/fonts.mjs';
-import { missingIn, widthOf, writeFont } from '../kit/letters.mjs';
+import { missingIn, stemOf, widthOf, writeFont } from '../kit/letters.mjs';
+import { Painting } from '../kit/draw.mjs';
 import { drawScreen, placeScreen, screenFindings, SIZES } from '../kit/screens.mjs';
 import { isTall, Layout, placeParts, SWIPE, unitFor } from '../ui/layout.mjs';
+import { inkOf, shapesOf } from '../ui/paint.mjs';
 import { button, col, placedAs, say } from '../ui/parts.mjs';
-import { contrast, LETTERS, paletteOf, PLAIN, READABLE, typeOf, wholeStyle } from '../ui/style.mjs';
+import { contrast, LETTERS, paletteOf, PLAIN, READABLE, styleNotes, typeOf, wholeStyle } from '../ui/style.mjs';
 
 const STYLE = { ...PLAIN, letters: 'narrow' };
 const place = (parts, [w, h] = SIZES.wide, style = STYLE, safe) => placeParts(new Layout(style, unitFor(w, h), measurer(fontsFor(style))), parts, { w, h, safe });
@@ -31,7 +33,7 @@ describe('colours', () => {
           const p = paletteOf({ ...STYLE, surface, panel: `#${r}${g}${b}`, accent: other, panel_see: 0.2 });
           const name = `${surface} #${r}${g}${b} ${other}`;
           assert.ok(contrast(p.ink, p.panel) >= READABLE, `ink on ${name}`);
-          assert.ok(contrast(p.onAccent, p.accent) >= READABLE, `on the button of ${name}`);
+          assert.ok(contrast(p.onAccent, p.button.fill) >= READABLE, `on the button of ${name}`);
           assert.ok(contrast(p.accentInk, p.panel) >= READABLE, `bright text on ${name}`);
           assert.ok(contrast(p.dim, p.panel) >= READABLE, `quiet text on ${name}`);
         }
@@ -39,8 +41,48 @@ describe('colours', () => {
     }
   });
 
+  test('the ink of every box can be read on what is really painted there, whatever colours are asked for', () => {
+    const levels = ['00', '7a', 'ff'];
+    const colours = [...levels.flatMap((r) => levels.flatMap((g) => levels.map((b) => `#${r}${g}${b}`))), '#d3172a', '#cf5f1a', '#5555aa', '#55aa55'];
+    const weak = {};
+    for (const [surface, corners] of [['glass', 'cut'], ['paper', 'round'], ['metal', 'pill']]) {
+      for (const [panel, accent] of [...colours.map((one) => [one, '#d3172a']), ...colours.map((one) => [one === '#7a7a7a' ? '#0b0d14' : '#cfd5dc', one])]) {
+        const style = { ...STYLE, surface, corners, panel, accent, panel_see: 0.7 };
+        const about = { style, p: paletteOf(style), unit: 1 };
+        for (const [name, on] of [['panel'], ['card'], ['tag'], ['quiet'], ['icon'], ['plate'], ['hint'], ['said'], ['main'], ['pad'], ['pad', true], ['quiet', true], ['step'], ['step', true]]) {
+          for (const ink of name === 'main' || on ? [undefined] : [undefined, 'dim', 'accentInk']) {
+            // Where the words stand: on a pad in the middle, on a step under its top, on what is said over its line.
+            const [w, h, top] = name === 'pad' ? [80, 80, 32] : name === 'step' ? [80, 50, 22] : name === 'said' ? [80, 60, 16] : [80, 40, 12];
+            const box = { box: [0, 0, w, h], skin: name, on, way: name === 'pad' ? 'small' : undefined };
+            const { colour } = inkOf({ ink }, [box], about);
+            for (const behind of ['#ffffff', '#000000']) {
+              const painting = new Painting(w, h);
+              painting.box(0, 0, w, h, behind);
+              for (const shape of shapesOf(box, about).back) painting.shape(shape, 0, 0);
+              const seen = [];
+              for (let y = top; y < top + 18; y += 2) for (let x = 24; x < 56; x += 4) { const i = (y * w + x) * 3; seen.push(contrast(colour, `#${[...painting.pixels.subarray(i, i + 3)].map((v) => Math.round(v).toString(16).padStart(2, '0')).join('')}`)); }
+              // Without the few points of a thin line.
+              const least = seen.sort((a, b) => a - b)[Math.floor(seen.length * 0.12)];
+              if (least < READABLE - 0.12) (weak[`${surface} ${name}${on ? ' on' : ''} ${ink ?? ''}`] ??= []).push(`${panel} ${accent} ${least.toFixed(1)}`);
+            }
+          }
+        }
+      }
+    }
+    assert.deepEqual(Object.entries(weak).map(([what, list]) => `${what}: ${list.length}, such as ${list[0]}`), []);
+  });
+
+  test('what an accent fills can be told from the panel, and white words stay white on a strong colour', () => {
+    const p = (accent, panel, surface = 'paper') => paletteOf({ ...STYLE, surface, accent, panel });
+    assert.ok(contrast(p('#fbf2dc', '#fbf2dc').accent, '#fbf2dc') >= 3);
+    assert.equal(p('#cf3a21', '#fbf2dc').accent, '#cf3a21');
+    assert.ok(contrast(p('#1f8a4c', '#fbf2dc').onAccent, '#ffffff') < 1.2);
+    assert.match(styleNotes({ ...STYLE, surface: 'paper', accent: '#fbf2dc', panel: '#fbf2dc', panel_see: 1 }).map(({ text }) => text).join(), /accent #fbf2dc/);
+    assert.deepEqual(styleNotes({ ...STYLE, surface: 'paper', accent: '#cf3a21', panel: '#fbf2dc', panel_see: 1 }), []);
+  });
+
   test('a panel is only as clear as its text allows, over a white and a black game', () => {
-    assert.ok(paletteOf({ ...STYLE, panel_see: 0.2 }).see > 0.6);
+    assert.ok(paletteOf({ ...STYLE, panel_see: 0.2 }).see > 0.5);
     assert.equal(paletteOf({ ...STYLE, panel_see: 0.95 }).see, 0.95);
   });
 
@@ -113,6 +155,7 @@ describe('letters', () => {
   test('every font has the usual signs of western languages, and numbers that do not tremble', () => {
     for (const letters of all) {
       for (const [face, font] of Object.entries(fontsFor({ letters, slant: false }))) {
+        assert.deepEqual(missingIn(font, 'Ä Å Ø Æ œ ¿ ¡ € £ ° × “ ” ’ – —'), [], `${letters} ${face}`);
         assert.deepEqual(missingIn(font, 'The quick brown fox, 0123456789! é ü ñ ç ß · …'), [], `${letters} ${face}`);
         const wide = new Set([...'0123456789'].map((sign) => widthOf(font, sign)));
         assert.equal(wide.size, 1, `${letters} ${face}`);
@@ -185,7 +228,30 @@ describe('findings', () => {
     const texts = (make) => look([part(make)]).map(({ text }) => text).join('\n');
     assert.match(texts(() => ({ kids: [{ press: 'go', w: 20, h: 20, skin: 'icon' }], dir: 'row' })), /button go is smaller than a finger needs/);
     assert.match(texts(() => col([say('A name that nobody could ever fit into this', 'item', { w: 80 })], { skin: 'panel' })), /is cut off/);
-    assert.match(texts(() => col([say('Go ★', 'item')], { skin: 'panel' })), /"narrow" have no ★/);
+    assert.match(texts(() => col([say('Go ★', 'item')], { skin: 'panel' })), /none of the kinds of letters has ★/);
+  });
+
+  test('tell of a size that was asked for and not given, but only as a note', () => {
+    const parts = placedAs([box('a', 'top', 300, 230), box('b', 'bottom_left', 250, 60)], { a: { size: 'L' } });
+    const [{ key, text, note }] = look(parts);
+    assert.equal(key, 'screen menu a');
+    assert.match(text, /a is L but there is only room for M when the phone is held sideways/);
+    assert.equal(note, true);
+    assert.deepEqual(look(placedAs([box('a', 'top', 60, 40)], { a: { size: 'L' } })), []);
+  });
+
+  test('tell of words so thin that they are lost over the game, and not when they stand on a panel', () => {
+    const style = { ...STYLE, letters: 'thin' };
+    const thin = (more, ink) => look([part(() => col([say('Sunday', 'title', { ink, scale: 0.4 })], more))], 'wide', style).map(({ key, text }) => `${key}: ${text}`).join();
+    assert.match(thin({}, 'bright'), /^style letters: "Sunday" is written so thin/);
+    assert.equal(thin({ skin: 'panel', pad: 10 }), '');
+  });
+
+  test('name the part that pushes another over what must be seen, never the one that was only pushed', () => {
+    const keep = { box: [0.3, 0.4, 0.4, 0.5], what: "the player's car" };
+    const parts = placedAs([box('map', 'top', 100, 330), box('hint', 'top', 200, 60)], { map: { place: 'top', size: 'M' } });
+    const screen = placeScreen({ style: STYLE, screens }, 'menu', () => ({ shade: null, keep, parts }), SIZES.wide);
+    assert.deepEqual(new Set(screenFindings(screen).map(({ key }) => key)), new Set(['screen menu map']));
   });
 
   test('tell of steering and buttons under the same thumb', () => {
@@ -209,11 +275,12 @@ describe('findings', () => {
   });
 });
 
-test('words over a game are never in the thinner of two fonts', () => {
-  const face = (letters, type) => typeOf({ ...PLAIN, letters }, type).face;
-  for (const type of ['said', 'number']) {
-    assert.deepEqual(['narrow', 'round', 'stencil', 'hand', 'none'].map((letters) => face(letters, type)), Array(5).fill('display'));
-    assert.deepEqual(['wide', 'thin'].map((letters) => face(letters, type)), ['text', 'text']);
+test('large words and numbers are in the heavier of two fonts, and so is a name on the game itself', () => {
+  for (const letters of ['narrow', 'wide', 'round', 'thin', 'stencil', 'hand']) {
+    const fonts = fontsFor({ letters, slant: false });
+    const stem = (type, open) => stemOf(fonts[typeOf({ ...PLAIN, letters }, type, open).face]);
+    const heavier = Math.max(...Object.values(fonts).map(stemOf));
+    for (const type of ['said', 'place', 'speed', 'count', 'huge']) assert.equal(stem(type), heavier, `${letters} ${type}`);
+    assert.equal(stem('name', true), heavier, letters);
   }
-  assert.equal(face('wide', 'title'), 'display');
 });

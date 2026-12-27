@@ -114,7 +114,9 @@ function tested(dir, section, { files, game, warnings }) {
     });
     if (Date.now() > TEST_UNTIL) break;
   }
-  return { results, now, findings: results.done ? [...section.judge(game, results, files), ...warnings, ...section.screens(game, files).findings] : null };
+  if (!results.done) return { results, now, findings: null };
+  const { findings, notes, pictures } = section.screens(game, files);
+  return { results, now, findings: [...section.judge(game, results, files), ...warnings, ...findings], notes, screens: pictures };
 }
 
 /** Draws what has changed since the last time and says each picture as soon as its file is there. Gives whether all are whole. */
@@ -289,14 +291,14 @@ const COMMANDS = {
     const wanted = args.join(' ');
     const part = parts.find((name) => name.toLowerCase() === wanted.toLowerCase());
     if (wanted.toLowerCase() === 'screens' && !part) {
-      const { findings, pictures } = section.screens(game, files);
+      const { findings, notes, pictures } = section.screens(game, files);
       if (!pictures.length) throw new Error(`The screens of ${aGame(section.kind)} cannot be drawn alone. Run: ${SELF} play`);
-      await say([`SCREENS of ${q(game.title)}`, ...made.notes, ...findings.map(({ level, text }) => `${level} ${text}`), findings.length ? `${findings.length} open.` : 'Nothing open.'].join('\n'));
+      await say([`SCREENS of ${q(game.title)}`, ...made.notes, ...[...notes, ...findings].map(({ level, text }) => `${level} ${text}`), findings.length ? `${findings.length} open.` : 'Nothing open.'].join('\n'));
       await draw(dir, pictures, say);
       return;
     }
     if (wanted && !part) throw new Error(`There is nothing called ${q(wanted.slice(0, 40))} to look at. Choose one: ${parts.map(q).join(', ')}.`);
-    const { results, findings, now } = tested(dir, section, made);
+    const { results, findings, notes, screens, now } = tested(dir, section, made);
     if (!findings) {
       await say(`Not finished yet: ${section.sofar(game, results)}. These results are kept.`);
       await say(`Go on with the rest by running the same command again: ${SELF} play`);
@@ -309,7 +311,7 @@ const COMMANDS = {
         `PLAYTEST of ${q(game.title)}`,
         ...section.tell(game, results),
         ...made.notes,
-        ...findings.map(({ level, text }) => `${level} ${text}`),
+        ...[...notes, ...findings].map(({ level, text }) => `${level} ${text}`),
         `NOT JUDGED: ${section.unknown}`,
         ...(reminder ? [reminder] : []),
         findings.length
@@ -318,7 +320,7 @@ const COMMANDS = {
       ].join('\n'));
     }
     const pictures = section.pictures(game, results, files, part);
-    if (!part) pictures.splice(-1, 0, ...section.screens(game, files).pictures);
+    if (!part) pictures.splice(-1, 0, ...screens);
     if (await draw(dir, pictures, say)) return;
     // Only advice that gets further: once nothing is left to test, the same command would draw the same again.
     if (now) await say(`This machine is slow, so there was no time for all pictures. ${section.words.tested}: for the rest, run it again: ${SELF} play${part ? ` ${q(part)}` : ''}`);
