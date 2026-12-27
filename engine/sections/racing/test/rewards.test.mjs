@@ -193,6 +193,12 @@ test('the main rival is seen by the player: the name is on the car, and nitro co
   assert.ok(last > finishLine - race.sprint - 60, `the last nitro came at ${last} of ${finishLine}, the last straight is ${race.sprint} long`);
 });
 
+test('rivals have upgrades only against a player who can have them', () => {
+  const filled = (options) => createRace(game, 7, options).cars.slice(1).map(({ driftFill, car }) => driftFill / (0.12 + 0.1 * car.drift));
+  assert.ok(filled({}).every((times) => Math.abs(times - 1) < 1e-9));
+  assert.ok(filled({ steps: NO_STEPS }).every((times) => times > 1.2));
+});
+
 test('steps make the car better and cost nothing when there are none', () => {
   const top = (steps) => createRace(game, 1, { steps }).cars[0].top;
   assert.ok(top({ engine: 1, tyres: 0, nitro: 0 }) > top());

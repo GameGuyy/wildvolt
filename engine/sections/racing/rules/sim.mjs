@@ -164,17 +164,18 @@ export function roadFor(def) {
 
 /**
  * A race on the grid. `steps` are the player's upgrades and `round` is 2 for the second round: both only in a game with
- * rewards, where each race has a `pace` of its own.
+ * rewards, where each race has a `pace` of its own. Where `steps` is not given, nobody in the race has upgrades: a
+ * page without a place to buy them still has races that can be won.
  */
-export function createRace(game, raceIndex, { seed = 1, car: wanted, steps = NO_STEPS, round = 1 } = {}) {
+export function createRace(game, raceIndex, { seed = 1, car: wanted, steps = null, round = 1 } = {}) {
   const def = game.races[raceIndex];
   const track = roadFor(game.tracks.find((t) => t.name === def.track));
   const luck = foldSeed(seed);
   const random = randomFrom(luck * 7919 + raceIndex);
   const player = carFor(game, wanted);
   const total = def.rivals + 1;
-  const top = def.pace ? rivalSpeed(def, topOf(player, steps), round) / KMH : rivalTop(game, def.level, player);
-  const [tyres, nitro] = def.gear?.[round - 1] ?? [0, 0];
+  const top = def.pace ? rivalSpeed(def, topOf(player, steps ?? NO_STEPS), round) / KMH : rivalTop(game, def.level, player);
+  const [tyres, nitro] = (steps && def.gear?.[round - 1]) ?? [0, 0];
   const gear = { engine: 0, tyres, nitro };
   const cast = game.rivals ? castFor(game, raceIndex, round) : [];
 
@@ -184,7 +185,7 @@ export function createRace(game, raceIndex, { seed = 1, car: wanted, steps = NO_
     const row = Math.floor((i === 0 ? total - 1 : i - 1) / 2);
     const side = (i === 0 ? total - 1 : i - 1) % 2 ? 1 : -1;
     const start = { s: 8 + (Math.floor((total - 1) / 2) - row) * 9 + (side < 0 ? 3 : 0), x: side * track.width[8] * 0.2 };
-    if (i === 0) cars.push(makeCar(player, 0, player.speed / KMH, start, steps));
+    if (i === 0) cars.push(makeCar(player, 0, player.speed / KMH, start, steps ?? NO_STEPS));
     else {
       const model = game.cars[(i + Math.floor(random() * game.cars.length)) % game.cars.length];
       const quick = 0.985 + 0.03 * random();
