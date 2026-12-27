@@ -6,6 +6,7 @@ import * as saves from '../page/save.js';
 import { compile } from '../rules/lang.mjs';
 import { COINS, rewardsFor } from '../rules/plan.mjs';
 import { buy, earn, newPurse, noteDuel, paintsOf } from '../rules/purse.mjs';
+import { nextStep } from '../rules/next.mjs';
 import { buyGood, shopOf } from '../rules/shop.mjs';
 import { files, game } from './sample.mjs';
 
@@ -126,6 +127,17 @@ test('an old line gives no coins back either when the author closed the shop in 
   const later = saves.clean(JSON.parse(JSON.stringify(progress)), closed);
   const { purse } = saves.better(later, saves.fromLine(line, ID, closed), closed);
   assert.deepEqual([purse.coins, purse.goods, purse.paid], [5000 - 600 - 1500 - 800, progress.purse.goods, progress.purse.paid]);
+});
+
+test('a paint that was bought is not named as a prize any more', () => {
+  const progress = owner(0, ALL);
+  progress.purse.steps = { engine: 3, tyres: 3, nitro: 3 };
+  for (const race of game.races) saves.noteRace(progress, race, 3, 60, 2);
+  const first = nextStep(game, keys, progress);
+  assert.deepEqual([first.why, first.paint], ['goal', game.paints[0].name]);
+  progress.purse.coins = 800;
+  assert.ok(get(progress, `${keys[0]}.1`));
+  assert.equal(nextStep(game, keys, progress).paint, game.paints[1].name);
 });
 
 test('stored nonsense gives nothing for free, and what is not owned is not worn', () => {

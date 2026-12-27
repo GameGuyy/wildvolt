@@ -56,7 +56,7 @@ export function nextStep(game, keys, progress) {
   }
   const again = keys.findIndex((key) => !starsIn(purse.again, key));
   if (again >= 0) return race(again, 2, 'again');
-  const paint = game.paints.find((each) => !((purse.goals[keys[each.race]] ?? 0) & each.round));
+  const paint = game.paints.find((each) => !(((purse.goals[keys[each.race]] ?? 0) | (purse.paid[keys[each.race]] ?? 0)) & each.round));
   if (paint) return race(paint.race, paint.round, 'goal', { paint: paint.name });
   const less = keys.findIndex((key) => starsIn(races, key) < 3);
   return less >= 0 ? race(less, 1, 'stars') : race(keys.length - 1, 2, 'time');
