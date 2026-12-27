@@ -217,11 +217,19 @@ test('input that is not a list of files is a problem, not a crash', () => {
     assert.ok(found.length > 0 && found.every((p) => typeof p.file === 'string' && typeof p.text === 'string' && p.line >= 1));
   }
   const { problems: found } = compile([{ name: 'game.wv', text: SMALL }, null]);
-  assert.deepEqual(found, [{ file: 'file 2', line: 1, level: 'error', text: 'This file has no text.' }]);
+  assert.deepEqual(found, [{ file: 'file 2', line: 1, level: 'error', text: 'This file has no text.', scope: 'file' }]);
 });
 
 test('windows line ends and a byte mark change nothing', () => {
   const { game: same, problems: found } = compileOne(`\uFEFF${SMALL.replaceAll('\n', '\r\n')}`);
   assert.deepEqual(found, []);
   assert.deepEqual(same, compileOne(SMALL).game);
+});
+
+test('a loop that needs a better way back is marked by a code, and seen in its own file too', () => {
+  const track = 'track "Open" { look: "Far away"\n straight 200\n straight 300 }';
+  const [found] = compile([{ name: 'tracks.wv', text: track }], { alone: true }).problems;
+  assert.deepEqual([found.code, found.line, found.scope], ['loop', 3, 'file']);
+  const [other] = compile([{ name: 'tracks.wv', text: 'track "T" { look: L\n loop: no\n straight 20 }' }], { alone: true }).problems;
+  assert.deepEqual([other.code, other.level], [undefined, 'error']);
 });

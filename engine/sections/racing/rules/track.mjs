@@ -289,9 +289,9 @@ function closeLoop(def, sections, fault) {
   if (!best || added > longest) {
     const sum = Math.round(turning / RADIANS);
     fault(last, `The loop cannot be closed. ${gap} `
-      + `The turns add up to ${Math.abs(sum)} degrees ${sum < 0 ? 'left' : 'right'}; a loop needs about 360, and a figure eight about 0.`);
+      + `The turns add up to ${Math.abs(sum)} degrees ${sum < 0 ? 'left' : 'right'}; a loop needs about 360, and a figure eight about 0.`, 'error', LOOP);
   } else if (added > 450) {
-    fault(last, `The engine had to add ${Math.round(added)} m of plain road to close the loop. Draw more of the way back yourself.`, 'warn');
+    fault(last, `The engine had to add ${Math.round(added)} m of plain road to close the loop. Draw more of the way back yourself.`, 'warn', LOOP);
   }
   return { sections: best ? [...sections, ...best.sections] : sections, added, gap };
 }
@@ -377,10 +377,12 @@ const ONE_PLACE = ['tunnel', 'bridge', 'arches'];
 
 const pieceName = (piece) => `${piece.kind}${piece.side ? ` ${piece.side}` : ''} ${piece.kind === 'turn' ? piece.degrees : Math.round(piece.length)}`;
 
-/** Builds the road of one track. `problems` says in words what is wrong with it; `faults` adds the piece and how bad it is. */
+const LOOP = { code: 'loop' };
+
+/** Builds the road of one track. `problems` says in words what is wrong with it; `faults` adds the piece, how bad it is, and LOOP when a better way back would mend it. */
 export function buildTrack(def) {
   const faults = [];
-  const fault = (piece, text, level = 'error') => faults.push({ piece, level, text });
+  const fault = (piece, text, level = 'error', more = {}) => faults.push({ piece, level, text, ...more });
   const { loop, pieces } = def;
   let sections = sectionsOf(def);
   const drawn = total(sections);
@@ -422,7 +424,7 @@ export function buildTrack(def) {
       const run = Math.round(span.to - span.from);
       fault(Math.max(0, span.piece < 0 ? pieces.length - 1 : span.piece), span.piece < 0
         ? `The last piece ends ${Math.round(Math.abs(piece.climb))} m ${piece.climb < 0 ? 'above' : 'below'} the start line, too much for the ${run} m that close the loop. Climb less, or go down again earlier.`
-        : `This piece climbs ${piece.climb} m in ${run} m, which is too steep. Use at most ${Math.floor(run * MAX_SLOPE / 1.5)}.`);
+        : `This piece climbs ${piece.climb} m in ${run} m, which is too steep. Use at most ${Math.floor(run * MAX_SLOPE / 1.5)}.`, 'error', span.piece < 0 ? LOOP : {});
     }
   }
   if (loop && !added && Math.abs(knots.at(-1).y) > 0.01) {
@@ -549,10 +551,11 @@ function checkRoad(track, def, spans, missed, fault) {
       const { piece } = spans.find((span) => point.s <= span.to) ?? spans.at(-1);
       return { piece, text: piece < 0 ? 'the stretch that closes the loop' : `piece ${piece + 1} (${pieceName(pieces[piece])})` };
     }).sort((a, b) => a.piece - b.piece);
-    fault(Math.max(...names.map((n) => n.piece), 0), names[0].piece < 0 && names[1].piece >= 0
+    const closing = names[0].piece < 0 && names[1].piece >= 0;
+    fault(Math.max(...names.map((n) => n.piece), 0), closing
       ? `The stretch that the engine adds to close the loop meets ${names[1].text}. ${missed} Draw the way back yourself, so that the last piece ends nearer to it.`
       : `The road runs into itself: ${names[1].text} meets ${names[0].text} at the same height. `
-        + `Let one of them climb ${CLEARANCE + 1} or more to make a bridge, or change a turn before it.`);
+        + `Let one of them climb ${CLEARANCE + 1} or more to make a bridge, or change a turn before it.`, 'error', closing ? LOOP : {});
   }
   spans.forEach((span, n) => {
     const piece = pieces[span.piece];

@@ -1,0 +1,399 @@
+// The game language, as far as every section shares it: `.wv` text in, blocks of checked values out, and mistakes that
+// each name a file, a line, what is wrong and the nearest correct word. Which blocks there are, a section decides.
+
+/** What any game may hold. */
+const LIMITS = { files: 40, fileBytes: 200_000, name: 40, problems: 40, problem: 500, fileName: 80 };
+
+// ---- Rules for a value. `usual` is the value when the line is left out; without one the line is needed. ----
+
+export const number = (min, max, usual, whole = false) => ({ type: 'number', min, max, usual, whole });
+export const word = (words, usual) => ({ type: 'word', words, usual });
+export const colour = (usual, orNone = false) => ({ type: 'colour', usual, orNone });
+export const name = (what, usual) => ({ type: 'name', what, usual });
+export const yesNo = (usual) => ({ type: 'yesno', usual });
+
+const NOTES = ['c', 'd', 'e', 'f', 'g', 'a', 'b'].flatMap((n) => [n, `${n}_flat`, `${n}_sharp`]);
+
+/** What the core's sky and light read (core/page/sky.js). A section adds colours of its own. */
+export const LOOK = {
+  time: word(['day', 'dusk', 'night'], 'day'),
+  weather: word(['clear', 'rain', 'dust', 'snow'], 'clear'),
+  sky: colour('#4a90d9'), horizon: colour('#cfe6f5'), sun: colour('#fff1d0'), ground: colour('#5c7a45'),
+  glow: colour('#35e0ff'), fog: number(0, 1, 0.3),
+};
+
+/** What the core's composer reads (core/page/music.js). */
+export const MUSIC = {
+  mood: word(['driving', 'bright', 'dark', 'dreamy', 'fierce'], 'driving'),
+  tempo: number(60, 200, 124),
+  key: word(NOTES.flatMap((n) => [`${n}_major`, `${n}_minor`]), 'd_minor'),
+};
+
+// ---- Words ----
+
+/** Text from the game's own files, short enough to repeat in a mistake. */
+export const cut = (text, most = LIMITS.name) => (text.length > most ? `${text.slice(0, most).replace(/[\uD800-\uDBFF]$/, '')}...` : text);
+export const quote = (text) => `"${cut(text)}"`;
+
+/** How many letters must be changed, added, dropped or swapped to turn one word into the other. */
+function distance(a, b) {
+  let before = [];
+  let last = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    const row = [i];
+    for (let j = 1; j <= b.length; j++) {
+      const same = a[i - 1] === b[j - 1];
+      row[j] = Math.min(last[j] + 1, row[j - 1] + 1, last[j - 1] + (same ? 0 : 1));
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) row[j] = Math.min(row[j], before[j - 2] + 1);
+    }
+    before = last;
+    last = row;
+  }
+  return last[b.length];
+}
+
+/** The nearest correct word as a sentence, or the whole list when nothing is near. */
+export function suggest(wrong, words) {
+  const from = wrong.toLowerCase().slice(0, LIMITS.name);
+  let best = null;
+  let least = Infinity;
+  for (const right of words) {
+    const to = right.toLowerCase();
+    const d = to.startsWith(from) && from.length > 2 ? 0.5 : distance(from, to);
+    if (d < least) [best, least] = [right, d];
+  }
+  const near = best !== null && least <= Math.max(1, Math.min(from.length, best.length) * 0.45);
+  const list = words.slice(0, 24).map((right) => cut(right)).join(', ') + (words.length > 24 ? ', ...' : '');
+  return near ? `Did you mean ${cut(best)}?` : `Use one of: ${list}.`;
+}
+
+const TOKEN = /[ \t]+|\/\/[^\n]*|(\n)|"([^"\n]*)("?)|(#\w*)|(-?(?:\d+\.?\d*|\.\d+))([A-Za-z%°/]*)|([A-Za-z_]\w*)|([{}:,])|([^])/gu;
+
+/** The words of a file. Each token is { type, value, line }; `newline` and `end` are tokens too. */
+function tokenise(text, report) {
+  const tokens = [];
+  let line = 1;
+  const push = (type, value) => tokens.push({ type, value, line });
+  for (const m of text.matchAll(TOKEN)) {
+    const [, newline, string, closed, hash, digits, unit, plain, mark, other] = m;
+    if (newline) {
+      push('newline', 'the end of the line');
+      line++;
+    } else if (string !== undefined) {
+      if (!closed) report(line, `The text ${quote(string)} has no closing ".`);
+      push('string', string);
+    } else if (hash) {
+      if (!/^#[0-9a-f]{6}$/i.test(hash)) report(line, `${quote(hash)} is not a colour. Write # and six of 0-9 or a-f, as in #ff8a4c.`);
+      push('colour', hash.toLowerCase());
+    } else if (digits) {
+      if (unit) report(line, `Write numbers without units: ${cut(digits)}, not ${quote(digits + unit)}.`);
+      push('number', Number(digits));
+    } else if (plain) push('word', plain);
+    else if (mark) push('mark', mark);
+    else if (other) {
+      const hint = other === '/' ? ' Comments start with //.' : other === ';' ? ' End a line without a mark, or use a comma.' : '';
+      report(line, `The mark ${quote(other)} is not part of the language.${hint}`);
+    }
+  }
+  push('end', 'the end of the file');
+  return tokens;
+}
+
+export const isMark = (token, mark) => token.type === 'mark' && token.value === mark;
+export const shown = (token) => (token.type === 'string' || token.type === 'word' ? quote(token.value) : cut(String(token.value)));
+
+/**
+ * Reads one file into blocks: { type, name, line, values, lines }. Never goes deeper than a block in a block.
+ * `language`: fields, { type: { key: rule } }; nameless, the types without a name; and example, a block as it is shown
+ * to someone who wrote something else. A section with more than `key: value` lines extends it with `extras` and `own`.
+ */
+export class Reader {
+  constructor(tokens, report, language) {
+    this.language = language;
+    this.tokens = tokens;
+    this.at = 0;
+    this.report = report;
+  }
+
+  get now() { return this.tokens[this.at]; }
+
+  get after() { return this.tokens[Math.min(this.at + 1, this.tokens.length - 1)]; }
+
+  take() {
+    const token = this.now;
+    if (token.type !== 'end') this.at++;
+    return token;
+  }
+
+  skipLines() { while (this.now.type === 'newline') this.at++; }
+
+  /** Leaves the rest of a line that went wrong, and any block that it opens. */
+  skipLine() {
+    let depth = 0;
+    while (this.now.type !== 'end') {
+      if (isMark(this.now, '{')) depth++;
+      else if (isMark(this.now, '}')) {
+        if (depth === 0) return;
+        depth--;
+      } else if (depth === 0 && (this.now.type === 'newline' || isMark(this.now, ','))) return;
+      this.at++;
+    }
+  }
+
+  /** For a section: what else a new block of this type holds, such as a list to fill. */
+  extras() { return {}; }
+
+  /** For a section: reads something of its own inside a block, and says whether there was any. */
+  own() { return false; }
+
+  /** For a section: the words that start something of its own inside a block. */
+  ownWords() { return []; }
+
+  startsBlock() {
+    return this.now.type === 'word' && Object.hasOwn(this.language.fields, this.now.value) && !isMark(this.after, ':');
+  }
+
+  blocks() {
+    const found = [];
+    for (;;) {
+      this.skipLines();
+      if (this.now.type === 'end') return found;
+      if (this.startsBlock()) {
+        found.push(this.block());
+        continue;
+      }
+      const token = this.take();
+      if (token.type === 'word') {
+        this.report(token.line, `${quote(token.value)} does not start a block. ${suggest(token.value, Object.keys(this.language.fields))}`);
+      } else {
+        this.report(token.line, `Expected a block such as ${this.language.example} but found ${shown(token)}.`);
+      }
+      this.skipLine();
+      if (isMark(this.now, '}') || isMark(this.now, ',')) this.at++;
+    }
+  }
+
+  block() {
+    const { value: type, line } = this.take();
+    const block = { type, name: '', line, values: {}, lines: {}, ...this.extras(type) };
+    if (!this.language.nameless.includes(type)) {
+      if (this.now.type === 'string' || this.now.type === 'word') block.name = this.take().value.trim();
+      if (!block.name) this.report(line, `Give the ${type} a name, as in ${type} "Comet" { ... }.`);
+      this.checkName(block.name, line);
+    }
+    this.skipLines();
+    this.body(block, this.language.fields[type], `${type}${block.name ? ` ${quote(block.name)}` : ''}`);
+    return block;
+  }
+
+  checkName(text, line) {
+    if (text.length > LIMITS.name) this.report(line, `The name ${quote(text)} is too long. Use at most ${LIMITS.name} letters.`);
+    if (/\p{C}/u.test(text)) this.report(line, 'The name holds letters that cannot be seen. Type it again.');
+    if (text in {}) this.report(line, `${quote(text)} cannot be used as a name. Choose another.`);
+  }
+
+  /** The lines between { and }. */
+  body(into, fields, title) {
+    const open = this.now;
+    if (!isMark(open, '{')) {
+      this.report(open.line, `Expected { after ${title} but found ${shown(open)}.`);
+      this.skipLine();
+      return;
+    }
+    this.at++;
+    for (;;) {
+      while (this.now.type === 'newline' || isMark(this.now, ',')) this.at++;
+      if (isMark(this.now, '}')) {
+        this.at++;
+        return;
+      }
+      if (this.now.type === 'end' || this.startsBlock()) {
+        this.report(open.line, `The { of ${title} is never closed. Add a } before line ${this.now.line}.`);
+        return;
+      }
+      if (!(this.now.type === 'word' && this.own(into))) this.field(into, fields, title);
+    }
+  }
+
+  field(into, fields, title) {
+    const key = this.take();
+    if (key.type !== 'word') {
+      this.report(key.line, `Expected a line such as ${Object.keys(fields)[0]}: ... in ${title} but found ${shown(key)}.`);
+      if (isMark(key, '{')) this.at--;
+      return this.skipLine();
+    }
+    if (!Object.hasOwn(fields, key.value)) {
+      this.report(key.line, `${quote(key.value)} is not known in ${title}. ${suggest(key.value, [...Object.keys(fields), ...this.ownWords(into)])}`);
+      return this.skipLine();
+    }
+    if (!isMark(this.now, ':')) {
+      this.report(key.line, `Put a : after ${key.value}, as in ${key.value}: ...`);
+      return this.skipLine();
+    }
+    this.at++;
+    if (Object.hasOwn(into.lines, key.value)) this.report(key.line, `${key.value} is given twice in ${title}. Keep one.`);
+    into.lines[key.value] = key.line;
+    into.values[key.value] = this.value(fields[key.value], key.value, key.line);
+  }
+
+  /** One value, checked against its rule. Something wrong is reported and gives undefined. */
+  value(rule, key, line) {
+    const token = this.now;
+    if (token.type === 'newline' || token.type === 'end' || token.type === 'mark') {
+      this.report(line, `${key} has no value.`);
+      return undefined;
+    }
+    this.at++;
+    const wrong = (text) => {
+      this.report(token.line, text);
+      return undefined;
+    };
+    if (rule.type === 'number') {
+      if (token.type !== 'number') return wrong(`${key} must be a number from ${rule.min} to ${rule.max}, not ${shown(token)}.`);
+      if (token.value < rule.min || token.value > rule.max) return wrong(`${key} is ${token.value} but must be from ${rule.min} to ${rule.max}.`);
+      if (rule.whole && !Number.isInteger(token.value)) return wrong(`${key} must be a whole number, not ${token.value}.`);
+      return token.value;
+    }
+    if (rule.type === 'colour') {
+      if (rule.orNone && token.type === 'word' && token.value === 'none') return 'none';
+      if (token.type !== 'colour') return wrong(`${key} must be a colour such as #ff8a4c${rule.orNone ? ' or none' : ''}, not ${shown(token)}.`);
+      return token.value;
+    }
+    if (rule.type === 'name') {
+      if (token.type !== 'string' && token.type !== 'word') return wrong(`${key} must be the name of a ${rule.what}, not ${shown(token)}.`);
+      return token.value.trim();
+    }
+    const words = rule.type === 'yesno' ? ['yes', 'no'] : rule.words;
+    if (token.type !== 'word' || !words.includes(token.value)) {
+      const text = token.type === 'word' || token.type === 'string' ? token.value : '';
+      return wrong(`${key} cannot be ${shown(token)}. ${suggest(text, words)}`);
+    }
+    return rule.type === 'yesno' ? token.value === 'yes' : token.value;
+  }
+}
+
+/** The block's values with every usual value filled in. A missing or wrong value that is needed gives undefined. */
+export function fill(block, fields, report) {
+  const out = {};
+  for (const [key, rule] of Object.entries(fields)) {
+    if (!Object.hasOwn(block.lines, key)) {
+      if (rule.usual === undefined) report(block.line, `${block.type} ${quote(block.name)} needs a line "${key}: ...".`);
+      out[key] = rule.usual;
+    } else out[key] = block.values[key];
+  }
+  return out;
+}
+
+/** The same for a block that a game may leave out. */
+export const fillOrUsual = (block, fields, report) => (block ? fill(block, fields, report)
+  : Object.fromEntries(Object.entries(fields).map(([key, rule]) => [key, rule.usual])));
+
+// ---- Blocks together ----
+
+/** Where a mistake between blocks can be seen: in one file by itself, or only in the whole game. */
+export const scopeOf = (...blocks) => ({ scope: blocks.every(({ file }) => file === blocks[0].file) ? 'file' : 'game' });
+
+/** The one block of a type of which a game has one, or undefined. A second one is reported. */
+export function onlyBlock(blocks, type, reportIn) {
+  const [first, extra] = blocks.filter((block) => block.type === type);
+  if (extra) reportIn(extra.file, extra.line, `There is already a ${type} block in ${first.file} on line ${first.line}. Keep one.`, 'error', scopeOf(first, extra));
+  return first;
+}
+
+/** All blocks of a type, each as { block, value }, where `make(block, report)` gives the value. At least one, at most `most`. */
+export function namedBlocks(blocks, type, { plural, most, make }, reportIn) {
+  const found = blocks.filter((block) => block.type === type);
+  if (!found.length) reportIn(blocks[0]?.file ?? 'the game', 1, `There is no ${type}. Add at least one ${type} block.`, 'error', { scope: 'game' });
+  if (found.length > most) reportIn(found[most].file, found[most].line, `There are ${found.length} ${plural}. Use at most ${most}.`, 'error', scopeOf(...found.slice(0, most + 1)));
+  const seen = new Map();
+  return found.slice(0, most).map((block) => {
+    const same = seen.get(block.name.toLowerCase());
+    if (same) reportIn(block.file, block.line, `The name ${quote(block.name)} is already used by the ${type} in ${same.file} on line ${same.line}.`, 'error', scopeOf(same, block));
+    seen.set(block.name.toLowerCase(), block);
+    return { block, value: make(block, (line, text) => reportIn(block.file, line, text)) };
+  });
+}
+
+/** The one of `made` (from `namedBlocks`) that line `key` of a block names, or null after saying which name was meant. */
+export function named(made, type, wanted, block, key, reportIn) {
+  if (typeof wanted !== 'string') return null;
+  const target = made.find(({ value }) => value.name === wanted);
+  if (target) return target;
+  const names = made.map(({ value }) => value.name);
+  if (names.length) reportIn(block.file, block.lines[key], `There is no ${type} called ${quote(wanted)}. ${suggest(wanted, names)}`, 'error', { scope: 'game' });
+  return null;
+}
+
+/** Finds places in a game that compiles: at('car', 'Comet', 'speed') gives { file, line }. */
+export function findLines(blocks) {
+  const found = new Map();
+  for (const block of blocks) {
+    const key = `${block.type}\n${block.name}`;
+    if (!found.has(key)) found.set(key, block);
+  }
+  const get = (type, name) => found.get(`${type}\n${name}`);
+  return {
+    get,
+    /** The line of a value, or of its block when the value is left out. */
+    at(type, name, key) {
+      const block = get(type, name);
+      return block ? { file: block.file, line: block.lines[key] ?? block.line } : { file: '', line: 0 };
+    },
+  };
+}
+
+// ---- Files ----
+
+/** What a file is called in a mistake: the end of its name when that is very long. */
+const fileTitle = (file, i) => {
+  if (typeof file?.name !== 'string') return `file ${i + 1}`;
+  return file.name.length > LIMITS.fileName ? `...${file.name.slice(3 - LIMITS.fileName).replace(/^[\uDC00-\uDFFF]/, '')}` : file.name;
+};
+
+/** Reads the game's files, a list of { name, text }, into blocks that each know their file. `Own` is the section's Reader. */
+export function readBlocks(given, Own, language, report = () => {}, full = () => false) {
+  const files = Array.isArray(given) ? given : [];
+  const titles = Array.from(files, fileTitle);
+  const blocks = [];
+  if (files.length > LIMITS.files) report(titles[LIMITS.files], 1, `The game has ${files.length} files. Use at most ${LIMITS.files}.`);
+  for (const [i, file] of titles.slice(0, LIMITS.files).entries()) {
+    const text = files[i]?.text;
+    if (typeof text !== 'string') {
+      report(file, 1, 'This file has no text.');
+      continue;
+    }
+    if (text.length > LIMITS.fileBytes) {
+      report(file, 1, `This file is too large. Keep each file under ${LIMITS.fileBytes / 1000} KB.`);
+      continue;
+    }
+    if (full()) break;
+    const here = (line, message) => report(file, line, message);
+    const tokens = tokenise(text.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n'), here);
+    for (const block of new Own(tokens, here, language).blocks()) blocks.push({ ...block, file });
+  }
+  return blocks;
+}
+
+/**
+ * Turns the game's files into { game, problems }: one Game, or null with the mistakes that stop it. A problem is
+ * { file, line, level: 'error' | 'warn', text, scope } and what a section adds. `scope` is 'file' for what is wrong in
+ * one file by itself, whatever the others hold, and 'game' for what only shows when they are together.
+ * `assemble(blocks, reportIn, fine)` makes the game; `fine()` says whether there is no mistake so far.
+ * With `alone` the files are looked at before the others are written: only problems of scope 'file' count.
+ */
+export function compileWith(given, Own, language, assemble, { alone = false } = {}) {
+  const problems = [];
+  let left = 0;
+  const failed = () => problems.some((p) => p.level === 'error');
+  const report = (file, line, said, level = 'error', more = {}) => {
+    if (alone && more.scope === 'game') return;
+    const text = cut(said, LIMITS.problem - 3);
+    if (problems.length < LIMITS.problems || level === 'error' && !failed()) problems.push({ file, line, level, text, scope: 'file', ...more });
+    else left++;
+  };
+  const game = assemble(readBlocks(given, Own, language, report, () => left > 0), report, () => !failed());
+  const order = new Map((Array.isArray(given) ? Array.from(given, fileTitle) : []).map((title, i) => [title, i]));
+  problems.sort((a, b) => (order.get(a.file) ?? -1) - (order.get(b.file) ?? -1) || a.line - b.line);
+  if (left) problems.push({ file: problems.at(-1).file, line: problems.at(-1).line, level: 'warn', text: `${left} more problems are not shown.`, scope: 'game' });
+  return { game: failed() ? null : game, problems };
+}

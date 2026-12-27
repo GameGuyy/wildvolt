@@ -33,7 +33,7 @@ function walk(pieces) {
 }
 
 /** Whether a loop of these pieces has no mistake and no long stretch that the engine had to add. */
-const works = (def, pieces) => !buildTrack({ ...def, loop: true, pieces }).faults.some(({ level, text }) => level !== 'warn' || /close the loop/.test(text));
+const works = (def, pieces) => !buildTrack({ ...def, loop: true, pieces }).faults.some(({ level, code }) => level !== 'warn' || code === 'loop');
 
 /** Two straights made longer or shorter, so that the road ends `gap` metres behind the start line. */
 function movedStraights(def, { x, y, ways }, gap) {
