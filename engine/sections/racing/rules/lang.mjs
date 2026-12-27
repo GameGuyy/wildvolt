@@ -312,6 +312,7 @@ function assemble(blocks, reportIn, fine, kept) {
     if (bikes && !made.car.some((car) => car.value.name.toLowerCase() === value.car.toLowerCase())) reportIn(block.file, block.lines.car, `car cannot be ${quote(value.car)}. ${bikes}`);
     else find('car', value.car, block, 'car');
   }
+  checkRivalNames(blocks.find(({ type }) => type === 'words'), made.rival, reportIn);
   const [boss, second] = made.rival.filter(({ value }) => value.main);
   if (second) reportIn(second.block.file, second.block.lines.main, `Only one rival can be the main one, and that is ${quote(boss.value.name)} already. Take main: yes out of one of them.`, 'error', scopeOf(boss.block, second.block));
 
@@ -387,8 +388,39 @@ function assemble(blocks, reportIn, fine, kept) {
       reportIn(block.file, block.lines.goal, `The goal ${kind} does not fit race ${quote(value.name)}: ${why}. The kit chose ${other}. Write goal: ${other}, or leave the line out.`, 'warn', { scope: 'game' });
     });
   }
+  tellUnshown(blocks.find(({ type }) => type === 'words'), game, made.rival.length, reportIn);
   game.words = heldWords(game);
   return game;
+}
+
+/** The names of the usual rivals are words, so a game may write one twice. */
+function checkRivalNames(words, own, reportIn) {
+  const keys = Object.keys(CAST_WORDS).filter((key) => /^rival_\d$/.test(key));
+  const written = (key) => words?.values[key];
+  const same = (a, b) => a.toLowerCase() === b.toLowerCase();
+  const tell = (key, what, ...more) => reportIn(words.file, words.lines[key], `${key} is ${quote(written(key))}, but so is ${what}. Give each rival a name of its own.`, 'error', scopeOf(words, ...more));
+  keys.forEach((key, i) => {
+    const name = written(key);
+    if (!name) return;
+    const mine = own.find(({ value }) => same(value.name, name));
+    const other = keys.find((one, k) => k !== i && same(written(one) ?? CAST_WORDS[one][0], name) && !(written(one) && k > i));
+    if (mine) tell(key, `the name of the rival in ${mine.block.file} on line ${mine.block.line}`, mine.block);
+    else if (other) tell(key, written(other) ? `${other} on line ${words.lines[other]}` : `the usual name of ${other}`);
+  });
+}
+
+/** Says which words of a game its player never reads. */
+function tellUnshown(words, { rewards, rivals, lines }, own, reportIn) {
+  const written = Object.keys(words?.values ?? {});
+  const tell = (keys, why) => {
+    if (keys.length) reportIn(words.file, words.lines[keys[0]], `${keys.join(', ').replace(/, ([^,]*)$/, ' and $1')} ${keys.length > 1 ? 'are' : 'is'} not shown: ${why}.`, 'note', { scope: 'game' });
+  };
+  const cast = written.filter((key) => Object.hasOwn(CAST_WORDS, key));
+  const money = rewards ? [] : written.filter((key) => Object.hasOwn(REWARD_WORDS, key));
+  if (!rivals) { tell([...money, ...cast], `this game has no rewards${cast.length ? ' and no rivals' : ''}`); return; }
+  tell(money, 'this game has no rewards');
+  tell(cast.filter((key) => /^rival_\d/.test(key) && Number(key[6]) <= own && !rivals.some(({ name }) => name === (words.values[key.slice(0, 7)] ?? CAST_WORDS[key.slice(0, 7)][0]))), 'a rival of your own has that place');
+  tell(cast.filter((key) => !/^rival_/.test(key) && !lines[key.split('_')[0]]), 'no rival has that mood');
 }
 
 /** The words that the page of this game can show: those of the cast are in the rivals by now, and without rewards nobody reads theirs. */

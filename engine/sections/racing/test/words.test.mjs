@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import section from '../../../dist/racing.section.mjs';
 import { compile } from '../rules/lang.mjs';
+import { castOf } from '../rules/plan.mjs';
 import { placeScreen } from '../../../core/kit/screens.mjs';
 import { walk } from '../../../core/ui/layout.mjs';
 import { TEXTS, written } from '../../../core/ui/texts.mjs';
@@ -45,6 +46,39 @@ test('a game says its own words, on every screen and in other words that name th
   const all = everything(game, false).flatMap(([name, build]) => textsOf(placeScreen(game, name, build, [800, 360]))).map(({ text }) => text);
   for (const text of ['Go!', 'My cars', 'BOOST', 'Slide']) assert.ok(all.includes(text), text);
   for (const text of ['Race', 'Garage', 'Nitro', 'Drift']) assert.ok(!all.includes(text), text);
+});
+
+test('two rivals never have the same name: the line that repeats one is told, also in a file by itself', () => {
+  const VEX = 'rival "Vex" { }\n';
+  const other = files.map((file) => ({ ...file, text: file.text.replace(/^rival .*$/gm, '') }));
+  const wrong = (text) => compile([...other, { name: 'mine.wv', text }]).problems.filter(({ level }) => level === 'error').map(({ file, line, text: told }) => `${file} ${line} ${told}`);
+  assert.deepEqual(wrong(`${VEX}words { rival_2: "Vex" }`), ['mine.wv 2 rival_2 is "Vex", but so is the name of the rival in mine.wv on line 1. Give each rival a name of its own.']);
+  assert.match(wrong('words { rival_2: "vEX" }')[0], /^mine\.wv 1 rival_2 is "vEX", but so is the usual name of rival_1/);
+  assert.match(wrong('rival "Bob" { }\nwords {\n  rival_1: "Bob"\n  rival_2: "BOB"\n}').join('\n'), /^mine\.wv 3 rival_1 is "Bob", but so is the name of the rival in mine\.wv on line 1\..*\nmine\.wv 4 rival_2 is "BOB", but so is .* on line 1\./);
+  assert.match(wrong('words {\n  rival_1: "Bob"\n  rival_2: "BOB"\n}').join('\n'), /^mine\.wv 3 rival_2 is "BOB", but so is rival_1 on line 2\.[^\n]*$/);
+  assert.match(wrong('words { rival_1: "Juno Ray" }')[0], /usual name of rival_2/);
+  assert.deepEqual(wrong('words { rival_1: "Juno Ray", rival_2: "Vex" }'), []);
+  assert.deepEqual(wrong(VEX), [], 'a rival of the kit may be named');
+  assert.match(section.mistakes({ name: 'style.wv', text: '\nwords { rival_2: "Vex" }' })[0].text, /rival_1/);
+  // Whatever the names are, there is a cast of eight.
+  const { cars } = sample;
+  const names = [1, 2, 3, 4, 5, 6, 7, 8].map((n) => ALL[`rival_${n}`][0]);
+  const all = Object.fromEntries(Object.entries(CAST_WORDS).map(([key, [usual]]) => [key, usual]));
+  for (let n = 0; n <= 8; n++) {
+    for (const own of [names.slice(0, n), names.slice(8 - n), names.map((name) => name.toUpperCase()).slice(0, n)]) {
+      const cast = castOf({ cars }, own.map((name) => ({ name }))).rivals.map(({ name }) => name.toLowerCase());
+      assert.equal(new Set(cast).size, 8, `${n}`);
+    }
+    const same = { ...all, ...Object.fromEntries(names.map((_, i) => [`rival_${i + 1}`, 'Vex'])) };
+    assert.equal(castOf({ cars }, names.slice(0, n).map(() => ({ name: 'Vex' })), same).rivals.length, 8);
+  }
+});
+
+test('words that this game never shows are told in a note', () => {
+  const notes = (text, from = plain) => compile([...from, { name: 'mine.wv', text }]).problems.filter(({ level }) => level === 'note').map(({ line, text: told }) => `${line} ${told}`);
+  assert.deepEqual(notes('words { race: "Go!", coins: "Gold", shop: "Shed", rival_1: "Rex" }'), ['1 coins, shop and rival_1 are not shown: this game has no rewards and no rivals.']);
+  assert.deepEqual(notes('rival "Ada" { }\nwords {\n rival_1: "Rex"\n rival_2: "Zed"\n}'), ['3 rival_1 is not shown: a rival of your own has that place.']);
+  assert.deepEqual(notes('words { coins: "Gold", rival_2: "Zed" }', files.map((file) => ({ ...file, text: file.text.replace(/^rival .*$/gm, '') }))), []);
 });
 
 test('no screen writes a word of its own', () => {
@@ -90,11 +124,11 @@ function longest(key, [usual, most]) {
 }
 
 test('with every word at its longest nothing is cut off, in any style, also on small phones', () => {
-  const words = Object.entries(ALL).map(([key, of]) => `  ${key}: "${longest(key, of)}"`).join('\n');
+  const words = Object.entries(ALL).map(([key, of]) => `  ${key}: "${longest(key, of).replace(/.$/, (last) => (/^rival_\d$/.test(key) ? key[6] : last))}"`).join('\n');
   const cut = new Set();
   for (const base of Object.keys(STYLES)) {
     const { game, problems } = made(`style { base: ${base} }\nwords {\n${words}\n}`);
-    assert.deepEqual(problems, []);
+    assert.deepEqual(problems.map(({ text }) => text), ['rival_1 and rival_1_tag are not shown: a rival of your own has that place.']);
     for (const all of [false, true]) {
       for (const size of [[667, 320], [360, 640]]) {
         for (const [name, build] of everything(game, all)) {

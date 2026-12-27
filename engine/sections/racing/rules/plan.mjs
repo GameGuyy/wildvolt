@@ -356,7 +356,7 @@ export function castOf(game, own, words = USUAL) {
     const mine = own[i] ?? {};
     // Somebody of the kit whom the author names is that person. Whose place is taken steps in where a name is used up.
     const same = people.find(([name]) => name.toLowerCase() === wanted[i]);
-    const [name, colour, usualMood, tag] = same ?? (!own[i] && wanted.includes(usual[0].toLowerCase()) ? spare.shift() : usual);
+    const [name, colour, usualMood, tag] = same ?? (!own[i] && wanted.includes(usual[0].toLowerCase()) ? spare.shift() ?? usual : usual);
     const mood = mine.mood ?? usualMood;
     const rival = {
       name: mine.name ?? name, car: mine.car ?? (i === main ? dream : game.cars[i % game.cars.length]).name, colour: mine.colour ?? colour, mood,
