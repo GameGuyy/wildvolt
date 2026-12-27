@@ -28,6 +28,17 @@ export function noteRace(progress, race, stars, seconds) {
   return { moreStars: Math.max(0, stars - old.stars), faster: faster && old.best > 0 };
 }
 
+/** Progress brought from another phone, with the better of the two results in every race. */
+export function better(mine, found) {
+  const races = { ...mine.races };
+  for (const [key, theirs] of Object.entries(found.races)) {
+    const old = races[key] ?? { stars: 0, best: 0 };
+    const times = [old.best, theirs.best].filter((time) => time > 0);
+    races[key] = { stars: Math.max(old.stars, theirs.stars), best: times.length ? Math.min(...times) : 0 };
+  }
+  return { opens: Math.max(mine.opens, found.opens), car: found.car, races };
+}
+
 /** Only what makes sense, whatever was stored. */
 export function clean(data, game) {
   const progress = emptyProgress(game);

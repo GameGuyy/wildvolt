@@ -15,16 +15,23 @@ const LEAST = 0.5;
 const WINDOW = 24; // frames looked at together
 const PIXELS = 1_500_000; // the most ever drawn, whatever the screen
 
+/** Whether a phone test went well: the numbers as its line shows them. */
+export const runsWell = (fps, p95) => Math.round(fps) >= 50 && Math.round(p95) <= 34;
+
 export class Quality {
   constructor(start = 0.8) {
     this.scale = clamp(start, LEAST, 1);
     this.level = 0;
     this.held = false; // our own tests can fix it
     this.sum = 0; this.work = 0; this.count = 0; this.calm = 0;
-    this.ceiling = 1; this.wait = 0; this.best = 1000 / 60;
+    this.raised = ''; // what was made better last: '', 'size' or 'level'
+    this.ceiling = 1; this.lowest = 0; this.wait = 0; // what not to try again for a while
   }
 
   hold(scale, level) { this.held = true; this.scale = scale; this.level = level; }
+
+  /** Leaves out the frames so far, when something else made them slow. */
+  forget() { this.sum = this.work = this.count = this.calm = 0; }
 
   /** Tells it how long a frame took, and how much of that was our own work. Returns true when the size changed. */
   note(ms, workMs) {
@@ -34,14 +41,16 @@ export class Quality {
     const mean = this.sum / this.count;
     const work = this.work / this.count;
     this.sum = this.work = this.count = 0;
-    if (mean < this.best) this.best = Math.max(6, mean);
     this.wait -= mean * WINDOW;
-    if (this.wait <= 0) this.ceiling = 1;
+    if (this.wait <= 0) { this.ceiling = 1; this.lowest = 0; }
     if (mean > 18.4) {
       this.calm = 0;
       // What was just tried was too much: leave it alone for a while.
-      if (this.raised) { this.ceiling = this.scale - 0.05; this.wait = 25000; }
-      this.raised = false;
+      const { raised } = this;
+      this.raised = '';
+      if (raised) this.wait = 25000;
+      if (raised === 'level') { this.level++; this.lowest = this.level; return true; }
+      if (raised === 'size') this.ceiling = this.scale - 0.05;
       const busy = work > 10; // fewer pixels would not help
       if (this.scale > LEAST + 0.01 && !busy) this.scale = Math.max(LEAST, this.scale - (mean > 26 ? 0.2 : 0.1));
       else if (this.level < LEVELS.length - 1) this.level++;
@@ -49,16 +58,15 @@ export class Quality {
       else return false;
       return true;
     }
-    this.raised = false;
+    this.raised = '';
     if (mean < 17.4 && work < 8) this.calm++;
     else this.calm = 0;
     if (this.calm < 5) return false;
     this.calm = 0;
-    if (this.scale + 0.1 > this.ceiling + 0.001) return false;
-    if (this.level > 0) this.level--;
-    else if (this.scale < 1) this.scale = Math.min(1, this.scale + 0.1);
-    else return false;
-    this.raised = true;
+    if (this.level > this.lowest) { this.level--; this.raised = 'level'; return true; }
+    if (this.scale >= 1 || this.scale + 0.1 > this.ceiling + 0.001) return false;
+    this.scale = Math.min(1, Math.round(this.scale * 100 + 10) / 100);
+    this.raised = 'size';
     return true;
   }
 

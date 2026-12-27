@@ -4,15 +4,23 @@
 import { crossInto, ease, mix, normalise, soft } from './gl.js';
 
 const UP = [0, 1, 0];
+const HALF = { long: 2.3, wide: 1.05 }; // metres of a car, each way from its middle
 
 export class Camera {
   constructor() {
     this.eye = [0, 2, 5]; this.forward = [0, 0, -1]; this.right = [1, 0, 0]; this.up = [0, 1, 0];
     this.wide = 0.55; this.near = 0.3; this.far = 3600;
+    this.aspect = 2; // width of the picture against its height
     this.way = [0, 0, -1]; // where it is looking along the road
     this.place = [0, 0, 0]; // the car, a little late
     this.lean = [0, 1, 0];
     this.back = 6; this.shake = 0; this.kick = 0; this.time = 0; this.turn = 0; this.height = 2;
+  }
+
+  /** The least distance at which a whole car fits from side to side, seen from this angle. */
+  room(angle) {
+    const s = Math.abs(Math.sin(angle)); const c = Math.abs(Math.cos(angle));
+    return ((HALF.long * s + HALF.wide * c) * 1.06) / (this.wide * this.aspect) + HALF.long * c + HALF.wide * s;
   }
 
   /** Goes straight to where it should be. */
@@ -25,12 +33,12 @@ export class Camera {
   jolt(power) { this.shake = Math.min(1, Math.max(this.shake, power)); }
 
   /**
-   * Follows a car. `state` has speed 0..1, nitro 0..1, slide, air, and `sweep`,
+   * Follows a car. `state` has speed 0..1, nitro 0..1, slide, air, standing, and `sweep`,
    * the angle round the car from behind it.
    */
   follow(view, state, dt, tall, calm) {
     this.time += dt;
-    const { speed, nitro, slide, air, sweep, crashed } = state;
+    const { speed, nitro, slide, air, sweep, standing, crashed } = state;
     const quick = ease(crashed ? 2 : 9, dt);
     for (let i = 0; i < 3; i++) {
       const to = view.travel[i] - view.road.right[i] * slide * 0.12;
@@ -41,12 +49,16 @@ export class Camera {
     }
     normalise(this.way);
     this.kick += ((calm ? nitro * 0.3 : nitro) - this.kick) * ease(nitro > this.kick ? 7 : 2.2, dt);
-    const back = 5.1 + speed * 1.25 + this.kick * 1.15 + (air ? 0.9 : 0) + (tall ? 0.9 + sweep * 1.1 : 0);
+    const back = 5.1 + speed * 1.25 + this.kick * 1.15 + (air ? 0.9 : standing || tall ? 0.9 : 0);
     this.back += (back - this.back) * ease(5, dt);
     const half = tall ? 0.63 : 0.47;
     const wide = half + speed * speed * (calm ? 0.05 : 0.135) + this.kick * (calm ? 0.03 : 0.15);
     this.wide += (wide - this.wide) * ease(6, dt);
-    this.aim(sweep, this.back, 1.72 + (air ? 0.35 : 0) + (tall ? 0.7 : 0), 1.08, sweep === 0 ? 7 : 0.4);
+    // Before the start it stands off to the side, far enough to show the whole car. Upright
+    // that is beyond the wall, so it looks over it.
+    const aside = soft(0, 0.6, sweep);
+    if (standing) this.back = Math.max(mix(back, 6.6, aside), this.room(sweep));
+    this.aim(sweep, this.back, mix(1.72 + (air ? 0.35 : 0) + (tall ? 0.7 : 0), tall ? 3.7 : 1.6, aside), mix(1.08, tall ? 0.3 : 0.62, aside), mix(7, 0.3, soft(0, 0.1, sweep)));
     // Trembling: a little from speed, more from nitro, most from hits.
     this.shake *= Math.exp(-4.2 * dt);
     const amount = calm ? 0 : this.shake * this.shake * 0.30 + this.kick * 0.012 + speed ** 4 * 0.005;
@@ -70,8 +82,8 @@ export class Camera {
       this.lean[i] += (mix(UP[i], view.baseUp[i], 0.5) - this.lean[i]) * ease(4, dt);
     }
     this.wide += (wide - this.wide) * ease(8, dt);
-    this.back = back;
-    this.aim(angle, back, height, look, 0.1, middle);
+    this.back = Math.max(back, this.room(Math.PI / 2));
+    this.aim(angle, this.back, height, look, 0.1, middle);
   }
 
   aim(angle, back, height, look, ahead, middle = 0) {
@@ -99,5 +111,8 @@ export class Camera {
   }
 }
 
-/** The way the camera swings round to its place while the lights count down. */
-export const openingSweep = (t) => (1 - soft(0.1, 2.3, t)) * 2.55;
+/**
+ * Where the camera stands while the lights count down: first before the car, then, after a cut, coming
+ * in behind it. Going all the way round would lead through walls and trees.
+ */
+export const openingSweep = (t) => (t < 1.3 ? 2.62 : 0.6 * (1 - soft(1.4, 2.7, t)));

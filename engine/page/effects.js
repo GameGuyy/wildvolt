@@ -91,6 +91,8 @@ void main() {
   float close = aMove.w > .5 ? 1. : smoothstep(1.5, 5.5, length(to)); // never a wall before the eye
   vTint = close * vec4(aTint.a > .001 ? show(mix(aTint.rgb * lit, haze.rgb, haze.a)) * aTint.a : aTint.rgb * (1. - haze.a), aTint.a);
   gl_Position = uView * vec4(p, 1.);
+  // One that cannot be seen becomes a point outside the picture, or it would still fill its square.
+  if (close * max(aTint.a, max(aTint.r, max(aTint.g, aTint.b))) < .004 || (aTint.a > 0. && close * aTint.a < .004)) gl_Position = vec4(2., 2., 2., 1.);
 }`;
 const PUFF_FRAGMENT = `#version 300 es
 precision highp float;
@@ -366,29 +368,28 @@ export class Effects {
     gl.useProgram(program);
     gl.bindVertexArray(this.empty.vao);
     gl.uniform3fv(at.uAhead, ahead);
-    const run = (count, box, drift, fall, stretch, wide, bright, flake, clear, tone) => {
-      gl.uniform3f(at.uBox, box[0], box[1], box[2]);
-      gl.uniform3fv(at.uDrift, drift);
-      gl.uniform3f(at.uTrail, (fall[0] - velocity[0]) * stretch, (fall[1] - velocity[1]) * stretch, (fall[2] - velocity[2]) * stretch);
-      gl.uniform4f(at.uDrop, wide, bright, flake ? 1 : 0, clear);
-      gl.uniform3f(at.uTone, tone[0], tone[1], tone[2]);
-      gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, count);
-      stats.calls++;
-      stats.triangles += count * 2;
-    };
     const kind = WEATHER[weather];
     if (kind && share > 0) {
       for (let i = 0; i < 3; i++) this.drift[i] += kind.fall[i] * dt;
-      const bright = kind.bright * clamp(light, 0.3, 1);
-      run(Math.round(kind.count * share), kind.box, this.drift, kind.fall, kind.stretch, kind.wide, bright, kind.flake, kind.clear, kind.tone);
+      this.drops(gl, at, kind, Math.round(kind.count * share), this.drift, kind.bright * clamp(light, 0.3, 1), velocity, stats);
     }
-    if (rush > 0.02) run(70, RUSH_BOX, this.rush, STILL, 0.045, 0.014, rush * 0.55, false, 1, WHITE);
+    if (rush > 0.02) this.drops(gl, at, RUSH, RUSH.count, this.rush, rush * RUSH.bright, velocity, stats);
+  }
+
+  drops(gl, at, kind, count, drift, bright, velocity, stats) {
+    const { box, fall, stretch, tone } = kind;
+    gl.uniform3f(at.uBox, box[0], box[1], box[2]);
+    gl.uniform3fv(at.uDrift, drift);
+    gl.uniform3f(at.uTrail, (fall[0] - velocity[0]) * stretch, (fall[1] - velocity[1]) * stretch, (fall[2] - velocity[2]) * stretch);
+    gl.uniform4f(at.uDrop, kind.wide, bright, kind.flake ? 1 : 0, kind.clear);
+    gl.uniform3f(at.uTone, tone[0], tone[1], tone[2]);
+    gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, count);
+    stats.calls++;
+    stats.triangles += count * 2;
   }
 }
 
-const STILL = [0, 0, 0];
-const WHITE = [1, 1, 1];
-const RUSH_BOX = [26, 14, 50];
+const RUSH = { count: 70, box: [26, 14, 50], fall: [0, 0, 0], stretch: 0.045, wide: 0.014, bright: 0.55, flake: false, clear: 1, tone: [1, 1, 1] };
 const WEATHER = {
   rain: { count: 420, box: [26, 14, 34], fall: [1.5, -22, 0], stretch: 0.021, wide: 0.011, bright: 0.42, flake: false, clear: 0.15, tone: [0.8, 0.88, 1] },
   snow: { count: 380, box: [30, 16, 34], fall: [2.2, -3.4, 0.8], stretch: 0.0075, wide: 0.035, bright: 0.9, flake: true, clear: 0.15, tone: [1, 1, 1] },

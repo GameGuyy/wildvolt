@@ -5,6 +5,7 @@ import { clamp } from './gl.js';
 const $ = (id) => document.getElementById(id);
 const DRAG = 62; // px of drag for full steering
 const TILT = 24; // degrees for full steering
+const SILENT = 1000; // ms without a reading: this phone cannot feel tilting
 
 export class Input {
   constructor() {
@@ -36,22 +37,36 @@ export class Input {
       const turned = screen.orientation?.angle ?? window.orientation ?? 0;
       const lean = turned === 90 ? e.beta : turned === 270 || turned === -90 ? -e.beta : e.gamma;
       if (lean === null || lean === undefined) return;
+      this.felt = true;
       const part = clamp(lean / TILT, -1, 1);
       this.tilt = Math.abs(part) < 0.07 ? 0 : part;
       this.read();
     };
   }
 
+  /** Without any reading, tilting would leave the car without steering: `onNoTilt` is told. */
+  listen() {
+    this.waiting = setTimeout(() => {
+      if (this.felt || this.mode !== 'tilt') return;
+      if (document.hidden) this.listen();
+      else this.onNoTilt?.();
+    }, SILENT);
+  }
+
   /** Chooses a way to steer. Tilting may have to be allowed, from a touch. */
   setMode(mode) {
+    if (mode === this.mode) return;
     this.mode = mode;
     document.body.classList.toggle('drag', mode === 'drag');
     document.body.classList.toggle('tilt', mode === 'tilt');
     removeEventListener('deviceorientation', this.onTilt);
+    clearTimeout(this.waiting);
     this.tilt = 0;
     if (mode === 'tilt') {
       addEventListener('deviceorientation', this.onTilt);
-      window.DeviceOrientationEvent?.requestPermission?.().catch(() => {});
+      this.felt = false;
+      // Where it has to be allowed, the wait starts after the answer.
+      Promise.resolve(window.DeviceOrientationEvent?.requestPermission?.()).catch(() => {}).then(() => { if (this.mode === 'tilt') this.listen(); });
     }
     this.clear();
   }

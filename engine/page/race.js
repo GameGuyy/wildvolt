@@ -19,12 +19,13 @@ export class Run {
     Object.assign(this, parts);
     this.scene = { camera: this.camera, views: [], time: 0, dt: 0, blur: 0, rush: 0, floor: 0, velocity: [0, 0, 0] };
     this.effectState = { time: 0, dust: null, much: 1 };
-    this.follow = { speed: 0, nitro: 0, slide: 0, air: null, sweep: 0, crashed: false };
+    this.follow = { speed: 0, nitro: 0, slide: 0, air: null, sweep: 0, standing: false, crashed: false };
     this.driver = null; // a style from drivers.mjs plays for the person in tests
     this.time = 0;
   }
 
-  begin(race, game, { teach = false } = {}) {
+  /** `trial`: a phone test, which wins nothing. */
+  begin(race, game, { teach = false, trial = false } = {}) {
     this.race = race;
     this.game = game;
     this.racers.enter(race, game);
@@ -38,7 +39,9 @@ export class Run {
     this.last = false;
     this.fireAt = 0;
     this.teach = teach;
+    this.trial = trial;
     this.taught = 0;
+    this.heard = 0;
     this.fast = false;
     this.stage.effects.clear();
     this.setDust();
@@ -103,7 +106,8 @@ export class Run {
       follow.nitro = me.burst ? 0.45 + me.burst * 0.185 : me.pad > 0 ? 0.35 : 0;
       follow.slide = me.slide;
       follow.air = me.air;
-      follow.sweep = race.phase === 'countdown' ? openingSweep((race.steps + this.hold / STEP) / 60) : 0;
+      follow.standing = race.phase === 'countdown';
+      follow.sweep = follow.standing ? openingSweep((race.steps + this.hold / STEP) / 60) : 0;
       follow.crashed = me.crashed > 0;
       camera.follow(view, follow, dt, tall, calm);
     }
@@ -134,14 +138,16 @@ export class Run {
     effects.update(dt);
   }
 
+  /** Every third frame: engines change smoothly on their own. */
   hear(me) {
+    if (this.heard++ % 3) return;
     const { racers, race, sound } = this;
     let near = 0;
     let side = 0;
     const view = racers.shown[0];
     for (let i = 1; i < race.cars.length; i++) {
       const other = racers.shown[i];
-      const [x, y, z] = [other.pos[0] - view.pos[0], other.pos[1] - view.pos[1], other.pos[2] - view.pos[2]];
+      const x = other.pos[0] - view.pos[0]; const y = other.pos[1] - view.pos[1]; const z = other.pos[2] - view.pos[2];
       const close = 1 - Math.sqrt(x * x + y * y + z * z) / 42;
       if (close > near) { near = close; side = clamp((x * view.right[0] + z * view.right[2]) / 9, -0.8, 0.8); }
     }
@@ -219,7 +225,7 @@ export class Run {
     this.buzz([60, 40, 120]);
     this.slowly(0.6);
     this.hud.count(me.place === 1 ? 'You win!' : 'Finish');
-    this.whenFinished(me.place, me.finishedAt);
+    if (!this.trial) this.whenFinished(me.place, me.finishedAt);
   }
 
   /** Fireworks for the first three. */
@@ -241,7 +247,7 @@ export class Run {
     }
   }
 
-  /** Tells a new player three things, each when it can be used. */
+  /** Tells a new player three things, each before it can be used. */
   lesson(me) {
     const { hud, race } = this;
     if (race.phase !== 'racing' || this.ended) return;
@@ -251,9 +257,11 @@ export class Run {
     } else if (this.taught === 1 && race.time > 7 && me.nitro > 0.3 && !me.burst) {
       this.taught = 2;
       hud.hint('Touch Nitro for a burst of speed.', 4200);
-    } else if (this.taught === 2 && me.burst === 1) {
+    } else if (this.taught === 2 && me.burst) {
       this.taught = 3;
-      hud.hint('Touch it again in the yellow part of the ring!', 2600);
+    } else if (this.taught === 3 && me.nitro > 0.3 && !me.burst) {
+      this.taught = 4; // now there is time to read it
+      hud.hint('Touch Nitro, then again in the yellow part of the ring.', 5200);
     }
   }
 }
