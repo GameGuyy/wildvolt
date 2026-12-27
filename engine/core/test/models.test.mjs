@@ -1,16 +1,19 @@
-// What a game has to carry, and what is offered as ready.
+// What a section can ask of the people and the animals: the words that are ready, the meshes, and what a page carries.
 import assert from 'node:assert/strict';
 import { readFile, readdir } from 'node:fs/promises';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { compileModels } from '../models/lang.mjs';
+import { Builder, MOST_TRIANGLES, buildLevels, buildModel } from '../models/build.mjs';
 import '../models/move.mjs';
-import { BASES, RIGS, basesOffered } from '../models/registry.mjs';
+import { basesOffered } from '../models/offer.mjs';
+import { BASES, RIGS } from '../models/registry.mjs';
+import { compile, models, told } from './models/sample.mjs';
 
+const { Runner, Dog } = models;
 const at = (path) => new URL(`../models/${path}`, import.meta.url);
 const read = (path) => readFile(at(path), 'utf8');
-const compile = (text) => compileModels([{ name: 'a.wv', text }]);
-const told = (text) => compile(text).problems.map((p) => p.text).join('\n');
+
+// ---- Words ----
 
 test('only the person and the dog are offered, with the words that were looked at', () => {
   assert.deepEqual(basesOffered().sort(), ['dog', 'person']); assert.deepEqual(Object.keys(BASES).sort(), ['dog', 'none', 'person']); assert.deepEqual(Object.keys(RIGS).sort(), ['beast', 'person', 'thing']);
@@ -22,8 +25,8 @@ test('only the person and the dog are offered, with the words that were looked a
 });
 
 test('free parts and things to hold are not offered, and every one is told with its line', () => {
-  const { models, problems } = compile('model "A" {\n  base: person\n  box "hat" { size: 1 1 1 }\n  ball "b" { size: 1 1 1 }\n}');
-  assert.equal(models, null); assert.deepEqual(problems.map((p) => p.line), [3, 4]); for (const { text } of problems) assert.match(text, /not ready yet. Leave it out/);
+  const { game, problems } = compile('model "A" {\n  base: person\n  box "hat" { size: 1 1 1 }\n  ball "b" { size: 1 1 1 }\n}');
+  assert.equal(game, null); assert.deepEqual(problems.map((p) => p.line), [3, 4]); for (const { text } of problems) assert.match(text, /not ready yet. Leave it out/);
   assert.match(told('model "A" { box "a" { size: 1 1 1 } }'), /not ready yet/); assert.match(told('model "A" { base: none }'), /base cannot be "none".*person, dog/);
   assert.match(told('model "A" { base: person, right_hand: sword }'), /right_hand is not ready yet/); assert.match(told('model "A" { }'), /needs a base, as in base: person\. There are: person, dog/);
   assert.doesNotMatch(told('model "A" { base: person, qqqqqq: 1 }'), /_hand/);
@@ -42,8 +45,8 @@ test('whoever follows the advice for an everyday word is not refused again', asy
 });
 
 test('everyday words are understood, or answered with the word to write', () => {
-  const { models, problems } = compile('model "M" { base: person, skin: brown, top_color: Red }');
-  assert.deepEqual(problems, []); assert.match(models.M.skin, /^#[0-9a-f]{6}$/); assert.match(models.M.top_colour, /^#[0-9a-f]{6}$/);
+  const { game, problems } = compile('model "M" { base: person, skin: brown, top_color: Red }');
+  assert.deepEqual(problems, []); assert.match(game.M.skin, /^#[0-9a-f]{6}$/); assert.match(game.M.top_colour, /^#[0-9a-f]{6}$/);
   assert.match(told('model "M" { base: person, top_color: red, top_colour: blue }'), /given twice/);
   const of = (line) => told(`model "M" { base: person, ${line} }`);
   assert.match(of('shirt: red'), /top_colour: #[0-9a-f]{6}/); assert.match(of('shirt: hoodie'), /Write top: hoodie/); assert.match(of('shoes: sneakers'), /Write shoes: trainers/);
@@ -56,6 +59,56 @@ test('a list of words in a mistake is whole', () => {
   const text = told('model "M" { base: person, qqqqqq: 1 }');
   assert.match(text, /style, height.*wear, head/); assert.doesNotMatch(text, /\.\.\./);
 });
+
+test('mistakes are told with their line and the nearest word', () => {
+  const { problems } = compile('model "A" {\n  base: persn\n}');
+  assert.equal(problems[0].line, 2); assert.match(problems[0].text, /person/);
+  assert.ok(compile('model "A" { base: person, hieght: 2 }').problems.some((p) => /height/.test(p.text)));
+  assert.ok(compile('modle "__proto__" {').problems.length);
+});
+
+test('hostile text is turned away quickly', () => {
+  for (const text of ['{'.repeat(150000), 'model "a" {'.repeat(14000), 'a:'.repeat(75000), '"'.repeat(150000)]) {
+    const from = performance.now(); assert.ok(compile(text).problems.length); assert.ok(performance.now() - from < 1500, text.slice(0, 12));
+  }
+});
+
+// ---- Meshes ----
+
+test('the runner and the dog keep to the triangles of a phone at every distance', () => {
+  assert.deepEqual(MOST_TRIANGLES, [6000, 1500, 250]);
+  for (const model of [Runner, Dog]) for (const detail of [0, 1, 2]) {
+    const { triangles, mesh } = buildModel(model, detail);
+    assert.ok(triangles <= MOST_TRIANGLES[detail] && triangles > MOST_TRIANGLES[detail] * 0.5, `${model.base} ${detail}: ${triangles}`);
+    assert.ok(mesh.indices.every((i) => i * 3 < mesh.positions.length));
+  }
+});
+
+test('the same words always give the same model', () => {
+  for (const model of [Runner, Dog]) { const [a, b] = [buildModel(model, 0).mesh, buildModel(model, 0).mesh]; for (const key of Object.keys(a)) assert.deepEqual(a[key], b[key], key); }
+});
+
+test('a build in pieces gives the same bytes as the direct one, and equal models share a mesh', async () => {
+  let pauses = 0; const builder = new Builder({ piece: 0, pause: async () => { pauses++; } });
+  for (const model of [Runner, Dog]) {
+    pauses = 0;
+    const [later, again] = [builder.next(model), builder.next({ ...model, name: 'Twin' })];
+    assert.equal(await later, await again);
+    assert.ok(pauses > 25, `${pauses} pauses`);
+    const direct = buildLevels(model, [0, 1]);
+    for (const [i, made] of (await later).entries()) {
+      assert.deepEqual(made.mesh, direct[i].mesh); assert.deepEqual(made.mesh, buildModel(model, i).mesh);
+      assert.ok(made.triangles <= MOST_TRIANGLES[i]);
+    }
+  }
+  // What is let go is built anew, for that model alone, and whoever holds a result keeps it.
+  const [person, dog] = [await builder.next(Runner), await builder.next(Dog)]; builder.forget({ ...Runner, name: 'Twin' });
+  const anew = builder.next(Runner); assert.notEqual(await anew, person); assert.deepEqual((await anew)[1].mesh, person[1].mesh); assert.equal(await builder.next(Dog), dog);
+  builder.next(Runner, [1]); builder.forget(); assert.equal(builder.made.size, 0); assert.ok(person[0].mesh.positions.length);
+  assert.notEqual(await builder.next(Runner, [2]), await builder.next({ ...Runner, hair_colour: '#c0a050' }, [2]));
+});
+
+// ---- What a page carries ----
 
 test('a game carries only the families that it uses', async (t) => {
   let esbuild;
@@ -76,15 +129,3 @@ test('nothing but the list of what is not ready brings in the other families', a
   for (const file of files) assert.doesNotMatch(await read(file), /from '\.+\/(\w+\/)*(unready|crawlers|crawler-moves|weapons|sports|furniture|nature|buildings|vehicles)\.mjs'/, file);
 });
 
-test('the word lists of what is not ready fit the makers that hold it', async () => {
-  const { GEAR_WORDS } = await import('../models/person/wear.mjs'); const { HAIR, HAIR_STYLES, HORN_WORDS } = await import('../models/person/head.mjs');
-  await import('../../models-unready/index.mjs');
-  const { buildModel } = await import('../models/build.mjs');
-  assert.deepEqual(Object.keys(HAIR).sort(), [...HAIR_STYLES].sort());
-  const plain = buildModel(compile('model "M" { base: person }').models.M, 1).mesh.positions;
-  for (const [key, words] of [...Object.entries(GEAR_WORDS), ['horns', HORN_WORDS]]) for (const word of words) {
-    if (word === 'none') continue;
-    const { models, problems } = compile(`model "M" { base: person, ${key}: ${word} }`); assert.deepEqual(problems, []);
-    assert.notDeepEqual(buildModel(models.M, 1).mesh.positions, plain, `${key}: ${word}`);
-  }
-});

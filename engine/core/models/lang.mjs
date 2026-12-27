@@ -61,12 +61,15 @@ export const withModels = (Base = Reader) => class extends Base {
 
   /** What stands behind `base:` in the block that opens here, wherever that line is, or null. */
   baseAhead() {
+    const { tokens } = this;
     let depth = 0;
-    for (let i = this.at; i < this.tokens.length; i++) {
-      const [token, mark, value] = this.tokens.slice(i, i + 3);
+    for (let i = this.at; tokens[i].type !== 'end'; i++) {
+      const token = tokens[i];
+      const keyed = token.type === 'word' && isMark(tokens[i + 1], ':');
       if (isMark(token, '{')) depth++;
       else if (isMark(token, '}') && --depth <= 0) return null;
-      else if (depth === 1 && token.type === 'word' && token.value === 'base' && isMark(mark, ':')) return value;
+      else if (depth === 1 && keyed && token.value === 'base') return tokens[i + 2];
+      else if (token.type === 'word' && !keyed && Object.hasOwn(this.language.fields, token.value)) return null; // the next block
     }
     return null;
   }
@@ -102,7 +105,7 @@ export const withModels = (Base = Reader) => class extends Base {
     }
     this.take();
     if (rule) this.report(key.line, `${own} is not ready yet in ${title}. Leave it out.`);
-    else if (into.base) {
+    else if (into.type !== 'model' || into.base) {
       const said = isMark(this.now, ':') ? instead(key.value, this.after, fields) : null;
       const ready = Object.keys(fields).filter((k) => !fields[k].notYet);
       this.report(key.line, `${quote(key.value)} is not known in ${title}. ${said ?? suggest(key.value, ready, ready.length)}`);
@@ -112,11 +115,11 @@ export const withModels = (Base = Reader) => class extends Base {
 
   value(rule, key, line) {
     const token = this.now;
+    if (rule.type === 'base') return super.value({ type: 'name', what: 'base' }, key, line);
+    if (rule.type === 'model') return super.value({ type: 'name', what: 'model' }, key, line);
     if (!this.model || !(isText(token) || rule.type === 'colour')) return super.value(rule, key, line);
     const take = (value) => { this.at++; return value; };
     const wrong = (text) => { this.report(token.line, text); return take(undefined); };
-    if (rule.type === 'base') return take(token.value);
-    if (rule.type === 'model') return take(token.value.trim());
     if (rule.orNone && token.value === 'none') return take('none');
     if (rule.type === 'colour') {
       if (token.type === 'colour' || token.type === 'newline' || token.type === 'end' || token.type === 'mark') return super.value(rule, key, line);

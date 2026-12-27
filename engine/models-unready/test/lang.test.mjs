@@ -1,8 +1,7 @@
-// The model language: free parts and how much they may cost. They are not offered yet, so unready.mjs is needed here.
+// The model language: free parts and how much they may cost. They are not offered yet; ../lang.mjs reads them.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import '../index.mjs';
-import { compileModels } from '../../core/models/lang.mjs';
+import { compileModels } from '../lang.mjs';
 import { MOST_TRIANGLES, buildModel } from '../../core/models/build.mjs';
 import { PARTS } from '../../core/models/parts.mjs';
 
@@ -17,14 +16,14 @@ const FREE = {
 test('every kind of free part can be written, compiled and built', () => {
   assert.deepEqual([...Object.keys(FREE), 'point', 'piece'].sort(), Object.keys(PARTS).sort());
   for (const [type, lines] of Object.entries(FREE)) {
-    const { models, problems } = compile(`model "M" {\n  ${type} "a" { ${lines} }\n}`);
+    const { game, problems } = compile(`model "M" {\n  ${type} "a" { ${lines} }\n}`);
     assert.deepEqual(problems, [], type);
-    const { triangles, mesh, rig } = buildModel(models.M);
+    const { triangles, mesh, rig } = buildModel(game.M);
     assert.ok(triangles > 3 && triangles <= MOST_TRIANGLES[0], `${type}: ${triangles}`); assert.ok(mesh.positions.every(Number.isFinite), type); assert.ok(rig.points.a_end, type);
   }
-  const { models,
+  const { game,
     problems } = compile('model "Pot" { lathe "a" { line: 0.2 0  0.3 0.4 }, point "top" { on: a_end } }\nmodel "Two" { piece "p" { model: "Pot", scale: 2 }, box "b" { on: p_end, size: 1 1 1 } }');
-  assert.deepEqual(problems, []); assert.ok(buildModel(models.Two).triangles > buildModel(models.Pot).triangles);
+  assert.deepEqual(problems, []); assert.ok(buildModel(game.Two).triangles > buildModel(game.Pot).triangles);
 });
 
 test('a part that sits on nothing is told with its own line', () => {
@@ -48,7 +47,7 @@ test('parts that would hold up a phone are refused quickly, with a line and what
 test('the dearest model that is let through still builds in good time', () => {
   const tube = 'tube "t" { path: 0 0 0  1 1 0  0 2 0  1 3 0  0 4 0, radius: 0.1, copies: COPIES, step: 1.5 0 0 }';
   let last = null;
-  for (let n = 4; n <= 40; n += 4) { const made = compile(`model "M" {\n${tube.replace('COPIES', n)}\n${tube.replace('"t"', '"u"').replace('COPIES', n)}\n}`); if (made.models) last = made.models.M; }
+  for (let n = 4; n <= 40; n += 4) { const made = compile(`model "M" {\n${tube.replace('COPIES', n)}\n${tube.replace('"t"', '"u"').replace('COPIES', n)}\n}`); if (made.game) last = made.game.M; }
   const from = performance.now(); assert.ok(buildModel(last).triangles <= MOST_TRIANGLES[0]); assert.ok(performance.now() - from < 1500, `${performance.now() - from} ms`);
 });
 

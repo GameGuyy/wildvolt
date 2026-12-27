@@ -1,14 +1,12 @@
 // How built models move: gaits that keep their step when the speed changes, jumps, landings and feet that hold the ground.
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import { buildModel } from '../models/build.mjs';
-import { compileModels } from '../models/lang.mjs';
 import { Mover, movementsOf, slideHeight, speedOf } from '../models/move.mjs';
 import { rigKind } from '../models/registry.mjs';
+import { compile, models } from './models/sample.mjs';
 
-const sample = compileModels([{ name: 'a.wv', text: await readFile(new URL('./models/runner.wv', import.meta.url), 'utf8') }]);
-const { Runner, Dog } = sample.models;
+const { Runner, Dog } = models;
 const built = new Map([Runner, Dog].map((m) => [m, buildModel(m, 1)]));
 /** Where the point [x, y, z] of the model at rest is now, moved by joint `j`. */
 const carried = (joints, j, [x, y, z]) => [0, 1, 2].map((k) => joints[j * 12 + k * 4] * x + joints[j * 12 + k * 4 + 1] * y + joints[j * 12 + k * 4 + 2] * z + joints[j * 12 + k * 4 + 3]);
@@ -129,7 +127,7 @@ function topOf({ positions, joints, weights }, mover) {
   return top;
 }
 test('the height that a slide is said to need holds for everything that is drawn, at any speed, big heads and long tails too', () => {
-  const { BigHead, LongTail } = compileModels([{ name: 'b.wv', text: 'model "BigHead" { base: person, head: 1.8 }\nmodel "LongTail" { base: dog, tail: 1.8 }' }]).models;
+  const { BigHead, LongTail } = compile('model "BigHead" { base: person, head: 1.8 }\nmodel "LongTail" { base: dog, tail: 1.8 }').game;
   for (const [model, share] of [[Runner, 0.64], [Dog, 0.78], [BigHead, 0.7], [LongTail, 0.88]]) {
     const made = buildModel(model, 0); const { rig, mesh, high } = made; const mover = new Mover(rig); const { low, long } = movementsOf(rig).find((m) => m.name === 'slide');
     const said = slideHeight(made); let most = 0; assert.equal(movementsOf(rig).find((m) => m.name === 'run').low, null);
@@ -193,3 +191,54 @@ test('numbers that are none and names of nothing do not spoil a mover', () => {
   mover.play('run', { speed: NaN, fade: NaN, long: NaN, from: NaN }); mover.step(0.1); mover.step(NaN); mover.step(-1); mover.step(Infinity); mover.aim = NaN; mover.lookTurn = NaN; mover.step(0.1);
   assert.ok(mover.joints.every(Number.isFinite)); assert.ok(mover.phase >= 0 && mover.phase < 1);
 });
+
+/** How fast the lowest part of a foot goes over the ground while it is down, as a share of the speed of the body. */
+function slide(model, name, asked) {
+  const { mesh, rig } = buildModel(model, 0); const speed = asked ?? speedOf(rig, name);
+  const feet = new Map(); // every sole, by the joint that carries it alone
+  for (let i = 0; i < mesh.positions.length / 3; i++) {
+    if (mesh.weights[i * 4] < 250 || mesh.positions[i * 3 + 1] > 0.012) continue;
+    const j = mesh.joints[i * 4]; if (!feet.has(j)) feet.set(j, []);
+    feet.get(j).push([mesh.positions[i * 3], mesh.positions[i * 3 + 1], mesh.positions[i * 3 + 2]]);
+  }
+  assert.ok(feet.size >= 2, `${name}: ${feet.size} feet`);
+  const mover = new Mover(rig); mover.play(name, { fade: 0, speed }); mover.step(0);
+  const DT = 1 / 240; let worst = 0; let deep = 0; let down = 0; const slips = [];
+  for (let n = 0; n < 480; n++) {
+    const before = Float32Array.from(mover.joints); mover.step(DT);
+    for (const [j, points] of feet) {
+      let low = Infinity; let at = null;
+      for (const p of points) { const y = carried(mover.joints, j, p)[1]; if (y < low) { low = y; at = p; } }
+      deep = Math.min(deep, low);
+      const [was, now] = [carried(before, j, at), carried(mover.joints, j, at)];
+      if (low > 0.004 || Math.abs(now[1] - was[1]) > 0.02 * speed * DT) continue;
+      down++; slips.push(Math.abs((now[2] - was[2]) / DT + speed) / speed);
+    }
+  }
+  slips.sort((a, b) => a - b); worst = slips[Math.floor(slips.length * 0.9)];
+  return { worst, deep, down };
+}
+test('feet on the ground stay where they are, and do not sink into it', () => {
+  for (const [model, name, speed] of [[Runner, 'walk'], [Runner, 'run'], [Runner, 'run', 9], [Runner, 'run', 12], [Dog, 'trot'], [Dog, 'run'], [Dog, 'run', 9], [Dog, 'run', 12]]) {
+    const { worst, deep, down } = slide(model, name, speed);
+    assert.ok(down > 40, `${model.base} ${name}: down ${down}`);
+    assert.ok(worst < 0.08, `${model.base} ${name} slides by ${worst}`);
+    assert.ok(deep > -0.035, `${model.base} ${name} sinks ${deep}`);
+  }
+});
+
+test('a jump holds its last pose until the landing, and the change to another movement is smooth', () => {
+  for (const model of [Runner, Dog]) {
+    const { rig } = buildModel(model, 1); const mover = new Mover(rig); const spot = new Float32Array(12);
+    const { long } = movementsOf(rig).find((m) => m.name === 'jump');
+    mover.play('run', { fade: 0 }); mover.step(0.3); mover.play('jump'); mover.step(long); assert.ok(mover.done);
+    const held = Float32Array.from(mover.joints); mover.step(1); mover.joints.forEach((v, i) => assert.ok(Math.abs(v - held[i]) < 0.02));
+    mover.point('head', spot); let last = Array.from(spot.slice(9)); mover.play('land');
+    for (let i = 0; i < 90; i++) {
+      if (i === 40) mover.play('run');
+      mover.step(1 / 60); mover.point('head', spot); const now = Array.from(spot.slice(9));
+      assert.ok(Math.hypot(...now.map((v, k) => v - last[k])) < 0.12, `${model.base} leaps at ${i}`); last = now;
+    }
+  }
+});
+
