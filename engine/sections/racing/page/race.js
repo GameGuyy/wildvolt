@@ -102,6 +102,7 @@ export class Run {
       // Round the winner's car, wherever it rolls.
       const since = this.time - this.ended - 1.1;
       camera.circle(view, 2.5 + since * (calm ? 0.08 : 0.2), tall ? 9 : 7.2, 1.9, tall ? 0.6 : 0.46, dt, tall ? -0.6 : 0.4, this.beside += ((tall ? 0 : this.aside()) - this.beside) * ease(2.2, dt));
+      racers.makeWay(camera.eye);
     } else {
       follow.speed = share;
       follow.nitro = me.burst ? 0.45 + me.burst * 0.185 : me.pad > 0 ? 0.35 : 0;

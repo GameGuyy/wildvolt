@@ -6,9 +6,10 @@ import { vivid } from './cars.js';
 import { frameAt, newFrame } from '../rules/track.mjs';
 
 const STEP = 1 / 60;
+const HALF = 2.6; // metres from the middle of a car to its corners
 
 const makeView = () => ({
-  shown: true, car: 0, s: 0, roof: false, far: 0, paint: null, road: newFrame(),
+  shown: true, away: false, car: 0, s: 0, roof: false, far: 0, paint: null, road: newFrame(),
   pos: [0, 0, 0], right: [1, 0, 0], up: [0, 1, 0], forward: [0, 0, -1],
   baseRight: [1, 0, 0], baseUp: [0, 1, 0], baseForward: [0, 0, -1],
   travel: [0, 0, -1], velocity: [0, 0, 0],
@@ -38,7 +39,7 @@ export class Racers {
       const view = this.views[i];
       view.car = game.cars.indexOf(car.car);
       view.paint = race.cars.findIndex((other) => other.car === car.car) < i ? otherPaint(car.car, spare++) : null;
-      view.spin = 0; view.nitro = 0; view.flash = 0; view.roll = 0; view.pitch = 0; view.wasNear = false; view.speed = 0; view.drop = 0;
+      view.spin = 0; view.nitro = 0; view.flash = 0; view.roll = 0; view.pitch = 0; view.wasNear = false; view.speed = 0; view.drop = 0; view.away = false;
       for (let a = 0; a < 3; a++) view.travel[a] = car.forward[a];
     });
     this.note(race);
@@ -116,7 +117,20 @@ export class Racers {
       view.lamps = lamps;
       const dx = view.pos[0] - eye[0]; const dy = view.pos[1] - eye[1]; const dz = view.pos[2] - eye[2];
       view.far = Math.sqrt(dx * dx + dy * dy + dz * dz);
-      view.shown = view.far < 900 && (i === 0 || view.far > 3); // not a car right before the eye
+      view.shown = !view.away && view.far < 900 && (i === 0 || view.far > 3); // not a car right before the eye
+    }
+  }
+
+  /** Takes rivals away that stand between the eye and the player's car, until the next race. */
+  makeWay(eye) {
+    const [me, ...rivals] = this.shown;
+    const far = Math.hypot(...me.pos.map((v, k) => v - eye[k]));
+    for (const view of rivals) {
+      const to = view.pos.map((v, k) => v - eye[k]);
+      const along = to.reduce((sum, v, k) => sum + v * (me.pos[k] - eye[k]), 0) / far;
+      if (along < -HALF || along > far) continue;
+      const beside = Math.sqrt(Math.max(0, to.reduce((sum, v) => sum + v * v, 0) - along * along));
+      if (beside < HALF + (HALF * Math.max(0, along)) / far) { view.away = true; view.shown = false; }
     }
   }
 }
@@ -160,7 +174,7 @@ export function groundCar(effects, view, height, air) {
 /** Marks, smoke, dust, sparks and flames of one racing car. */
 export function trailCar(effects, view, car, model, state, dt) {
   const { time, dust, much } = state;
-  if (view.far > 130) { view.wasNear = false; return; }
+  if (view.away || view.far > 130) { view.wasNear = false; return; }
   const height = car.air ? car.air.height : 0;
   const sliding = car.drift !== 0 || (car.braking && car.speed > 14);
   const onRoad = height < 0.05 && !car.crashed;

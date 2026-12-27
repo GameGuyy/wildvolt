@@ -96,3 +96,29 @@ race "One" { track: "Under", rivals: 1 }
   assert.equal(roof({ s: middle, fork: 0, along: fork.path.length / 2 }), true, 'the shortcut');
   assert.equal(roof({ s: fork.to + 100 }), false);
 });
+
+test('at the finish no rival stands between the eye and the car of the player', () => {
+  const { game } = compile([{ name: 'game.wv', text: `game "Way" { kind: racing }
+look plain {}
+car "Mole" {}
+track "Flat" { look: plain, loop: no
+  straight 900
+}
+race "One" { track: "Flat", rivals: 3 }
+` }]);
+  const race = createRace(game, 0, { seed: 1, car: 0 });
+  const racers = new Racers(4);
+  racers.enter(race, game);
+  const { pos } = race.cars[0];
+  const eye = [pos[0], pos[1] + 2, pos[2] + 8];
+  // Right before the eye, beside the player, and behind the player.
+  [[0.5, 5], [6, 0], [0, -9]].forEach(([x, z], i) => { race.cars[i + 1].pos = [pos[0] + x, pos[1], pos[2] + z]; });
+  racers.note(race);
+  racers.note(race);
+  const seen = () => { racers.blend(race, 1, 1 / 60, eye, 24, 0); return racers.shown.map(({ shown }) => shown); };
+  assert.deepEqual(seen(), [true, true, true, true]);
+  racers.makeWay(eye);
+  assert.deepEqual(seen(), [true, false, true, true], 'gone, and it stays away');
+  racers.enter(race, game);
+  assert.deepEqual(seen(), [true, true, true, true], 'there again in the next race');
+});
