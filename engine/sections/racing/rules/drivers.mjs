@@ -2,6 +2,7 @@
 // They see the road and the cars, and they answer with the same three controls as a thumb.
 import { DRIFT_KEEPS, DRIFT_LEAN, DRIFT_STEER, FOLLOW, driftRate } from './handling.mjs';
 import { clamp } from '../../../core/maths.mjs';
+import { MOODS } from './cast.mjs';
 import { valueAt } from './track.mjs';
 
 /**
@@ -11,15 +12,25 @@ import { valueAt } from './track.mjs';
  */
 const STYLES = {
   careful: { react: 3, wobble: 0.03, margin: 1.06, drifts: 0.95, shortcuts: 1, perfect: 0.9, nitro: 0.45, line: 0.9, slips: 0, avoid: 1 },
+  // Careful, and stays out of the narrow shortcuts: shows that a race can be driven without touching a wall.
+  tidy: { react: 3, wobble: 0.03, margin: 1.06, drifts: 0.95, shortcuts: 0, perfect: 0.9, nitro: 0.45, line: 0.9, slips: 0, avoid: 1 },
+  // Tidy, and holds every drift until the bend is really over, or for as long as the road lets it.
+  slider: { react: 2, wobble: 0.02, margin: 1.06, drifts: 1, shortcuts: 0, perfect: 0, nitro: 0.95, line: 0.2, slips: 0, avoid: 1, holds: true },
   average: { react: 7, wobble: 0.12, margin: 0.99, drifts: 0.6, shortcuts: 0.5, perfect: 0.35, nitro: 0.35, line: 0.6, slips: 2.5, avoid: 0.8 },
+  // Average, but never drifts and never touches nitro: from race 3 on this must not be enough to win.
+  plain: { react: 7, wobble: 0.12, margin: 0.99, drifts: 0, shortcuts: 0.5, perfect: 0, nitro: 2, line: 0.6, slips: 2.5, avoid: 0.8 },
   hurried: { react: 11, wobble: 0.2, margin: 0.8, drifts: 0.25, shortcuts: 0.4, perfect: 0.1, nitro: 0.13, line: 0.3, slips: 7, avoid: 0.2 },
 };
 
-/** What a driver remembers. `random` is its own, so a test driver never changes the race's luck. */
-export function newMind(random, level) {
-  const brave = random();
-  const steady = random();
-  return {
+/**
+ * What a driver remembers. `random` is its own, so a test driver never changes the race's luck. `who` is a rival of the
+ * game with a mood, or nothing.
+ */
+export function newMind(random, level, who) {
+  const mood = MOODS[who?.mood] ?? {};
+  const [luck, calm] = [random(), random()];
+  const { brave = luck, steady = calm } = mood;
+  const mind = {
     random,
     input: { steer: 0, brake: false, nitro: false },
     // Each rival has a character: some brave, some steady, some rough.
@@ -33,7 +44,11 @@ export function newMind(random, level) {
     side: random() * 2 - 1,
     wait: 0, steer: 0, slip: 0, slipSide: 1, drifting: false, inBend: false, willDrift: false,
     fork: -1, takeFork: false, tapAt: -1, release: 0,
+    saves: Boolean(who?.main),
   };
+  for (const key of ['shortcuts', 'nitro', 'avoid']) mind.rival[key] = mood[key] ?? mind.rival[key];
+  if (mood.spot) mind.spot += mood.spot;
+  return mind;
 }
 
 const styleOf = (mind, style) => {
@@ -149,7 +164,7 @@ function steerDrift(car, mind, how, curve, sharpest, ahead, needed, over) {
     mind.drifting = false;
     return;
   }
-  const done = Math.abs(ahead) < 1 / 260 || ahead * way < 0 || car.air || (car.drift !== 0 && car.drift !== way && bend);
+  const done = how.holds ? Math.abs(curve) < 1 / 400 || curve * car.drift < 0 : Math.abs(ahead) < 1 / 260 || ahead * way < 0 || car.air || (car.drift !== 0 && car.drift !== way && bend);
   if (done && over < 1.1) {
     mind.drifting = false;
     mind.willDrift = false;
@@ -235,7 +250,14 @@ function tapNitro(race, car, mind, how) {
     mind.release = 6;
     return true;
   }
-  if (car.burst > 0 || car.nitro < how.nitro) return false;
+  // The habit of the main rival: nothing for most of the last lap, and all of it on the last straight.
+  let least = how.nitro;
+  if (mind.saves) {
+    const left = (race.track.loop ? race.laps * race.track.length : race.track.finish) - car.dist;
+    if (left < race.sprint) least = 0.12;
+    else if (left < race.sprint + 900) return false;
+  }
+  if (car.burst > 0 || car.nitro < least) return false;
   const road = car.fork < 0 ? race.track : race.track.forks[car.fork].path;
   const at = car.fork < 0 ? car.s : car.along;
   if (car.fork < 0) {

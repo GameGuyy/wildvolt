@@ -6,6 +6,8 @@
 // engine under it still sets aside some memory for numbers: about 0.1 to 1.1 KB a step in Node.
 import { drive, newMind } from './drivers.mjs';
 import { DT, FOLLOW, GRAVITY, KMH, STEER_SPEED, airTime, riseFrom, turn } from './handling.mjs';
+import { castFor } from './cast.mjs';
+import { NO_STEPS, STEP, rivalSpeed, topOf } from './rewards.mjs';
 import { TURN, clamp, cos, ease, randomFrom, sin, towards } from '../../../core/maths.mjs';
 import {
   BOOST_LENGTH, BOOST_WIDTH, buildTrack, frameAt, newFrame, offFork, ontoFork, rampAt, rampHeight, rampSlope, valueAt,
@@ -67,9 +69,10 @@ function tell(race, kind, car, power, other = -1, n = 0) {
   race.events.push(event);
 }
 
-function makeCar(car, index, top, start) {
+/** `who` is the rival's number in `game.rivals`, or -1. */
+function makeCar(car, index, top, start, { engine, tyres, nitro } = NO_STEPS) {
   return {
-    index, car,
+    index, car, who: -1,
     // where it is
     s: start.s, x: start.x, fork: -1, along: 0, dist: start.s, lap: 1, yaw: 0, slide: 0, speed: 0,
     // what it is doing
@@ -78,7 +81,9 @@ function makeCar(car, index, top, start) {
     // what the screen needs
     pos: [0, 0, 0], forward: [0, 0, -1], up: [0, 1, 0],
     // what it can do
-    top, pull: 10 + 12 * car.pull, hold: 32 + 15 * car.grip, driftHold: (32 + 15 * car.grip) * (1.22 + 0.36 * car.drift),
+    top: top * (1 + STEP.top * engine), pull: (10 + 12 * car.pull) * (1 + STEP.pull * engine), hold: 32 + 15 * car.grip, driftHold: (32 + 15 * car.grip) * (1.22 + 0.36 * car.drift),
+    strength: (0.8 + 0.4 * car.nitro) * (1 + STEP.burst * nitro), thirst: 1 / (1 + STEP.long * nitro),
+    driftTop: DRIFT_TOP + STEP.keep * tyres, driftFill: (0.12 + 0.1 * car.drift) * (1 + STEP.fill * tyres), driftPush: (3 + 3 * car.drift) * (1 + STEP.push * tyres),
     pace: 1,
     // what it remembers
     nitroHeld: false, brakeSpent: false, ramp: -1, lean: 0, slope: 0, safe: 0, wallRest: 0, hitRest: 0, nearRest: 0, tumble: 0, tumbleTo: 1, knockedAt: -MERCY,
@@ -115,21 +120,40 @@ function rivalTop(game, level, player) {
   return (0.28 * field + 0.72 * player.speed) * (0.955 + 0.025 * level) / KMH;
 }
 
+/** The main rival is a little quicker than the others, and more so in the last race. */
+const MAIN = 1.005;
+const MAIN_LAST = 1.015;
+
+/** Metres of nearly straight road before the finish, where the main rival uses the nitro that it saved. */
+function lastStraight(track) {
+  let i = Math.round(track.finish / track.step) - 1;
+  const from = i;
+  while (i > 0 && (from - i) * track.step < 400 && Math.abs(track.curve[i]) < 1 / 180) i--;
+  return Math.max(150, (from - i) * track.step);
+}
+
 /** A road takes a moment to build and never changes, so racing it again uses the same one. */
 const roads = new WeakMap();
-function roadFor(def) {
+export function roadFor(def) {
   if (!roads.has(def)) roads.set(def, buildTrack(def));
   return roads.get(def);
 }
 
-export function createRace(game, raceIndex, { seed = 1, car: wanted } = {}) {
+/**
+ * A race on the grid. `steps` are the player's upgrades and `round` is 2 for the second round: both only in a game with
+ * rewards, where each race has a `pace` of its own.
+ */
+export function createRace(game, raceIndex, { seed = 1, car: wanted, steps = NO_STEPS, round = 1 } = {}) {
   const def = game.races[raceIndex];
   const track = roadFor(game.tracks.find((t) => t.name === def.track));
   const luck = foldSeed(seed);
   const random = randomFrom(luck * 7919 + raceIndex);
   const player = carFor(game, wanted);
   const total = def.rivals + 1;
-  const top = rivalTop(game, def.level, player);
+  const top = def.pace ? rivalSpeed(def, topOf(player, steps), round) / KMH : rivalTop(game, def.level, player);
+  const [tyres, nitro] = def.gear?.[round - 1] ?? [0, 0];
+  const gear = { engine: 0, tyres, nitro };
+  const cast = game.rivals ? castFor(game, raceIndex, round) : [];
 
   const cars = [];
   for (let i = 0; i < total; i++) {
@@ -137,10 +161,13 @@ export function createRace(game, raceIndex, { seed = 1, car: wanted } = {}) {
     const row = Math.floor((i === 0 ? total - 1 : i - 1) / 2);
     const side = (i === 0 ? total - 1 : i - 1) % 2 ? 1 : -1;
     const start = { s: 8 + (Math.floor((total - 1) / 2) - row) * 9 + (side < 0 ? 3 : 0), x: side * track.width[8] * 0.2 };
-    if (i === 0) cars.push(makeCar(player, 0, player.speed / KMH, start));
+    if (i === 0) cars.push(makeCar(player, 0, player.speed / KMH, start, steps));
     else {
       const model = game.cars[(i + Math.floor(random() * game.cars.length)) % game.cars.length];
-      cars.push(makeCar(model, i, top * (0.985 + 0.03 * random()), start));
+      const quick = 0.985 + 0.03 * random();
+      const rival = game.rivals?.[cast[i - 1]];
+      cars.push(makeCar(rival ? carFor(game, rival.car) : model, i, top * (!rival?.main ? quick : raceIndex === game.races.length - 1 ? MAIN_LAST : MAIN), start, gear));
+      if (rival) cars[i].who = cast[i - 1];
     }
   }
   const race = {
@@ -148,7 +175,8 @@ export function createRace(game, raceIndex, { seed = 1, car: wanted } = {}) {
     seed, level: def.level, steps: 0,
     spare: Array.from({ length: LAST_EVENTS }, makeEvent),
     line: racingLine(track),
-    minds: cars.map((_, i) => newMind(randomFrom(luck * 104729 + raceIndex * 131 + i), def.level)),
+    minds: cars.map((_, i) => newMind(randomFrom(luck * 104729 + raceIndex * 131 + i), def.level, game.rivals?.[cast[i - 1]])),
+    sprint: lastStraight(track),
     gaps: new Float32Array(total * total),
   };
   sortPlaces(race, true);
@@ -254,7 +282,7 @@ function nitro(race, car, input) {
   }
   if (car.burst === 0) return;
   car.burstTime += DT;
-  car.nitro -= BURST_COST[car.burst] * DT;
+  car.nitro -= BURST_COST[car.burst] * car.thirst * DT;
   if (car.nitro <= 0 || (input.brake && !car.brakeSpent)) {
     car.nitro = Math.max(0, car.nitro);
     car.burst = 0;
@@ -278,14 +306,14 @@ function drift(race, car, brake, wanted) {
   const held = brake || wanted * car.drift > 0.25;
   car.driftRest = held ? 0 : car.driftRest + DT;
   if (car.driftRest > DRIFT_REST || car.speed < DRIFT_FROM * 0.8) endDrift(race, car, true);
-  else if (!car.air && car.wallRest <= 0) car.nitro = Math.min(1, car.nitro + (0.12 + 0.1 * car.car.drift) * Math.min(1, 0.4 + car.driftTime) * DT);
+  else if (!car.air && car.wallRest <= 0) car.nitro = Math.min(1, car.nitro + car.driftFill * Math.min(1, 0.4 + car.driftTime) * DT);
 }
 
 /** Ends a drift. A clean end pushes the car forward, more after a long one. */
 function endDrift(race, car, clean) {
   if (car.drift === 0) return;
   const worth = Math.min(1, car.driftTime / 1.8);
-  if (clean && car.driftTime > 0.4) car.speed += worth * (3 + 3 * car.car.drift);
+  if (clean && car.driftTime > 0.4) car.speed += worth * car.driftPush;
   car.drift = 0;
   tell(race, 'drift_end', car, clean ? worth : 0);
 }
@@ -300,14 +328,13 @@ function partedFork(track, car) {
 }
 
 function speedUp(race, car, brake, strain) {
-  const { burst } = car;
+  const { burst, strength } = car;
   car.braking = brake && car.drift === 0 && !car.air;
   if (car.air) return;
-  const strength = 0.8 + 0.4 * car.car.nitro;
   let top = car.top * car.pace * (1 + BURST_TOP[burst] * strength + (car.pad > 0 ? PAD_TOP : 0));
   if (car.finishedAt) top *= 0.6;
   const pull = car.pull + BURST_PULL[burst] * strength + (car.pad > 0 ? 20 : 0);
-  if (car.drift) top *= DRIFT_TOP;
+  if (car.drift) top *= car.driftTop;
   if (car.braking && car.speed > CREEP) car.speed = Math.max(CREEP, car.speed - BRAKE * DT);
   else if (car.braking) car.speed = Math.min(CREEP, car.speed + car.pull * DT);
   else if (car.speed < top) {
