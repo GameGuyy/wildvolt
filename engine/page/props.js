@@ -28,7 +28,7 @@ const PALE = skin([0.85, 0.85, 0.83]);
 const TINTED = skin([1, 1, 1], { tint: true });
 const STONE = skin([1, 1, 1], { tint: true });
 const DARK = skin([0.18, 0.19, 0.22]);
-const SEATS = skin([0.21, 0.22, 0.26]);
+const SEATS = skin([0.2, 0.21, 0.247]); // as behind the people in `crowd`
 const LAMP = skin([1, 0.88, 0.66], { shine: SHINE.all });
 const GLOW = skin([1, 1, 1], { tint: true, shine: SHINE.all });
 const OFFICE = skin([0.9, 0.88, 0.86], { layer: 'office', shine: SHINE.windows, tint: true });
@@ -191,8 +191,8 @@ function people(shape, near, [x0, y0], [x1, y1], rnd) {
       const half = near ? PAIR : 7.8;
       const v = (rnd() < 0.5 ? 0 : 0.25) + 0.004;
       const u = Math.floor(rnd() * 8) / 8 + 0.004;
-      // Its shade, which is also what tells one pair's time from another's.
-      const look = skin([0.8 + rnd() * 0.2, 0.8 + rnd() * 0.2, 0.8 + rnd() * 0.2], { layer: 'crowd', shine: SHINE.windows });
+      // Not a colour: it tells one pair's time from another's.
+      const look = skin([rnd(), rnd(), 1], { layer: 'crowd' });
       const [a, b] = [u, u + (near ? 0.242 : 1.617)];
       shape.quad([x, y, z + half], [x, y, z - half], [x, y + 1.24, z - half], [x, y + 1.24, z + half], look, [a, v, b, v, b, v + 0.242, a, v + 0.242]);
     }

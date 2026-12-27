@@ -35,25 +35,28 @@ void main() {
   vec3 right = vec3(c, 0., s);
   vec3 ahead = vec3(s * cs, sn, -c * cs);
   vec3 up = vec3(-s * sn, cs, c * sn);
-  if (layer == 3) { // people: they sit, and jump up with their arms high when a car is near
+  vec3 n = normalize(right * aNormal.x + up * aNormal.y + ahead * aNormal.z);
+  vec3 own = aLook.rgb * aLook.rgb * ((code & 4) != 0 ? aTint.rgb : vec3(1.));
+  if (layer == 3) { // people: they sit, and a wave of raised arms runs along the stand when a car is near
     float near = step(64., aTint.w);
     float cheer = floor(aTint.w) / 64. - near;
-    float own = fract(aLook.r * 61. + aLook.g * 37. + fract(aTint.w) * 3.);
-    float beat = sin(uEye.w * (7. + own * 3.) + own * 6.283);
-    p.y += cheer * max(beat, 0.) * .30 + sin(uEye.w * 1.6 + own * 6.283) * .02;
-    uv.y += step(.62, cheer * (.8 + .3 * sin(uEye.w * 2.3 + own * 40.))) * .5;
+    float self = fract(aLook.r * 61. + aLook.g * 37. + fract(aTint.w) * 3.);
     // Each pair turns to the eye; the far rows are one sheet and cannot.
     float edge = fract(uv.x * 8.) < .5 ? 1. : -1.;
+    float wave = sin(uEye.w * 4. - (p.z - edge * PAIR) * near * .359 + self);
+    p.y += cheer * (max(wave, 0.) * .28 + sin(uEye.w * (7. + self * 3.)) * .04);
+    p.z += sin(uEye.w * (1.2 + self) + self * 40.) * .06 * fract(uv.y * 4.); // they lean from side to side
+    uv.y += step(.45, cheer * (.65 + .5 * wave)) * .5;
     vec2 to = vec2(dot(uEye.xyz - aPos.xyz, right), dot(uEye.xyz - aPos.xyz, ahead)) - vec2(p.x, p.z - edge * PAIR);
     to = normalize(vec2(min(to.x, -.45 * abs(to.y)), to.y));
     p.xz += (vec2(to.y, -to.x) - vec2(0., 1.)) * edge * PAIR * near;
     vUv = vec3(uv, 3.);
+    n = normalize(up * .86 - right * .5); // as their seats
+    own = vec3(1.);
   }
   vec3 world = aPos.xyz + right * p.x + up * p.y + ahead * p.z;
-  vec3 n = normalize(right * aNormal.x + up * aNormal.y + ahead * aNormal.z);
   if (moves > .5 && moves < 2.5) n = normalize(n + vec3(0., .55, 0.));
 
-  vec3 own = aLook.rgb * aLook.rgb * ((code & 4) != 0 ? aTint.rgb : vec3(1.));
   vec3 lit = mix(uGnd.rgb, uAmb.rgb, n.y * .5 + .5) + uSunCol.rgb * max(dot(n, uSun.xyz), 0.);
   // Darker near the ground, warmer near the lamps.
   lit *= mix(.55, 1., smoothstep(-.4, 1.6, p.y));
@@ -65,6 +68,7 @@ void main() {
   if (shine == 1) vGlow.rgb = vec3(1., .86, .66) * dark * 1.7;
   if (shine == 2) vGlow.rgb = vec3(mix(.35, 2.1, dark));
   if (shine == 3) vGlow = vec4(own * mix(.55, 3.2, dark), 1.);
+  if (layer == 3) vGlow = vec4(mix(vec3(.35), aTint.rgb * .4 + .4, dark), -.3 * smoothstep(15., 45., distance(world, uEye.xyz)));
   vHaze = hazeAt(world);
   gl_Position = uView * vec4(world, 1.);
 }`;
@@ -77,7 +81,7 @@ in vec3 vUv;
 out mediump vec4 outColor;
 void main() {
   mediump vec4 t = texture(uWalls, vUv);
-  vec3 own = t.rgb * t.rgb;
+  vec3 own = mix(t.rgb * t.rgb, vec3(.04, .045, .06), max(-vGlow.a, 0.)); // a crowd grows pale with distance
   vec3 c = own * (vColour + vGlow.rgb * max(t.a, vGlow.a));
   outColor = vec4(show(mix(c, vHaze.rgb, vHaze.a)), 1.);
 }`;

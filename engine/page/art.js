@@ -306,6 +306,8 @@ const PAINTERS = {
           g.lineWidth = 4; g.strokeStyle = skin;
           g.beginPath(); g.moveTo(x + dx * (wide + 1.5), y + dy); g.lineTo(x + dx * hx, y + hy); g.stroke();
         };
+        g.save(); // nobody reaches into the picture of the next
+        g.beginPath(); g.rect(x - 16, (up ? 0 : 128) + (n >> 3) * 64, 32, 64); g.clip();
         g.fillStyle = shirt; // shoulders and body, darker towards the seat
         rounded(g, x - wide, y + 9, wide * 2, 44, 8); g.fill();
         if (up) { arm(-1, 5, 11, -9); arm(1, 5, 12, -12); } else { arm(-1, 26, 4, 30); arm(1, 26, 4, 31); }
@@ -321,10 +323,13 @@ const PAINTERS = {
         g.fillRect(x - 3, y - 0.6, 1.6, 1.6); g.fillRect(x + 1.6, y - 0.6, 1.6, 1.6);
         const shade = g.createLinearGradient(0, y + 14, 0, y + 46);
         shade.addColorStop(0, `${SEATS}00`); shade.addColorStop(1, SEATS);
-        g.fillStyle = shade; g.fillRect(x - 16, y + 14, 32, 34);
+        g.fillStyle = shade; g.fillRect(x - 16, y + 14, 32, 50);
+        g.restore();
       }
     }
-    return () => 0.3;
+    // Only the people shine, so that what is behind them looks like the seats.
+    const { data } = g.getImageData(0, 0, SIDE, SIDE);
+    return (x, y) => Math.min(1, [51, 54, 63].reduce((sum, v, i) => sum + Math.abs(data[(y * SIDE + x) * 4 + i] - v), 0) / 90);
   },
   barrier(g, rnd, words, accent) {
     g.fillStyle = css(0.86, 0.86, 0.84);
