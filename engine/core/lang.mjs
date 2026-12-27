@@ -58,8 +58,8 @@ function distance(a, b) {
   return last[b.length];
 }
 
-/** The nearest correct word as a sentence, or the whole list when nothing is near. */
-export function suggest(wrong, words) {
+/** The nearest correct word as a sentence, or the list when nothing is near, up to `most` of it. */
+export function suggest(wrong, words, most = 24) {
   const from = wrong.toLowerCase().slice(0, LIMITS.name);
   let best = null;
   let least = Infinity;
@@ -69,7 +69,7 @@ export function suggest(wrong, words) {
     if (d < least) [best, least] = [right, d];
   }
   const near = best !== null && least <= Math.max(1, Math.min(from.length, best.length) * 0.45);
-  const list = words.slice(0, 24).map((right) => cut(right)).join(', ') + (words.length > 24 ? ', ...' : '');
+  const list = words.slice(0, most).map((right) => cut(right)).join(', ') + (words.length > most ? ', ...' : '');
   return near ? `Did you mean ${cut(best)}?` : `Use one of: ${list}.`;
 }
 
