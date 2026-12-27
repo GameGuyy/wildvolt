@@ -236,8 +236,6 @@ export class Effects {
     this.life = new Float32Array(PUFFS * 14); // place 3, move 3, size, growth, age, span, colour 3, hides
     this.kinds = new Uint8Array(PUFFS);
     this.next = 0;
-    this.nextMark = 0;
-    this.made = 0; // pieces of tyre mark so far
     this.quiet = 0; // seconds since the last one
     this.drift = new Float32Array(3);
     this.rush = new Float32Array(3);
@@ -250,8 +248,8 @@ export class Effects {
     this.marks = squares(gl, MARKS, 3);
     this.puffs = squares(gl, PUFFS + FLAMES, 3);
     this.empty = makeMesh(gl, { vertices: new Float32Array(3), indices: new Uint16Array(3) }, [[0, 3, 'f']]);
-    this.fresh = 0;
-    this.lamps = 0;
+    this.fresh = this.lamps = 0;
+    this.nextMark = this.made = 0; // pieces of tyre mark so far
   }
 
   clear() {
