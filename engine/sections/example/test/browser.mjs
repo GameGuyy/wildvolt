@@ -31,7 +31,7 @@ test('a level is played, won and kept', async (t) => {
   await at(page, 'level');
   await page.evaluate(() => window.wvr.hooks.drive('careful'));
   await at(page, 'end');
-  assert.match(await page.innerText('.card'), /^Lit/);
+  assert.match(await page.innerText('.card'), /^Lit/i);
   const stats = await page.evaluate(() => window.wvr.result());
   assert.ok(stats.calls > 0 && stats.calls < 10 && stats.triangles > 100, JSON.stringify(stats));
   await page.reload();

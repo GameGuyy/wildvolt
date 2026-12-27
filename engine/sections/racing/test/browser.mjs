@@ -173,7 +173,7 @@ describe('racing page', { concurrency: 4 }, () => {
     const turnsTo = (value) => page.waitForFunction((v) => Math.abs(window.wvr.hooks.input.now.steer - v) < 0.05, value, { timeout: 5000 });
     const choose = async (name) => {
       await page.tap('#openSettings');
-      await page.tap(`.pick button:text-is("${name}")`);
+      await page.tap(`.pick button:has(:text-is("${name}"))`);
       await page.tap('#cards .main');
     };
     await choose('Drag');
@@ -188,7 +188,7 @@ describe('racing page', { concurrency: 4 }, () => {
     await hand.lift(1);
     await turnsTo(0);
     await page.tap('#pause');
-    await page.tap('.card button:text-is("Garage")');
+    await page.tap('.card button:has(:text-is("Garage"))');
     // A phone tells how it is held many times a second.
     await page.evaluate(() => { window.held = [0, 0]; setInterval(() => dispatchEvent(new DeviceOrientationEvent('deviceorientation', { gamma: window.held[0], beta: window.held[1], alpha: 0 })), 30); });
     const lean = (gamma, beta) => page.evaluate((held) => { window.held = held; }, [gamma, beta]);
@@ -211,13 +211,13 @@ describe('racing page', { concurrency: 4 }, () => {
   test('goes back to buttons when the phone cannot feel tilting', async (t) => {
     const page = await open(t);
     await page.tap('#openSettings');
-    await page.tap('.pick button:text-is("Tilt")');
+    await page.tap('.pick button:has(:text-is("Tilt"))');
     await page.waitForFunction(() => window.wvr.hooks.input.mode === 'buttons', null, { timeout: 3000 });
     assert.match(await page.textContent('.card'), /can't feel tilting/);
-    assert.equal(await page.getAttribute('.pick button:text-is("Buttons")', 'aria-checked'), 'true');
+    assert.equal(await page.getAttribute('.pick button:has(:text-is("Buttons"))', 'aria-checked'), 'true');
     assert.equal(await page.evaluate(() => window.wvr.hooks.progress.settings.steering), 'buttons');
     // Chosen, and off to a race before anyone knows.
-    await page.tap('.pick button:text-is("Tilt")');
+    await page.tap('.pick button:has(:text-is("Tilt"))');
     await page.tap('#cards .main');
     await race(page);
     await page.waitForFunction(() => window.wvr.hooks.input.mode === 'buttons', null, { timeout: 3000 });
@@ -241,7 +241,7 @@ describe('racing page', { concurrency: 4 }, () => {
     // One entry however many races.
     const long = await page.evaluate(() => history.length);
     await page.tap('#pause');
-    await page.tap('.card button:text-is("Start again")');
+    await page.tap('.card button:has(:text-is("Start again"))');
     await at(page, 'race');
     assert.equal(await page.evaluate(() => history.length), long);
   });
@@ -256,6 +256,15 @@ describe('racing page', { concurrency: 4 }, () => {
       }
       await layout(page, `race at ${size.width}`);
     }
+  });
+
+  test('the driving buttons are where the game thinks they are from the first moment, in the slowest style', async (t) => {
+    const { game: styled } = compile([...files, { name: 'style.wv', text: 'style { base: chrome }' }]);
+    const page = await open(t, { of: styled, name: 'held' });
+    await race(page);
+    const first = await page.locator('#nitro').boundingBox();
+    await page.waitForTimeout(1500);
+    assert.deepEqual(await page.locator('#nitro').boundingBox(), first);
   });
 
   test('stops when hidden and goes on when asked', async (t) => {
@@ -287,20 +296,20 @@ describe('racing page', { concurrency: 4 }, () => {
     await skip(page, "race.phase === 'finished'");
     await page.waitForSelector('#cards .spot');
     await driver(page, null);
-    await page.tap('.card button:text-is("Garage")');
+    await page.tap('.card button:has(:text-is("Garage"))');
     const total = await page.textContent('#total');
-    const lineOf = async (p) => { await p.tap('#openSettings'); await p.tap('.card button:text-is("Move progress")'); return p.inputValue('.line >> nth=0'); };
+    const lineOf = async (p) => { await p.tap('#openSettings'); await p.tap('.card button:has(:text-is("Move progress"))'); return p.inputValue('.line >> nth=0'); };
     const line = await lineOf(page);
     assert.match(line, /^WVR-[0-9a-z._-]+$/);
     const other = await open(t, { name: 'saves' });
     assert.match(await other.textContent('#total'), /^0 \//);
     await lineOf(other);
     await other.fill('.line >> nth=1', line.replace(/\.3\./, '.2.').replace(/.$/, (c) => (c === 'a' ? 'b' : 'a')));
-    await other.tap('.card button:text-is("Use this line")');
+    await other.tap('.card button:has(:text-is("Use this line"))');
     assert.match(await other.textContent('.card .note'), /isn't right/);
     assert.match(await other.textContent('#total'), /^0 \//);
     await other.fill('.line >> nth=1', ` ${line.slice(0, 20)}\n${line.slice(20)} `);
-    await other.tap('.card button:text-is("Use this line")');
+    await other.tap('.card button:has(:text-is("Use this line"))');
     assert.match(await other.textContent('.card .note'), /moved/);
     assert.equal(await other.textContent('#total'), total);
   });
@@ -344,7 +353,7 @@ describe('racing page', { concurrency: 4 }, () => {
     for (const r of of.races) r.name = `${nasty} ${r.name}`;
     const page = await open(t, { of, name: 'nasty' });
     assert.equal(await page.title(), nasty);
-    assert.equal(await page.textContent('#name'), nasty);
+    assert.equal(await page.getAttribute('#name', 'aria-label'), nasty, 'the whole name, though it is cut off on the screen');
     await layout(page, 'long names');
     await race(page);
     await driver(page, 'careful');
@@ -361,7 +370,7 @@ describe('racing page', { concurrency: 4 }, () => {
       await layout(page, 'garage');
       await page.tap('#openSettings');
       await layout(page, 'settings');
-      await page.tap('.card button:text-is("Move progress")');
+      await page.tap('.card button:has(:text-is("Move progress"))');
       await layout(page, 'move progress');
       await page.tap('#cards .main');
       await page.tap('#cards .main');
@@ -395,7 +404,7 @@ describe('racing page', { concurrency: 4 }, () => {
     for (const r of of.races) r.rivals = 7;
     const page = await open(t, { of, name: 'budget', full: true });
     for (let i = 0; i < of.tracks.length; i++) {
-      if (i) { await page.tap('.card button:text-is("Garage")'); await page.tap('#raceNext'); }
+      if (i) { await page.tap('.card button:has(:text-is("Garage"))'); await page.tap('#raceNext'); }
       await race(page);
       const worst = await page.evaluate(() => {
         const { hooks } = window.wvr;
@@ -415,14 +424,14 @@ describe('racing page', { concurrency: 4 }, () => {
       t.diagnostic(`${of.tracks[i].name}: ${worst.calls} calls, ${worst.triangles} triangles`);
       assert.ok(worst.calls < 60 && worst.triangles < 70000, `${of.tracks[i].name}: ${JSON.stringify(worst)}`);
       if (!await page.locator('#cards:not([hidden])').count()) { await page.waitForTimeout(100); if (await page.isVisible('#pause')) await page.tap('#pause'); }
-      await page.waitForSelector('.card button:text-is("Garage")');
+      await page.waitForSelector('.card button:has(:text-is("Garage"))');
     }
   });
 
   test('tests the phone in a real race and gives the line', async (t) => {
     const page = await open(t, { query: '?testSeconds=2' });
     await page.tap('#openSettings');
-    await page.tap('.card button:text-is("Test my phone")');
+    await page.tap('.card button:has(:text-is("Test my phone"))');
     await page.waitForSelector('text=Send this line', { timeout: 40000 });
     await layout(page, 'test card');
     assert.match(await page.inputValue('.line'), /^WVR v7 fps=\d+ p95=\d+ ready=\d+\.\ds size=\d+x\d+\/\d saves=(new|kept) gl=ok audio=ok$/);
@@ -450,7 +459,7 @@ describe('racing page', { concurrency: 4 }, () => {
     };
     for (const [name, stop] of Object.entries(ways)) {
       await page.tap('#openSettings');
-      await page.tap('.card button:text-is("Test my phone")');
+      await page.tap('.card button:has(:text-is("Test my phone"))');
       await at(page, 'race');
       await toGo(page);
       await stop();
@@ -468,7 +477,7 @@ describe('racing page', { concurrency: 4 }, () => {
   test('nothing goes on behind the result of a phone test', async (t) => {
     const page = await open(t, { query: '?testSeconds=1' });
     await page.tap('#openSettings');
-    await page.tap('.card button:text-is("Test my phone")');
+    await page.tap('.card button:has(:text-is("Test my phone"))');
     await page.waitForSelector('text=Send this line', { timeout: 40000 });
     const heard = await page.evaluate(async () => {
       const { run, sound } = window.wvr.hooks;
@@ -498,7 +507,7 @@ describe('racing page', { concurrency: 4 }, () => {
       const page = await open(t, { query: '?testSeconds=1' });
       await frames(page, ms);
       await page.tap('#openSettings');
-      await page.tap('.card button:text-is("Test my phone")');
+      await page.tap('.card button:has(:text-is("Test my phone"))');
       await page.waitForSelector('text=Send this line', { timeout: 40000 });
       assert.match(await page.textContent('.card h2'), words, `${ms} ms a frame`);
     }
@@ -587,7 +596,7 @@ describe('racing page', { concurrency: 4 }, () => {
     });
     assert.match(words[1], /^Touch Nitro/);
     assert.equal(words[2], words[1], 'nothing new to read during the burst');
-    assert.match(words[4], /again.*yellow/, 'said when the next nitro is ready');
+    assert.match(words[4], /again[^]*yellow/, 'said when the next nitro is ready');
   });
 
   for (const [way, size] of [['wide', LAND], ['tall', TALL], ['small', { width: 360, height: 640 }]]) {
@@ -644,7 +653,7 @@ describe('racing page', { concurrency: 4 }, () => {
       });
       await driver(page, null);
       await page.tap('#pause');
-      await page.tap('.card button:text-is("Garage")');
+      await page.tap('.card button:has(:text-is("Garage"))');
       return sum;
     };
     const lively = await wander();
@@ -683,7 +692,7 @@ describe('racing page', { concurrency: 4 }, () => {
       await page.waitForSelector('#cards .spot');
       await page.waitForTimeout(1500);
       await shot('finish');
-      await page.tap('.card button:text-is("Garage")');
+      await page.tap('.card button:has(:text-is("Garage"))');
       await race(page, 3);
       await toGo(page);
       await skip(page, 'me.s > 130');

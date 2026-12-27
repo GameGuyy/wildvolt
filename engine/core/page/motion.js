@@ -35,13 +35,16 @@ const WAYS = {
   ']motion:fade': 0,
 };
 const STILL = ['none', 'none', 'none'];
-/** Lets the parts of a screen come in: [{ el, box, tilt }]. `tilt` is how a part stands for good. */
+/**
+ * Lets the parts of a screen come in: [{ el, box, tilt, held }]. `tilt` is how a part stands for good. What a thumb holds
+ * never moves: the game measures where it is, and the thumb is there already.
+ */
 export function comeIn(motion, parts, wide, high) {
   const way = WAYS[motion];
   if (!way) return;
-  parts.forEach(({ el, box, tilt }, i) => {
+  parts.forEach(({ el, box, tilt, held }, i) => {
     const rest = tilt ? ` rotate(${tilt}deg)` : '';
-    const from = way.from(side(box, wide, high));
+    const from = held ? 'none' : way.from(side(box, wide, high));
     el.animate?.([{ opacity: 0, transform: (from === 'none' ? '' : from) + rest || 'none' }, { opacity: 1, offset: 0.4 }, { opacity: 1, transform: rest || 'none' }], { duration: way.ms, delay: i * way.gap, easing: way.easing, fill: 'backwards' });
   });
 }

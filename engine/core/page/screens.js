@@ -112,7 +112,7 @@ export class Screens {
 
   comeIn(into) {
     const { placed } = this.shown.get(into);
-    comeIn(this.style.motion, placed.parts.filter(({ el, node }) => el && !node.hide).map(({ el, box, node }) => ({ el, box, tilt: node.tilt })), innerWidth, innerHeight);
+    comeIn(this.style.motion, placed.parts.filter(({ el, node }) => el && !node.hide).map(({ el, box, node, held }) => ({ el, box, held, tilt: node.tilt })), innerWidth, innerHeight);
   }
 
   /** The start, before and after everything is loaded. */
@@ -260,6 +260,7 @@ export class Screens {
     if (el.css !== css) { el.css = css; const { left, top, width, height, transform } = el.style; el.style.cssText = css; Object.assign(el.style, { left, top, width, height, transform }); }
     if (cls || halo) el.classList.toggle('halo', Boolean(halo));
     const words = said.join('\n');
+    if (node.cut) el.setAttribute('aria-label', node.text); else if (!node.attr?.['aria-label']) el.removeAttribute('aria-label');
     if (el.words !== words) { el.words = words; el.textContent = words; }
   }
 
