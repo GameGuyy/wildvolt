@@ -1,0 +1,2 @@
+level "First Light" { look: evening, swings: 6, need: 4, speed: 0.4 }
+level "Wet Night" { look: rain, swings: 8, need: 5, speed: 0.6 }

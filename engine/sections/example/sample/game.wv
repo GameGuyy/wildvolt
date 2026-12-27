@@ -1,0 +1,5 @@
+// The sample of the example section.
+game "Lantern Pier" { kind: example }
+music { mood: dreamy, tempo: 96, key: d_minor }
+look evening { time: dusk, sky: #45306b, horizon: #ffae7a, ground: #4c5a63, glow: #ffc861 }
+look rain { time: night, weather: rain, sky: #1b2740, horizon: #33506b, ground: #26323a, glow: #5fe0d0 }

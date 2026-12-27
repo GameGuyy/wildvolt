@@ -1,0 +1,20 @@
+  <section id="menu" class="screen" hidden>
+    <header>
+      <h2 id="name"></h2>
+      <button id="openSettings" type="button" class="icon" aria-label="Settings"><svg viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.2"/><circle cx="9" cy="17" r="2.2"/></svg></button>
+    </header>
+    <p id="notice" role="status" hidden></p>
+    <div class="panel">
+      <div class="chooser">
+        <div class="what"><b id="levelName" aria-live="polite"></b><small id="levelNote"></small></div>
+        <button id="levelNext" type="button" class="icon" aria-label="Next level"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
+      </div>
+      <button id="go" type="button" class="main">Play</button>
+    </div>
+  </section>
+
+  <section id="hud" hidden>
+    <div id="count" role="status"></div>
+    <div id="hint" role="status"></div>
+    <button id="pause" type="button" class="icon" aria-label="Pause"><svg viewBox="0 0 24 24"><path d="M9 5v14M15 5v14"/></svg></button>
+  </section>

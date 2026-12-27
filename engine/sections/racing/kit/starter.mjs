@@ -1,14 +1,10 @@
 // The small game that `new` starts with. It works, and it is plain on purpose: it is there to be replaced.
 
-/** A title that the language takes: no quote marks, line ends or odd characters. */
-export function titleIn(text) {
-  const title = String(text).replace(/["“”]/g, "'").replace(/\p{C}/gu, '').trim().slice(0, 40).trim();
-  return title && !(title in {}) ? title : 'My Racing Game';
-}
+import { titleIn } from '../../../core/lang.mjs';
 
 export const starter = (title) => [
   { name: 'game.wv', text: `// The game, its music and its looks. Replace everything here with your own.
-game "${titleIn(title)}" { kind: racing, start_car: "Starter Car" }
+game "${titleIn(title, 'My Racing Game')}" { kind: racing, start_car: "Starter Car" }
 
 music { mood: driving, tempo: 120, key: a_minor }
 

@@ -57,6 +57,7 @@ const run = new Run({ stage, camera, racers, sound, hud, input, quality, setting
 const life = new Life(page, { stage, camera, quality, sound, menu }, {
   playing: 'race',
   turned: 'landscape',
+  testing: 'Testing. The game drives by itself for a moment.',
   parts: game.cars.length + 16,
   scene: run.scene,
   async first() { menu.race = menu.suggest(); await goTo(menu.race); },

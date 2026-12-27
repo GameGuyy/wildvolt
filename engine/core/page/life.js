@@ -313,7 +313,7 @@ export class Life {
     const { state } = this;
     state.test = { gaps: new Float32Array(6000), count: 0, time: 0 };
     await this.play.test();
-    if (state.test) this.play.say('Testing. The game drives by itself for a moment.', 6000);
+    if (state.test) this.play.say(this.play.testing, 6000);
   }
 
   sample(gap) {

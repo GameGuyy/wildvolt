@@ -35,6 +35,12 @@ export const MUSIC = {
 export const cut = (text, most = LIMITS.name) => (text.length > most ? `${text.slice(0, most).replace(/[\uD800-\uDBFF]$/, '')}...` : text);
 export const quote = (text) => `"${cut(text)}"`;
 
+/** A title that the language takes: no quote marks, line ends or odd characters. `usual` when nothing is left. */
+export function titleIn(text, usual) {
+  const title = String(text).replace(/["“”]/g, "'").replace(/\p{C}/gu, '').trim().slice(0, LIMITS.name).trim();
+  return title && !(title in {}) ? title : usual;
+}
+
 /** How many letters must be changed, added, dropped or swapped to turn one word into the other. */
 function distance(a, b) {
   let before = [];

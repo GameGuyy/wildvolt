@@ -56,7 +56,7 @@ layout(std140) uniform Frame {
   vec4 uEye;     // place, time in seconds
   vec4 uSun;     // direction, how wet the ground is
   vec4 uSunCol;  // colour, how much night there is
-  vec4 uAmb;     // light from the sky, blur of the road
+  vec4 uAmb;     // light from the sky, a number of the section's own
   vec4 uGnd;     // light from the ground, thickness of the haze
   vec4 uHaze;    // colour, brightness of lamps
   vec4 uHazeSun; // colour towards the sun, another number of the section's own
