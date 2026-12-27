@@ -119,6 +119,25 @@ test('a road too tight for its width is refused', () => {
   assert.match(found.text, /radius 16 is too tight for a road 24 wide\. Use a radius of 20 or more/);
 });
 
+test('the tight turn rule looks at the width of the piece itself', () => {
+  const [found] = errorsOf(SMALL.replace('180 radius 90', '180 radius 15 { width: 30 }'));
+  assert.equal(found?.line, 7);
+  assert.match(found.text, /radius 15 is too tight for a road 30 wide\. Use a radius of 23 or more/);
+  const narrow = errorsOf(SMALL.replace('180 radius 90', '180 radius 16 { width: 8 }').replace('width: 14', 'width: 24'));
+  assert.deepEqual(narrow.filter((p) => /too tight/.test(p.text)), []);
+});
+
+test('a name without a letter is refused', () => {
+  for (const [from, line, text] of [
+    ['game "Small"', 1, /Give the game a name/], ['car "Comet"', 3, /Give the car a name/], ['race "One"', 11, /Give the race a name/],
+  ]) {
+    for (const empty of ['""', '"  "']) {
+      const errors = errorsOf(SMALL.replace(from, `${from.split(' ')[0]} ${empty}`));
+      assert.ok(errors.some((e) => e.line === line && text.test(e.text)), `${from} ${JSON.stringify(errors)}`);
+    }
+  }
+});
+
 test('mistakes in several files name the right file', () => {
   const broken = files.map((f) => (f.name === 'cars.kl' ? { ...f, text: f.text.replace('body: rally', 'body: raly') } : f));
   const found = compile(broken);
@@ -169,6 +188,36 @@ test('hostile text is refused quickly', () => {
   assert.equal(compile([{ name: 'x.kl' }]).game, null);
   assert.equal(compile([]).game, null);
   assert.equal(compile(Array.from({ length: 500 }, () => ({ name: 'x.kl', text: SMALL }))).game, null);
+});
+
+test('no mistake repeats a long piece of the source or a long file name', () => {
+  const long = 190_000;
+  const cases = {
+    digits: SMALL.replace('300', `${'1'.repeat(long)}km`),
+    colour: SMALL.replace('speed: 300', `speed: #${'a'.repeat(long)}`),
+    'near name': SMALL.replace('car "Comet"', `car "${'Comet'.repeat(long / 5)}"`),
+    'many long names': SMALL.replace('look: noon', 'look: zzz') + `\nlook "${'n'.repeat(3000)}" { time: day }`.repeat(12),
+    'two games': `${SMALL}\ngame "Two" { kind: racing }`,
+    'one name twice': `${SMALL}\ncar "comet" { speed: 310 }`,
+  };
+  for (const [what, text] of Object.entries(cases)) {
+    const { game: made, problems: found } = compile([{ name: `${'n'.repeat(long)}.kl`, text }]);
+    assert.equal(made, null, what);
+    for (const { text: said, file } of found) {
+      assert.ok(said.length <= 500, `${what}: ${said.length} letters`);
+      assert.ok(file.length <= 80 && file.endsWith('.kl'), `${what}: a file name of ${file.length}`);
+    }
+  }
+});
+
+test('input that is not a list of files is a problem, not a crash', () => {
+  for (const files of [[null], [undefined], [7], ['x'], [{}], [{ name: 7, text: 7 }], [null, { name: 'game.kl', text: SMALL }], null, undefined, 'x', {}]) {
+    const { game: made, problems: found } = compile(files);
+    assert.equal(made, null);
+    assert.ok(found.length > 0 && found.every((p) => typeof p.file === 'string' && typeof p.text === 'string' && p.line >= 1));
+  }
+  const { problems: found } = compile([{ name: 'game.kl', text: SMALL }, null]);
+  assert.deepEqual(found, [{ file: 'file 2', line: 1, level: 'error', text: 'This file has no text.' }]);
 });
 
 test('windows line ends and a byte mark change nothing', () => {

@@ -82,6 +82,28 @@ test('the simulation uses no maths that differs between browsers', () => {
   }
 });
 
+test('a car is found by its number or by its name, whatever the name is', () => {
+  const [first] = game.cars;
+  const odd = { ...game, cars: [...game.cars, { ...first, name: '2' }, { ...first, name: 'map' }, { ...first, name: 'length' }] };
+  const chosen = (car) => createRace(odd, 0, { car }).cars[0];
+  for (const name of ['2', 'map', 'length', 'Halcyon']) {
+    assert.equal(chosen(name).car.name, name);
+    assert.ok(chosen(name).top > 30);
+  }
+  assert.equal(chosen(2).car, odd.cars[2]);
+  assert.equal(chosen(0).car, first);
+  for (const nothing of [undefined, null, 'filter', '0', 99, -1, 1.5, NaN, {}]) assert.equal(chosen(nothing).car.name, game.startCar, String(nothing));
+});
+
+test('rivals differ from each other for any seed, a clock as well', () => {
+  const minds = (seed) => createRace(game, 5, { seed }).minds.slice(1).map((mind) => `${mind.spot} ${mind.rival.wobble}`);
+  for (const seed of [0, 1, 4294967295, 4294967296, 1798000000000, Number.MAX_SAFE_INTEGER, -5, 0.5, NaN, Infinity]) {
+    assert.equal(new Set(minds(seed)).size, 7, `seed ${seed}`);
+  }
+  assert.notDeepEqual(minds(1798000000000), minds(1798000000001), 'the next millisecond is another race');
+  assert.notDeepEqual(minds(7), minds(7 + 2 ** 32), 'the high part counts');
+});
+
 test('the same seed and inputs give the same race, another seed another one', () => {
   const race = (seed) => fingerprint(run(3, 'average', seed));
   assert.equal(race(5), race(5));
@@ -264,6 +286,29 @@ test('a ramp gives air from real speed, a turn in the air and a landing the righ
   assert.ok(fly(1, 'flip').turnedOver < -0.9);
 });
 
+test('a car pushed back off the start of a ramp stays on the ground', () => {
+  for (const back of [1.5, 30]) {
+    const { race, me } = alone(['straight 300', 'ramp 20 height 3', 'straight 500']);
+    put(me, 300.2, { speed: 20 });
+    go(race, 1 / 60);
+    assert.equal(me.ramp, 0);
+    me.s -= back;
+    me.dist -= back;
+    assert.deepEqual(kinds(go(race, 1 / 60)), []);
+    assert.equal(me.air, null);
+    assert.deepEqual(kinds(go(race, 4)), ['jump', 'land'], 'and then it jumps as usual');
+  }
+});
+
+test('a ramp at the very end of a loop still throws the car', () => {
+  const { race, me } = alone(['straight 250', 'turn right 180 radius 100', 'straight 250', 'turn right 180 radius 100'], { loop: 'yes' });
+  const { track } = race;
+  track.ramps.push({ from: track.length - 18, to: track.length, height: 3, spin: 'none' });
+  put(me, track.length - 30);
+  assert.deepEqual(kinds(go(race, 0.6)).filter((kind) => kind === 'jump'), ['jump']);
+  track.ramps.pop();
+});
+
 test('every trick on every ramp of the sample ends the right way up', () => {
   const landed = new Set();
   for (const raceIndex of [0, 1, 2, 3]) {
@@ -372,6 +417,52 @@ test('shortcuts can be driven, are quicker, and nobody is hurt where they part',
     if (x === 0) assert.ok(!took);
     assert.equal(me.fork, -1);
   }
+});
+
+test('shortcuts one after the other can be driven, all of them or none', () => {
+  for (const pieces of [['fork left 200', 'fork left 200'], ['fork left 200', 'fork right 200'], ['fork right 150 { width: 12 }', 'fork left 300 { width: 5 }', 'fork left 100']]) {
+    for (const style of ['careful', 'average', 'hurried']) {
+      const taken = new Set();
+      for (let seed = 1; seed <= 6; seed++) {
+        const { race } = alone(['straight 300', ...pieces, 'straight 300']);
+        race.minds[0].random = randomFrom(seed);
+        for (let k = 0; k < 60 * 60 && race.phase !== 'finished'; k++) {
+          stepRace(race, drive(race, 0, style));
+          assertSound(race);
+          if (race.cars[0].fork >= 0) taken.add(race.cars[0].fork);
+        }
+        assert.equal(race.phase, 'finished');
+        assert.ok(race.time < 40, `${style} took ${race.time} s`);
+      }
+      if (style === 'careful') assert.equal(taken.size, pieces.length, 'every shortcut can be taken');
+    }
+  }
+});
+
+test('a figure eight is raced to the end, under its own bridge', () => {
+  const { race } = alone(['straight 110', 'turn right 270 radius 150 climb 9', 'straight 276', 'turn left 270 radius 150 climb -9', 'straight 166'], { loop: 'yes' });
+  while (race.phase !== 'finished' && race.time < 60) {
+    stepRace(race, drive(race, 0, 'average'));
+    assertSound(race);
+  }
+  assert.equal(race.phase, 'finished');
+});
+
+test('the player hears of every new place, and nobody else does', () => {
+  const heard = [];
+  let place = 6;
+  run(0, 'careful', 3, { watch: ({ events, cars, phase }) => {
+    const told = events.filter((event) => event.kind === 'place');
+    if (phase !== 'racing') return;
+    assert.equal(told.length, cars[0].place === place ? 0 : 1);
+    for (const { car, n, power } of told) {
+      assert.deepEqual([car, n, power], [0, cars[0].place, n < place ? 1 : 0]);
+      heard.push(power);
+    }
+    ({ place } = cars[0]);
+  } });
+  assert.ok(heard.filter((power) => power === 1).length >= 5, 'from last to first');
+  assert.ok(heard.includes(0), 'and overtaken at least once');
 });
 
 test('rivals drift, jump, use nitro, take shortcuts, make mistakes and all come in', () => {

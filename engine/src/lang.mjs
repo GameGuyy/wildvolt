@@ -4,7 +4,7 @@ import { buildTrack } from './track.mjs';
 
 const LIMITS = {
   files: 40, fileBytes: 200_000, name: 40, problems: 40,
-  look: 20, car: 12, track: 16, race: 40, pieces: 200, boosts: 12,
+  problem: 500, fileName: 80, look: 20, car: 12, track: 16, race: 40, pieces: 200, boosts: 12,
 };
 
 const MOODS = ['driving', 'bright', 'dark', 'dreamy', 'fierce'];
@@ -63,7 +63,9 @@ const PIECES = {
 const PIECE_FIELDS = { width: number(8, 30, null), scenery: word(SCENERY, null) };
 const FORK_FIELDS = { width: number(5, 12, 7), scenery: word(SCENERY, null) };
 
-const quote = (text) => `"${text.length > LIMITS.name ? `${text.slice(0, LIMITS.name)}...` : text}"`;
+/** Text from the game's own files, short enough to repeat in a mistake. */
+const cut = (text, most = LIMITS.name) => (text.length > most ? `${text.slice(0, most).replace(/[\uD800-\uDBFF]$/, '')}...` : text);
+const quote = (text) => `"${cut(text)}"`;
 
 /** How many letters must be changed, added, dropped or swapped to turn one word into the other. */
 function distance(a, b) {
@@ -93,8 +95,8 @@ function suggest(wrong, words) {
     if (d < least) [best, least] = [right, d];
   }
   const near = best !== null && least <= Math.max(1, Math.min(from.length, best.length) * 0.45);
-  const list = words.length > 24 ? `${words.slice(0, 24).join(', ')}, ...` : words.join(', ');
-  return near ? `Did you mean ${best}?` : `Use one of: ${list}.`;
+  const list = words.slice(0, 24).map((right) => cut(right)).join(', ') + (words.length > 24 ? ', ...' : '');
+  return near ? `Did you mean ${cut(best)}?` : `Use one of: ${list}.`;
 }
 
 const TOKEN = /[ \t]+|\/\/[^\n]*|(\n)|"([^"\n]*)("?)|(#\w*)|(-?(?:\d+\.?\d*|\.\d+))([A-Za-z%°/]*)|([A-Za-z_]\w*)|([{}:,])|([^])/gu;
@@ -116,7 +118,7 @@ function tokenise(text, report) {
       if (!/^#[0-9a-f]{6}$/i.test(hash)) report(line, `${quote(hash)} is not a colour. Write # and six of 0-9 or a-f, as in #ff8a4c.`);
       push('colour', hash.toLowerCase());
     } else if (digits) {
-      if (unit) report(line, `Write numbers without units: ${digits}, not ${quote(digits + unit)}.`);
+      if (unit) report(line, `Write numbers without units: ${cut(digits)}, not ${quote(digits + unit)}.`);
       push('number', Number(digits));
     } else if (plain) push('word', plain);
     else if (mark) push('mark', mark);
@@ -130,7 +132,7 @@ function tokenise(text, report) {
 }
 
 const isMark = (token, mark) => token.type === 'mark' && token.value === mark;
-const shown = (token) => (token.type === 'string' || token.type === 'word' ? quote(token.value) : String(token.value));
+const shown = (token) => (token.type === 'string' || token.type === 'word' ? quote(token.value) : cut(String(token.value)));
 
 /** Reads one file into blocks: { type, name, line, values, lines, pieces }. Never goes deeper than a piece's own block. */
 class Reader {
@@ -194,7 +196,7 @@ class Reader {
     const block = { type, name: '', line, values: {}, lines: {}, pieces: [] };
     if (type !== 'music') {
       if (this.now.type === 'string' || this.now.type === 'word') block.name = this.take().value.trim();
-      else this.report(line, `Give the ${type} a name, as in ${type} "Comet" { ... }.`);
+      if (!block.name) this.report(line, `Give the ${type} a name, as in ${type} "Comet" { ... }.`);
       this.checkName(block.name, line);
     }
     this.skipLines();
@@ -361,9 +363,10 @@ function fillPiece(piece, track, scenery, report) {
   const degrees = value('degrees', 0);
   const radius = value('radius', 0);
   const length = piece.kind === 'turn' ? round(degrees * radius * Math.PI / 180) : value('length', 100);
-  const roomy = Math.ceil(track.width / 2 + 8);
+  const width = value('width', piece.kind === 'fork' ? FORK_FIELDS.width.usual : track.width);
+  const roomy = Math.ceil(width / 2 + 8);
   if (piece.kind === 'turn' && radius < roomy) {
-    report(piece.line, `A turn with radius ${radius} is too tight for a road ${track.width} wide. Use a radius of ${roomy} or more.`);
+    report(piece.line, `A turn with radius ${radius} is too tight for a road ${width} wide. Use a radius of ${roomy} or more.`);
   }
   if (piece.kind === 'ramp' && value('height') > length / 4) {
     report(piece.line, `A ramp ${value('height')} high and ${length} long is a wall. Make it ${value('height') * 4} long or more.`);
@@ -375,8 +378,7 @@ function fillPiece(piece, track, scenery, report) {
   return {
     kind: piece.kind, length, side: piece.side, degrees, radius,
     climb: value('climb', 0), bank: value('bank', 0), height: value('height', 0), spin: value('spin', 'none'),
-    width: value('width', piece.kind === 'fork' ? FORK_FIELDS.width.usual : track.width),
-    boosts: piece.boosts, scenery,
+    width, boosts: piece.boosts, scenery,
   };
 }
 
@@ -480,19 +482,32 @@ function assemble(blocks, reportIn) {
   return { game, trackBlocks: made.track.map(({ block }) => block) };
 }
 
-/** Turns the game's files into one Game, or null with the mistakes that stop it. */
-export function compile(files) {
+/** What a file is called in a mistake: the end of its name when that is very long. */
+const fileTitle = (file, i) => {
+  if (typeof file?.name !== 'string') return `file ${i + 1}`;
+  return file.name.length > LIMITS.fileName ? `...${file.name.slice(3 - LIMITS.fileName).replace(/^[\uDC00-\uDFFF]/, '')}` : file.name;
+};
+
+/** Turns the game's files, a list of { name, text }, into one Game, or null with the mistakes that stop it. */
+export function compile(given) {
+  const files = Array.isArray(given) ? given : [];
+  const titles = Array.from(files, fileTitle);
   const problems = [];
   let more = 0;
-  const report = (file, line, text, level = 'error') => {
+  const report = (file, line, said, level = 'error') => {
+    const text = cut(said, LIMITS.problem - 3);
     if (problems.length < LIMITS.problems || level === 'error' && !problems.some((p) => p.level === 'error')) problems.push({ file, line, level, text });
     else more++;
   };
   const blocks = [];
-  if (files.length > LIMITS.files) report(String(files[LIMITS.files].name), 1, `The game has ${files.length} files. Use at most ${LIMITS.files}.`);
-  for (const { name: fileName, text } of files.slice(0, LIMITS.files)) {
-    const file = String(fileName);
-    if (typeof text !== 'string' || text.length > LIMITS.fileBytes) {
+  if (files.length > LIMITS.files) report(titles[LIMITS.files], 1, `The game has ${files.length} files. Use at most ${LIMITS.files}.`);
+  for (const [i, file] of titles.slice(0, LIMITS.files).entries()) {
+    const text = files[i]?.text;
+    if (typeof text !== 'string') {
+      report(file, 1, 'This file has no text.');
+      continue;
+    }
+    if (text.length > LIMITS.fileBytes) {
       report(file, 1, `This file is too large. Keep each file under ${LIMITS.fileBytes / 1000} KB.`);
       continue;
     }
@@ -508,8 +523,8 @@ export function compile(files) {
       for (const { piece, level, text } of buildTrack(def).faults) report(block.file, block.pieces[piece].line, text, level);
     });
   }
-  const order = new Map(files.map(({ name: fileName }, i) => [String(fileName), i]));
-  problems.sort((a, b) => order.get(a.file) - order.get(b.file) || a.line - b.line);
+  const order = new Map(titles.map((title, i) => [title, i]));
+  problems.sort((a, b) => (order.get(a.file) ?? -1) - (order.get(b.file) ?? -1) || a.line - b.line);
   if (more) problems.push({ file: problems.at(-1).file, line: problems.at(-1).line, level: 'warn', text: `${more} more problems are not shown.` });
   return { game: problems.some((p) => p.level === 'error') ? null : game, problems };
 }
