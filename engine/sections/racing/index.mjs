@@ -11,7 +11,7 @@ import { tables } from './kit/tables.mjs';
 import { starsFor } from './rules/plan.mjs';
 import { compileAll, makeFinder, mistakesIn } from './kit/source.mjs';
 import { starter } from './kit/starter.mjs';
-import { aboutStyle } from './kit/style.mjs';
+import { LIGHTS, aboutStyle } from './kit/style.mjs';
 
 const q = (text) => JSON.stringify(text);
 const count = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
@@ -120,7 +120,8 @@ export default {
   ].join(', '),
   plain(game, title) {
     const parts = partsOf(game);
-    const old = new Set(partsOf(compile(starter(title), { kept: null }).game));
+    // Which light the starter had depends on what the person said, and nobody kept that.
+    const old = new Set(LIGHTS.flatMap(({ name }) => partsOf(compile(starter(title, name.replace('_', ' ')), { kept: null }).game)));
     return { same: parts.filter((part) => old.has(part)).length, all: parts.length };
   },
   test: playtest,

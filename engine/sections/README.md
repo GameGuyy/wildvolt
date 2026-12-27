@@ -40,8 +40,8 @@ The commands know nothing else about a kind.
 | `guide` | The text of `guide.md` (`import guide from './guide.md'`) |
 | `pages` | `{ name: text }`: further pages of the guide, read when they are needed. `looks.md` of racing is `guide racing looks`, and `guides/racing-looks.md` in the zip. `{}` when there are none |
 | `words` | Words for replies: `name`, an example title; `file`, an example file; `topic`, an example for `inspect`; `tested`, as in "The races are done now"; `part`, as in "one track" |
-| `starter(title, wish)` | `{ name, text }[]`: a small plain game that works. `wish` is what the person said, which may choose its style |
-| `aboutStyle(wish)` | One line for the reply of `new`: which style that was, and how to change it. `''` for a section without styles |
+| `starter(title, wish)` | `{ name, text }[]`: a small plain game that works. `wish` is what the person said, which may choose its light and its style |
+| `aboutStyle(wish)` | A line or two for the reply of `new`: which style (and light) that was, and how to change it. `''` for a section without styles |
 | `blocks(files)` | every block of the files, as `readBlocks` in core/lang.mjs gives them |
 | `mistakes({ name, text })` | `{ line, text }[]`: what is wrong inside one file, whatever the others hold |
 | `compile(files, { kept })` | `{ game, problems }`: see The language. `kept` remembers what takes long to work out between commands: `get(key)` and `set(key, value)`, and `far(text)` for how far it is, see `core/kit/keep.mjs`; let what `set` throws pass. It is null for `write`, which needs a quick answer: then leave that part out. `game` is null when a problem is an error, and must have a `title` |
@@ -127,7 +127,7 @@ life.boot(performance.now());
   the Tune card the game obeys, `tuning(on)` is called when it opens and closes, so that the game behind it can show what it changes, and `turned(key)`
   after each change.
 - `page.screens.now` is what the game's blocks `controls` and `feel` and the person's Tune card come to: `steer`, `accent` and `feel`, all as numbers that are 1 for
-  the usual game. Call `page.screens.tune(progress.settings)` in `settingsChanged`, and multiply what shakes, sparkles or slows down by `now.feel`. The core
+  the usual game. Call `page.screens.tune(progress.settings)` in `settingsChanged`, and multiply what shakes, sparkles or slows down by `now.feel`, and what a finger steers by `now.sharp` (1 for most; the player's own choice, never a rival's or a test driver's). The core
   does it for `page.buzz` and for all parts of a screen with `held`. None of it may reach the rules: a race or level is the same with every setting.
 - To go to a place: `await life.enter(wish, make)`. `wish` is anything that tells places apart. `make` is async and builds the place; it may return
   a function, which runs only when no newer wish has come since. Change what is on the screen there, not in `make`.

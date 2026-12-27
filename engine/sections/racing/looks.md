@@ -34,7 +34,7 @@ Do what is asked, only that, and at once. Say in one short line what you changed
 | steer by tilting the phone | `controls { steer: tilt }` |
 | it shakes to much, i get sick | `feel { shake: 0, speed_lines: 0.2 }` |
 | more action!! more crazy | `feel { shake: 0.8, sparks: 1, speed_lines: 0.9, slow_motion: 0.8 }` |
-| camera is too close | `feel { camera_distance: 0.8 }` |
+| camera is too close | `feel { camera_distance: 0.9 }` |
 | i want to see my car bigger | `feel { camera_distance: 0.2 }` |
 | camera feels lazy | `feel { camera_lag: 0.2 }` |
 | stop the vibrating | `feel { buzz: 0 }` |

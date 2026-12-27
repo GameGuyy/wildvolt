@@ -15,7 +15,7 @@ import { playtest } from '../kit/playtest.mjs';
 import { piecesOf } from '../kit/road.mjs';
 import { compileAll, makeFinder, mistakesIn } from '../kit/source.mjs';
 import { starter } from '../kit/starter.mjs';
-import { styleFor } from '../kit/style.mjs';
+import { LIGHTS, lightFor, styleFor } from '../kit/style.mjs';
 import { ownFields } from '../../../core/ui/words.mjs';
 import { styleFields } from '../../../core/ui/style.mjs';
 import { SCREENS, STYLES } from '../ui/styles.mjs';
@@ -184,6 +184,22 @@ describe('texts', () => {
     assert.equal((await good(cwd, 'guide', 'racing', 'looks')).out, LOOKS.replaceAll('node wildvolt.mjs', () => (`node "${KIT}"`)));
     assert.match((await good(cwd, 'inspect', 'controls')).out, /left_handed: yes/);
     assert.match((await good(cwd, 'inspect', 'what people say')).out, /buttons too small/);
+  });
+
+  test('it starts in a light that fits the words too: dusk when they name none, and the hour or weather before a place', async () => {
+    const wishes = {
+      'a racing game': 'warm_dusk', 'beach race at sun set': 'warm_dusk', 'nite racing': 'neon_night', 'cute race at night for my kid': 'neon_night',
+      'kids racing in snoww': 'snowy_day', 'ice cream trucks for kids': 'sunny_day', 'mad cars in the dessert': 'hot_desert', 'races in the rain': 'rainy_evening', 'summer beech cars': 'sunny_day',
+    };
+    for (const [words, name] of Object.entries(wishes)) assert.equal(lightFor(words).name, name, words);
+    for (const { name } of LIGHTS) {
+      const files = starter('T', name.replace('_', ' '));
+      const { game, problems } = compileAll(files);
+      assert.deepEqual([problems, Object.keys(game.looks), section.plain(game, 'T').same], [[], [name], section.plain(game, 'T').all], name);
+      assert.equal(new Set(game.tracks[0].pieces.map(({ scenery }) => scenery).filter(Boolean)).size, 3);
+    }
+    const { out } = await good(workspace(), 'new', 'Berry Dash', '--kind', 'racing', '--wish', 'race in the snow');
+    assert.match(out, /^Its light is snowy day, because of "snow"\. To change it, change the look in game\.wv\.$/m);
   });
 
   test('five wishes one after another, done as the guide says, and none is lost', async () => {
@@ -503,7 +519,7 @@ describe('the program', { concurrency: 4 }, () => {
     const cwd = workspace();
     await good(cwd, 'new', 'Plain', '--kind', 'racing');
     assert.match((await good(cwd, 'ship', '--keep-warnings')).out, /REMINDER: \d+ of \d+ parts are still the plain starter/);
-    await give(cwd, { 'races.wv': 'race "Endless" { track: "Plain Loop", laps: 10, rivals: 2, level: 0.5 }\n' });
+    await give(cwd, { 'races.wv': 'race "Endless" { track: "Starter Loop", laps: 10, rivals: 2, level: 0.5 }\n' });
     const refused = await bad(cwd, ['ship', '--keep-warnings'], /FAIL lines must be fixed/);
     assert.doesNotMatch(refused.out, /SHIPPED/);
     assert.ok(!existsSync(join(cwd, 'game', 'plain-v2.html')));
