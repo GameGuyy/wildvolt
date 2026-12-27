@@ -1,0 +1,4 @@
+// The light on the test page of the models.
+look noon { time: day, sky: #3f86d8, horizon: #cfe6f5, ground: #7d9a56, glow: #ffc861 }
+look city { time: night, sky: #141c3a, horizon: #3a3f78, ground: #3b3f4a, glow: #5fe0d0 }
+look evening { time: dusk, sky: #45306b, horizon: #ffae7a, ground: #6c6a63, glow: #ffc861 }

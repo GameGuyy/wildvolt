@@ -19,7 +19,7 @@ export const guidesAsText = {
 
 /** Shaders, and parts of them, are long texts that begin like this: drops their comments and needless spaces. */
 const SHADER = /`(#version|\$\{[A-Z_]+\}|\n(uniform|layout))[^`]*`/g;
-const shortShaders = {
+export const shortShaders = {
   name: 'shaders',
   setup: (plugin) => plugin.onLoad({ filter: /[\\/]page[\\/]\w+\.js$/ }, async ({ path }) => (
     { contents: (await read(pathToFileURL(path))).replace(SHADER, (text) => (/void main|\bvec\d/.test(text) ? shorten(text) : text)), loader: 'js' }
@@ -41,7 +41,8 @@ export async function sectionFolders() {
   return entries.filter((entry) => entry.isDirectory()).map(({ name }) => name);
 }
 
-async function joinPage(folder) {
+/** The page of the section in `folder`, as one text without a game. Our own tests build a page that is no section with it. */
+export async function joinPage(folder) {
   const core = new URL('core/page/', ENGINE);
   const own = new URL('page/', folder);
   const { outputFiles } = await build({

@@ -124,7 +124,8 @@ export function startPrograms(gl, sources) {
   };
 }
 
-const KINDS = { f: ['FLOAT', 4], b: ['BYTE', 1], B: ['UNSIGNED_BYTE', 1] };
+// `n` is for whole numbers that a shader reads as `uvec4`; the bytes of the others become shares of one.
+const KINDS = { f: ['FLOAT', 4], b: ['BYTE', 1], B: ['UNSIGNED_BYTE', 1], n: ['UNSIGNED_BYTE', 1] };
 
 /** Describes the bound buffer. Each part is [place, count, kind in KINDS]. */
 export function describe(gl, parts, perInstance = false) {
@@ -133,7 +134,8 @@ export function describe(gl, parts, perInstance = false) {
   for (const [place, count, kind] of parts) {
     const [type, bytes] = KINDS[kind];
     gl.enableVertexAttribArray(place);
-    gl.vertexAttribPointer(place, count, gl[type], kind !== 'f', stride, at);
+    if (kind === 'n') gl.vertexAttribIPointer(place, count, gl[type], stride, at);
+    else gl.vertexAttribPointer(place, count, gl[type], kind !== 'f', stride, at);
     gl.vertexAttribDivisor(place, perInstance ? 1 : 0);
     at += count * bytes;
   }
