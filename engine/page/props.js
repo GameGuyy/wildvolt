@@ -168,7 +168,7 @@ function neonHouse(near) {
   sign(shape, [-7.6, 6.5, -6], [-5, 6.5, -6], [-5, 13.5, -6], [-7.6, 13.5, -6], NEON, [0.5, 0, 1, 0, 1, 0.5, 0.5, 0.5]);
   if (near) {
     sign(shape, [-8.6, 3.6, -1], [-5, 3.6, -1], [-5, 6.0, -1], [-8.6, 6.0, -1], NEON, [0.5, 0.5, 1, 0.5, 1, 1, 0.5, 1]);
-    shape.box([-5.7, 3.2, 0], [0.8, 0.1, 6.6], GLOW, { open: false });
+    shape.box([-5.7, 3.2, 0], [0.8, 0.1, 6.6], skin([0.75, 0.16, 0.42], { shine: SHINE.all }), { open: false });
     shape.box([0, 14.3, 0], [4.6, 0.3, 6.6], STEEL);
   }
   return shape;
@@ -176,7 +176,7 @@ function neonHouse(near) {
 
 function stand(near) {
   const shape = new Shape();
-  const crowd = (y0, y1, x0, x1, v) => shape.quad([x0, y0, 8], [x0, y0, -8], [x1, y1, -8], [x1, y1, 8], CROWD, [0, v, 1, v, 1, v + 0.5, 0, v + 0.5]);
+  const crowd = (y0, y1, x0, x1, v) => shape.quad([x0, y0, 8], [x0, y0, -8], [x1, y1, -8], [x1, y1, 8], CROWD, [0, v, 2, v, 2, v + 1, 0, v + 1]);
   shape.box([-4.7, 0.6, 0], [0.15, 0.9, 8], skin([1, 1, 1], { tint: true }));
   crowd(1.2, 4.0, -4.4, 0.4, 0);
   shape.quad([0.4, 4.0, 8], [0.4, 4.0, -8], [0.4, 5.0, -8], [0.4, 5.0, 8], TINTED);

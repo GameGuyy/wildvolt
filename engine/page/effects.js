@@ -156,6 +156,7 @@ layout(location=5) in vec4 aSize;
 layout(location=6) in vec4 aTint;
 uniform vec4 uAt; // where the light is on its prop, size of the glow
 uniform vec4 uTone; // colour, 1 when each prop has its own
+uniform float uFloor; // height of the road where the player is
 out mediump vec2 vAt;
 out mediump vec3 vTint;
 void main() {
@@ -176,8 +177,9 @@ void main() {
     vec3 back = -normalize(vec3(to.x, 0., to.z));
     float reach = far * uAt.y * aSize.y / max(uAt.y * aSize.y + uEye.y - aPos.y, 1.);
     float middle = min(reach, far * .62);
-    p = vec3(light.x, aPos.y + .10, light.z) + back * (middle + at.y * middle * .55) + right * at.x * (.35 + uAt.w * .32);
-    k = uSun.w * .36 * smoothstep(9., 34., far);
+    float road = mix(aPos.y + .6, uFloor + .10, smoothstep(160., 60., far)); // signs stand lower than the road
+    p = vec3(light.x, mix(aPos.y + .10, road, uTone.w), light.z) + back * (middle + at.y * middle * .55) + right * at.x * (.35 + uAt.w * mix(.32, .22, uTone.w));
+    k = uSun.w * mix(.40, .62, uTone.w) * smoothstep(12., 46., far);
   }
   vec3 own = .55 + .45 * cos(6.283 * (floor(aTint.w * 5.) / 5. + vec3(0., .33, .67)));
   vTint = mix(uTone.rgb, own * own * 1.3, uTone.w) * k * uSunCol.a * (1. - hazeAt(p).a) * step(4., far);
@@ -343,10 +345,11 @@ export class Effects {
   }
 
   /** `at` is where the light sits on the prop, and the size of its glow. */
-  drawShine(gl, programs, kind, at, tone, own, stats) {
+  drawShine(gl, programs, kind, at, tone, own, floor, stats) {
     if (!kind) return;
     gl.useProgram(programs.shine.program);
     gl.uniform4fv(programs.shine.at.uAt, at);
+    gl.uniform1f(programs.shine.at.uFloor, floor);
     gl.uniform4f(programs.shine.at.uTone, tone[0], tone[1], tone[2], own ? 1 : 0);
     for (const level of kind.levels) {
       if (!level.count) continue;

@@ -216,8 +216,10 @@ function square() {
 }
 
 function fitText(g, text, x, y, wide, size) {
-  let px = size;
-  do { g.font = `italic 900 ${px}px ${FONT}`; px -= 2; } while (px > 8 && g.measureText(text).width > wide);
+  g.font = `italic 900 ${size}px ${FONT}`;
+  // Measured once: measuring is slow on a phone.
+  const px = Math.max(8, Math.floor(size * Math.min(1, wide / (g.measureText(text).width || 1))));
+  g.font = `italic 900 ${px}px ${FONT}`;
   g.fillText(text, x, y);
 }
 

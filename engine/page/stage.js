@@ -120,7 +120,7 @@ export class Stage {
     if (this.canvas.height !== height) this.canvas.height = height;
   }
 
-  /** `scene`: camera, views, time, dt, blur, rush and velocity. */
+  /** `scene`: camera, views, time, dt, blur, rush, velocity, and floor, the height of the road. */
   draw(scene, level) {
     const { gl, programs, air, world, look, canvas, view, stats, effects } = this;
     const { camera } = scene;
@@ -152,8 +152,8 @@ export class Stage {
     effects.drawGround(gl, programs, stats);
     if (keep.shine && air.night > 0.2) {
       gl.blendFunc(gl.ONE, gl.ONE);
-      if (air.lamps > 0) effects.drawShine(gl, programs, this.props.lamp, LAMP_SHINE, LAMP_TONE, false, stats);
-      if (world.placed.packed.neonHouse) effects.drawShine(gl, programs, this.props.neonHouse, SIGN_SHINE, LAMP_TONE, true, stats);
+      if (air.lamps > 0) effects.drawShine(gl, programs, this.props.lamp, LAMP_SHINE, LAMP_TONE, false, scene.floor, stats);
+      if (world.placed.packed.neonHouse) effects.drawShine(gl, programs, this.props.neonHouse, SIGN_SHINE, LAMP_TONE, true, scene.floor, stats);
       gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     }
     effects.drawPuffs(gl, programs, stats);

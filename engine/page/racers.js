@@ -133,7 +133,7 @@ const wheelAt = (out, view, wheel) => {
 
 /** The shade under a car standing or racing, and its lamps' light on the road. */
 export function groundCar(effects, view, height, air) {
-  if (view.far > 260 || height > 7) return;
+  if (!view.shown || view.far > 260 || height > 7) return;
   const thin = 1 - clamp(height / 7, 0, 1);
   const spread = 1 + height * 0.09;
   const flying = height > 0.05;

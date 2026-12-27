@@ -17,7 +17,7 @@ export class Run {
   /** `parts`: stage, racers, camera, sound, hud, input, settings, and what to do at the end. */
   constructor(parts) {
     Object.assign(this, parts);
-    this.scene = { camera: this.camera, views: [], time: 0, dt: 0, blur: 0, rush: 0, velocity: [0, 0, 0] };
+    this.scene = { camera: this.camera, views: [], time: 0, dt: 0, blur: 0, rush: 0, floor: 0, velocity: [0, 0, 0] };
     this.effectState = { time: 0, dust: null, much: 1 };
     this.follow = { speed: 0, nitro: 0, slide: 0, air: null, sweep: 0, crashed: false };
     this.driver = null; // a style from drivers.mjs plays for the person in tests
@@ -113,6 +113,7 @@ export class Run {
     scene.dt = dt * this.slow;
     scene.blur = clamp(me.speed / 58, 0, 1) * (calm ? 0.6 : 1);
     scene.rush = this.rush;
+    scene.floor = view.road.pos[1];
     for (let i = 0; i < 3; i++) scene.velocity[i] = view.velocity[i];
   }
 

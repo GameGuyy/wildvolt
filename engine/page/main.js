@@ -267,7 +267,8 @@ function resume() {
   state.paused = false;
   before = 0;
 }
-$('pause').addEventListener('click', () => { sound.play('click'); stop(); });
+// Browsers drop a click that comes right after a swipe, so lifting the finger counts too.
+for (const kind of ['pointerup', 'click']) $('pause').addEventListener(kind, () => { sound.play('click'); stop(); });
 addEventListener('keydown', (e) => { if (e.key === 'Escape' || e.key === 'p') stop(); });
 
 // ---- Every frame ----
@@ -307,7 +308,7 @@ function garage(dt) {
   groundCar(stage.effects, view, 0, stage.air);
   stage.effects.update(dt);
   const { scene } = run;
-  scene.time = run.time; scene.dt = dt; scene.blur = 0; scene.rush = 0; scene.velocity.fill(0);
+  scene.time = run.time; scene.dt = dt; scene.blur = 0; scene.rush = 0; scene.floor = view.pos[1]; scene.velocity.fill(0);
 }
 
 function fit() {

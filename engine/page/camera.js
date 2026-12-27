@@ -41,7 +41,7 @@ export class Camera {
     }
     normalise(this.way);
     this.kick += ((calm ? nitro * 0.3 : nitro) - this.kick) * ease(nitro > this.kick ? 7 : 2.2, dt);
-    const back = 5.1 + speed * 1.25 + this.kick * 1.15 + (air ? 0.9 : 0) + (tall ? 0.9 : 0);
+    const back = 5.1 + speed * 1.25 + this.kick * 1.15 + (air ? 0.9 : 0) + (tall ? 0.9 + sweep * 1.1 : 0);
     this.back += (back - this.back) * ease(5, dt);
     const half = tall ? 0.63 : 0.47;
     const wide = half + speed * speed * (calm ? 0.05 : 0.135) + this.kick * (calm ? 0.03 : 0.15);

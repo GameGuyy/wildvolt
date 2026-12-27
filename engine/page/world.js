@@ -59,7 +59,7 @@ void main() {
     float edge = 1. - max(dot(v, vUp), 0.);
     edge *= edge;
     c *= 1. - .45 * wet;
-    c += mirrorUp(r, 2.) * (edge * edge * .85 + .03) * wet;
+    c += mirrorUp(r, 2.) * (edge * edge * .85 + .03 + .05 * uSunCol.a) * wet;
   }
   float snow = uLine.a * smoothstep(.62, 1.05, abs(across) + (t.b - .5) * .35 + (t.r - .55) * .3);
   c = mix(c, vec3(.80, .85, .92) * light, snow * .85);
@@ -90,7 +90,7 @@ out mediump vec4 outColor;
 void main() {
   mediump vec4 fine = texture(uGroundArt, vWorld.xz * .085);
   mediump vec4 wide = texture(uGroundArt, vWorld.xz * .0065);
-  vec3 base = uGround.rgb;
+  vec3 base = uGround.rgb * vec3(.84, .77, .84);
   vec3 c = base * mix(.62, 1.3, wide.a);
   c = mix(c, base * vec3(.62, .74, .50) + vec3(.006), wide.g * .65 * (1. - uGround.a));
   c *= .62 + fine.r * .76;
