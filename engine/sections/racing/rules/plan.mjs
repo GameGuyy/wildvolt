@@ -75,7 +75,8 @@ export function walk(game, player) {
 
 /** Percent of the top speed that the player brings who was always second. After each hard race comes an easier one. */
 const shareFor = (level, index) => 94 + 8 * level + (index === 0 ? -0.6 : index === 1 ? 0.6 : index % 2 ? -0.7 : 0.7);
-const ROUND_TWO = 3;
+/** Round two goes from 98 to 103 where round one goes from 95 to 102. The first race of all is never above 97. */
+const ofRound = (share, round, index) => (round === 1 ? clamp(share, 95, index ? 102 : 97) : 98 + clamp(share - 95, 0, 7) * 5 / 7);
 /** Rivals never have the last step of tyres or nitro, so a player who bought all nine keeps something ahead of them. */
 const MOST_GEAR = 2;
 
@@ -87,11 +88,10 @@ function setPaces(game) {
   const rows = walk(game, 'second');
   const { races } = game;
   races.forEach((race, index) => {
-    race.pace = ROUNDS.map((round) => {
-      const { car, steps } = rows[(round - 1) * races.length + index];
-      const top = topOf(game.cars.find(({ name }) => name === car), steps);
-      const more = (round - 1) * ROUND_TWO;
-      return Math.round(top * clamp(shareFor(race.level, index) + more, 95 + more, 102 + more)) / 100;
+    race.share = ROUNDS.map((round) => Math.round(10 * ofRound(shareFor(race.level, index), round, index)) / 1000);
+    race.pace = race.share.map((share, i) => {
+      const { car, steps } = rows[i * races.length + index];
+      return Math.round(10 * share * topOf(game.cars.find(({ name }) => name === car), steps)) / 10;
     });
     race.gear = ROUNDS.map((round) => {
       const { tyres, nitro } = rows[(round - 1) * races.length + index].steps;
@@ -265,8 +265,8 @@ export function castOf(game, own) {
 }
 
 /** Fills in all that rewards add to a compiled game. `tell(race, kind)` hears of a goal that the race cannot have. */
-export function addRewards(game, coins, tell = () => {}) {
-  game.rewards = rewardsFor(coins);
+export function addRewards(game, { coins, help }, tell = () => {}) {
+  game.rewards = { ...rewardsFor(coins), ...(help ? {} : { help }) };
   const rows = setPaces(game);
   setGoals(game, rows, tell);
   setPaints(game);

@@ -165,16 +165,17 @@ export function roadFor(def) {
 /**
  * A race on the grid. `steps` are the player's upgrades and `round` is 2 for the second round: both only in a game with
  * rewards, where each race has a `pace` of its own. Where `steps` is not given, nobody in the race has upgrades: a
- * page without a place to buy them still has races that can be won.
+ * page without a place to buy them still has races that can be won. `misses` counts the finishes of this race so far
+ * without a star: each makes the rivals a little slower.
  */
-export function createRace(game, raceIndex, { seed = 1, car: wanted, steps = null, round = 1 } = {}) {
+export function createRace(game, raceIndex, { seed = 1, car: wanted, steps = null, round = 1, misses = 0 } = {}) {
   const def = game.races[raceIndex];
   const track = roadFor(game.tracks.find((t) => t.name === def.track));
   const luck = foldSeed(seed);
   const random = randomFrom(luck * 7919 + raceIndex);
   const player = carFor(game, wanted);
   const total = def.rivals + 1;
-  const top = def.pace ? rivalSpeed(def, topOf(player, steps ?? NO_STEPS), round) / KMH : rivalTop(game, def.level, player);
+  const top = def.pace ? rivalSpeed(def, topOf(player, steps ?? NO_STEPS), round, game.rewards.help === false ? 0 : misses) / KMH : rivalTop(game, def.level, player);
   const [tyres, nitro] = (steps && def.gear?.[round - 1]) ?? [0, 0];
   const gear = { engine: 0, tyres, nitro };
   const cast = game.rivals ? castFor(game, raceIndex, round) : [];

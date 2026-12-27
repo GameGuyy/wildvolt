@@ -78,6 +78,7 @@ test('there is always a next step, with one reason', () => {
   const all = [3, 3, 3, 3, 3, 3, 3, 1];
   assert.equal(secondOpen(keys, progress(all)), true);
   assert.equal(secondOpen(keys, progress([3])), false);
+  assert.equal(secondOpen(keys, progress([3, 3, 3, 3, 3, 3, 3, 0])), false, 'the last race needs a star');
   assert.deepEqual(next(all), { do: 'race', index: 0, round: 2, why: 'again' });
   const again = Object.fromEntries(keys.map((key) => [key, { stars: 3, best: 50 }]));
   assert.deepEqual(next(all, { again }), { do: 'race', index: 0, round: 1, why: 'goal', paint: game.paints[0].name });

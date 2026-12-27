@@ -8,7 +8,10 @@ import { LINES, NO_STEPS, payFor, priceOf, rivalSpeed, topOf } from '../rules/re
 import { createRace, stepRace } from '../rules/sim.mjs';
 import { Watch } from '../rules/watch.mjs';
 import { SIZES } from './sizes.mjs';
-import { game } from './sample.mjs';
+import { files, game } from './sample.mjs';
+
+/** The sample with something in its text changed. */
+const changed = (from, to) => files.map((file) => ({ ...file, text: file.text.replace(from, to) }));
 
 /** A race of the sample with a made-up road, for the eyes of a Watch: `steps` holds what happens in each step. */
 const see = (goal, steps, { laps = 1, forks = [] } = {}) => {
@@ -33,23 +36,39 @@ test('a race pays by place, for clean driving up to a limit, and for a goal', ()
   assert.deepEqual([0, 1, 2, 3].map((engine) => priceOf(game, { ...NO_STEPS, engine }, 'engine')), [250, 600, 1200, 0]);
 });
 
-test('rivals have the speed of the race, and stay between 95 and 102 percent of what the player brings', () => {
-  const race = { pace: [300, 310] };
-  assert.deepEqual([290, 300, 310, 330, 400].map((top) => Math.round(rivalSpeed(race, top))), [296, 300, 300, 314, 380]);
-  assert.equal(Math.round(rivalSpeed(race, 200, 2)), 210);
+test('rivals have the speed of the race, and never a larger share of what the player brings than the race has', () => {
+  const race = { pace: [300, 310], share: [0.98, 1.01] };
+  const speed = (top, ...more) => Math.round(rivalSpeed(race, top, ...more));
+  assert.deepEqual([270, 290, 306, 310, 330, 400].map((top) => speed(top)), [265, 284, 300, 300, 314, 380], 'a slower car meets slower rivals, a quicker one counts in full down to 95 percent');
+  assert.deepEqual([200, 307, 400].map((top) => speed(top, 2)), [202, 310, 392]);
+});
+
+test('each finish without a star makes the rivals 2.5 percent slower, three times at most', () => {
+  const race = { pace: [300, 310], share: [1, 1.03] };
+  for (const round of [1, 2]) {
+    const share = [0, 1, 2, 3, 4, 9].map((misses) => rivalSpeed(race, 300, round, misses) / rivalSpeed(race, 300, round, 0));
+    share.forEach((value, misses) => assert.ok(Math.abs(value - (1 - 0.025 * Math.min(3, misses))) < 0.002, `${share}`));
+  }
+  const top = (one, misses) => createRace(one, 4, { steps: NO_STEPS, misses }).cars[1].top;
+  assert.ok(top(game, 2) < top(game, 0) * 0.96);
+  assert.equal(top(game, 2), top(game, 2), 'the same count, the same race');
+  const { game: strict } = compile(changed('rewards { on: yes', 'rewards { help: no, on: yes'));
+  assert.equal(top(strict, 3), top(strict, 0), 'help: no');
 });
 
 test('the speed of the rivals rises in a wave, with an easier race after a hard one', () => {
-  for (const [name, one] of [['sample', game], ...Object.entries(SIZES).map(([key, files]) => [key, compile(files).game])]) {
+  const hard = compile(changed(/level: 0\.\d/g, 'level: 1')).game;
+  for (const [name, one] of [['sample', game], ['hard', hard], ...Object.entries(SIZES).map(([key, files]) => [key, compile(files).game])]) {
     const rows = walk(one, 'second');
     const share = rows.map(({ round, index, car, steps }) => {
       const top = topOf(one.cars.find((each) => each.name === car), steps);
       return rivalSpeed(one.races[index], top, round) / top;
     });
     const n = one.races.length;
-    share.slice(0, n).forEach((value) => assert.ok(value >= 0.95 && value <= 1.02, `${name}: ${share}`));
-    share.slice(n).forEach((value, i) => assert.ok(value > share[i] + 0.015, `${name}: round two is harder: ${share}`));
-    if (n === 8) {
+    assert.ok(share[0] <= 0.9701, `${name}: the first race is kind, whatever its level: ${share}`);
+    share.slice(0, n).forEach((value) => assert.ok(value >= 0.9499 && value <= 1.0201, `${name}: ${share}`));
+    share.slice(n).forEach((value, i) => assert.ok(value > share[i] + 0.009 && value <= 1.0301, `${name}: round two is harder, and has an end: ${share}`));
+    if (name === 'sample') {
       assert.ok(share[2] < share[1] + 0.012 && share[5] < share[4] && share[7] < share[6], `${name}: ${share}`);
       assert.ok(share[7] > share[0] + 0.04, `${name}: ${share}`);
     }

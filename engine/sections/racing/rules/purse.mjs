@@ -1,7 +1,7 @@
 // What a player owns in a game with rewards: coins, steps, the goals that were met (each wins its paint), the chosen paint
 // and the results of the second round. Races go by the short key that the page gives them, so that all of it stays when
 // races move. Plain data, and it packs into a short text for the line to copy.
-import { LINES, MOST_STEPS, NO_STEPS, payFor, priceOf } from './rewards.mjs';
+import { LINES, MOST_MISSES, MOST_STEPS, NO_STEPS, payFor, priceOf } from './rewards.mjs';
 
 const MOST_COINS = 1e9;
 const KEY = /^[0-9a-z]{1,8}$/;
@@ -9,9 +9,9 @@ const whole = (value, most) => (Number.isFinite(value) ? Math.max(0, Math.min(mo
 
 /**
  * `goals` holds 1, 2 or 3 for a race: its goal was met in the first round, the second one, or both. `again` holds stars
- * and best time of the second round. `paint` is the id of a paint, see `paintsOf`, or '' for the car's own.
+ * and best time of the second round. `misses` counts finishes without a star, by `key.round`. `paint` is the id of a paint, see `paintsOf`, or '' for the car's own.
  */
-export const newPurse = () => ({ coins: 0, steps: { ...NO_STEPS }, paint: '', goals: {}, again: {} });
+export const newPurse = () => ({ coins: 0, steps: { ...NO_STEPS }, paint: '', goals: {}, again: {}, misses: {} });
 
 /** Puts what a finished race pays into the purse, and says what it was. The goal of a race pays once in each round. */
 export function earn(purse, game, key, { met = false, round = 1, ...race }) {
@@ -20,6 +20,12 @@ export function earn(purse, game, key, { met = false, round = 1, ...race }) {
   if (met) purse.goals[key] = had | round;
   purse.coins = whole(purse.coins + paid.all, MOST_COINS);
   return paid;
+}
+
+/** Counts a finish without a star. With one there is nothing left to count. */
+export function noteMiss(purse, id, star) {
+  if (star) delete purse.misses[id];
+  else purse.misses[id] = Math.min(MOST_MISSES, (purse.misses[id] ?? 0) + 1);
 }
 
 /** Buys the next step of a line. False when there is none, or too few coins. */
@@ -39,12 +45,16 @@ export const paintsOf = (purse, game, keys) => game.paints.map((paint) => ({
 /** Only what makes sense of a stored purse, whatever it was. */
 export function cleanPurse(data, game, keys) {
   const purse = newPurse();
-  const { coins, steps, paint, goals, again } = data && typeof data === 'object' ? data : {};
+  const { coins, steps, paint, goals, again, misses } = data && typeof data === 'object' ? data : {};
   purse.coins = whole(coins, MOST_COINS);
   for (const line of LINES) purse.steps[line] = whole(steps?.[line], MOST_STEPS);
   for (const key of keys) {
     const met = goals && Object.hasOwn(goals, key) ? whole(goals[key], 3) : 0;
     if (met) purse.goals[key] = met;
+    for (const id of [`${key}.1`, `${key}.2`]) {
+      const missed = misses && Object.hasOwn(misses, id) ? whole(misses[id], MOST_MISSES) : 0;
+      if (missed) purse.misses[id] = missed;
+    }
     const one = again && Object.hasOwn(again, key) ? again[key] : null;
     if (!one) continue;
     const best = one.best > 0 && one.best < 36000 ? Math.round(one.best * 1000) / 1000 : 0;
@@ -59,14 +69,16 @@ export function joinPurses(mine, found) {
   const purse = { ...newPurse(), coins: Math.max(mine.coins, found.coins), paint: found.paint || mine.paint };
   for (const line of LINES) purse.steps[line] = Math.max(mine.steps[line], found.steps[line]);
   for (const { goals } of [mine, found]) for (const key of Object.keys(goals)) purse.goals[key] = (purse.goals[key] ?? 0) | goals[key];
+  for (const { misses } of [mine, found]) for (const id of Object.keys(misses)) purse.misses[id] = Math.max(purse.misses[id] ?? 0, misses[id]);
   return purse;
 }
 
-/** coins.steps.paint.round_key.goals.stars.best_... or '' when there is nothing to keep. */
-export function packPurse({ coins, steps, paint, goals, again }) {
-  const races = [...new Set([...Object.keys(goals), ...Object.keys(again)])].map((key) => {
+/** coins.steps.paint.round_key.goals.stars.best.misses_... or '' when there is nothing to keep. */
+export function packPurse({ coins, steps, paint, goals, again, misses }) {
+  const missed = Object.keys(misses).map((id) => id.split('.')[0]);
+  const races = [...new Set([...Object.keys(goals), ...Object.keys(again), ...missed])].map((key) => {
     const { stars, best } = again[key] ?? { stars: 0, best: 0 };
-    return `${key}.${goals[key] ?? 0}.${stars}.${Math.round(best * 1000).toString(36)}`;
+    return `${key}.${goals[key] ?? 0}.${stars}.${Math.round(best * 1000).toString(36)}.${misses[`${key}.1`] ?? 0}${misses[`${key}.2`] ?? 0}`;
   });
   const bought = LINES.map((line) => steps[line]).join('');
   if (!coins && !races.length && !Number(bought)) return '';
@@ -80,10 +92,11 @@ export function unpackPurse(text) {
   if (!round) return null;
   const purse = { ...newPurse(), coins: parseInt(coins, 36), steps: Object.fromEntries(LINES.map((line, i) => [line, Number(bought[i])])), paint: `${paint}.${round}` };
   for (const race of races) {
-    const [key, met, stars, best] = race.split('.');
+    const [key, met, stars, best, missed] = race.split('.');
     if (!KEY.test(key) || !best) return null;
     if (Number(met)) purse.goals[key] = Number(met);
     if (Number(stars) || best !== '0') purse.again[key] = { stars: Number(stars), best: parseInt(best, 36) / 1000 };
+    [1, 2].forEach((round, i) => { if (Number(missed?.[i])) purse.misses[`${key}.${round}`] = Number(missed[i]); });
   }
   return purse;
 }

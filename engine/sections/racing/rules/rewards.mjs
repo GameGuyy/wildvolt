@@ -17,13 +17,21 @@ export const STEP = {
 /** The top speed that a player brings to a race, as on the dial. */
 export const topOf = (car, steps = NO_STEPS) => car.speed * (1 + STEP.top * steps.engine);
 
+/** The least share of the player's own speed that rivals have, in each round. */
+const LEAST = [0.95, 0.98];
+/** What the rivals of a race lose for each finish there without a star, and how many of those count. */
+const MERCY = 0.025;
+export const MOST_MISSES = 3;
+
 /**
  * How fast the rivals of a race are, as on the dial. Each race has a speed of its own (`pace`, one for each round), so
- * a better car or engine counts in full. Only far from it the player's own speed takes over: a race is never a walk and never lost before it starts.
+ * a better car or engine counts in full. Who brings less than the race was planned for meets the same `share` of the
+ * own speed as everybody, never more; who brings much more still meets rivals close behind.
  */
-export function rivalSpeed(race, brought, round = 1) {
-  const more = round > 1 ? 0.03 : 0;
-  return clamp(race.pace[round - 1], brought * (0.95 + more), brought * (1.02 + more));
+export function rivalSpeed(race, brought, round = 1, misses = 0) {
+  const share = race.share[round - 1];
+  const speed = clamp(race.pace[round - 1], brought * Math.min(share, LEAST[round - 1]), brought * share);
+  return speed * (1 - MERCY * Math.min(MOST_MISSES, misses));
 }
 
 /** The price of the next step of a line, or 0 when it has them all. */

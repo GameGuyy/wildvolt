@@ -40,7 +40,7 @@ const FIELDS = {
   rival: {
     car: name('car', null), colour: colour(null), mood: word(Object.keys(MOODS), null), main: yesNo(null), ...Object.fromEntries(SAYS.map((key) => [key, line])),
   },
-  rewards: { on: yesNo(true), coins: word(COINS, 'normal') },
+  rewards: { on: yesNo(true), coins: word(COINS, 'normal'), help: yesNo(true) },
   music: MUSIC,
 };
 const LANGUAGE = { fields: FIELDS, nameless: ['music', 'rewards'], example: 'car "Comet" { ... }' };
@@ -321,7 +321,7 @@ function assemble(blocks, reportIn, fine) {
   if (made.rival.length || money.on) game.rivals = castOf(game, made.rival.map(({ value }) => value));
   if (money.on) {
     game.races = made.race.map(({ value }) => ({ ...value }));
-    addRewards(game, money.coins, (index, kind) => {
+    addRewards(game, money, (index, kind) => {
       const { block, value } = made.race[index];
       reportIn(block.file, block.lines.goal, `The goal ${kind} does not fit race ${quote(value.name)}: the careful driver cannot meet it. The kit chose another. Write goal: no_walls, or leave the line out.`, 'warn', { scope: 'game' });
     });

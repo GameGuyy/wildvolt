@@ -2,7 +2,7 @@
 // the line that carries them to another phone.
 
 import { SETTINGS, keyOf, openLine, packSettings, sealLine, takeSettings, unpackSettings, whole } from '../../../core/page/store.js';
-import { cleanPurse, joinPurses, newPurse, packPurse, unpackPurse } from '../rules/purse.mjs';
+import { cleanPurse, joinPurses, newPurse, noteMiss, packPurse, unpackPurse } from '../rules/purse.mjs';
 
 const STEERING = ['buttons', 'drag', 'tilt'];
 const DEFAULTS = { ...SETTINGS, steering: 'buttons' };
@@ -19,12 +19,16 @@ export const starsOf = (progress, race, round = 1) => resultsOf(progress, round)
 export const bestOf = (progress, race, round = 1) => resultsOf(progress, round)[keyOf(race.name)]?.best ?? 0;
 export const allStars = (progress, game) => game.races.reduce((sum, race) => sum + starsOf(progress, race), 0);
 
+/** How often a race was finished without a star, for `createRace`: rivals get slower until there is one. */
+export const missesOf = (progress, race, round = 1) => progress.purse?.misses[`${keyOf(race.name)}.${round}`] ?? 0;
+
 /** Notes a finished race. Gives what was better than before. */
 export function noteRace(progress, race, stars, seconds, round = 1) {
   const key = keyOf(race.name);
   const results = resultsOf(progress, round);
   const old = results[key] ?? { stars: 0, best: 0 };
   const faster = seconds > 0 && (!old.best || seconds < old.best);
+  if (progress.purse) noteMiss(progress.purse, `${key}.${round}`, old.stars || stars);
   results[key] = { stars: Math.max(old.stars, stars), best: faster ? seconds : old.best };
   return { moreStars: Math.max(0, stars - old.stars), faster: faster && old.best > 0 };
 }

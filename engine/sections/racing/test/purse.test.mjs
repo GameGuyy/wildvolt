@@ -24,6 +24,8 @@ function played() {
   earn(progress.purse, game, keys[1], { place: 2 });
   assert.ok(buy(progress.purse, game, 'engine') && buy(progress.purse, game, 'nitro'));
   progress.purse.paint = `${keys[0]}.1`;
+  for (let i = 0; i < 2; i++) saves.noteRace(progress, game.races[2], 0, 80);
+  saves.noteRace(progress, game.races[3], 0, 75, 2);
   return progress;
 }
 
@@ -114,5 +116,35 @@ test('progress of two phones becomes the better of both', () => {
   const { purse } = saves.better(mine, found);
   assert.deepEqual([purse.coins, purse.steps], [9000, { engine: 1, tyres: 2, nitro: 1 }]);
   assert.deepEqual(purse.goals, { [keys[0]]: 1, [keys[3]]: 1 });
-  assert.deepEqual(purse.again, { [keys[0]]: { stars: 3, best: 29.75 } });
+  assert.deepEqual(purse.again, { [keys[0]]: { stars: 3, best: 29.75 }, [keys[3]]: { stars: 0, best: 75 } });
+  assert.deepEqual(purse.misses, { [`${keys[2]}.1`]: 2, [`${keys[3]}.2`]: 1 });
+});
+
+test('finishes without a star are counted for each race and round, until there is a star', () => {
+  const progress = saves.emptyProgress(game);
+  const [race, other] = game.races;
+  const misses = (round) => saves.missesOf(progress, race, round);
+  assert.equal(misses(1), 0);
+  for (let i = 0; i < 5; i++) saves.noteRace(progress, race, 0, 60);
+  assert.deepEqual([misses(1), misses(2), saves.missesOf(progress, other)], [3, 0, 0], 'three count, and only here');
+  saves.noteRace(progress, race, 0, 60, 2);
+  assert.deepEqual([misses(1), misses(2)], [3, 1]);
+  saves.noteRace(progress, race, 1, 60);
+  assert.deepEqual([misses(1), misses(2)], [0, 1]);
+  saves.noteRace(progress, race, 0, 60);
+  assert.equal(misses(1), 0, 'a star once won stays');
+  const old = saves.emptyProgress({ ...game, rewards: undefined });
+  saves.noteRace(old, race, 0, 60);
+  assert.equal(saves.missesOf(old, race), 0, 'a game without rewards counts nothing');
+});
+
+test('the count goes with the line to copy, and a purse without it is read', () => {
+  const progress = played();
+  const found = saves.fromLine(saves.toLine(progress, ID), ID, game);
+  assert.deepEqual([saves.missesOf(found, game.races[2]), saves.missesOf(found, game.races[3], 2), saves.missesOf(found, game.races[3])], [2, 1, 0]);
+  const stored = JSON.parse(JSON.stringify(progress));
+  delete stored.purse.misses;
+  assert.equal(saves.missesOf(saves.clean(stored, game), game.races[2]), 0);
+  stored.purse.misses = { [`${keys[2]}.1`]: 'x', [`${keys[2]}.2`]: 99, nonsense: 2 };
+  assert.deepEqual(saves.clean(stored, game).purse.misses, { [`${keys[2]}.2`]: 3 });
 });

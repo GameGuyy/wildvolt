@@ -34,8 +34,8 @@ export class Duel {
   }
 }
 
-/** The second round opens when the last race has been finished once, in any place. */
-export const secondOpen = (keys, progress) => Object.hasOwn(progress.races, keys.at(-1));
+/** The second round opens with a star in the last race. */
+export const secondOpen = (keys, progress) => progress.races[keys.at(-1)]?.stars > 0;
 
 /**
  * What to do next: { do: 'buy', line, price } or { do: 'race', index, round, why }. The reasons, the first that fits:
