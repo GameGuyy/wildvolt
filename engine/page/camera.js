@@ -1,7 +1,7 @@
 // The eye behind the car. It drops back and widens with speed, leans into
 // drifts, shakes on landings, and circles the car when nobody is driving.
 
-import { clamp, crossInto, ease, mix, normalise, soft } from './gl.js';
+import { crossInto, ease, mix, normalise, soft } from './gl.js';
 
 const UP = [0, 1, 0];
 
@@ -58,8 +58,11 @@ export class Camera {
     }
   }
 
-  /** Circles a standing or finished car. `middle` moves the car across the screen. */
-  circle(view, angle, back, height, wide, dt, middle = 0) {
+  /**
+   * Circles a standing or finished car. A lower `look` lifts the car on the
+   * screen; `middle` moves it to the left.
+   */
+  circle(view, angle, back, height, wide, dt, look = 0.55, middle = 0) {
     this.time += dt;
     for (let i = 0; i < 3; i++) {
       this.place[i] = view.pos[i];
@@ -68,7 +71,7 @@ export class Camera {
     }
     this.wide += (wide - this.wide) * ease(8, dt);
     this.back = back;
-    this.aim(angle, back, height, 0.55, 0.1, middle);
+    this.aim(angle, back, height, look, 0.1, middle);
   }
 
   aim(angle, back, height, look, ahead, middle = 0) {
@@ -98,4 +101,3 @@ export class Camera {
 
 /** The way the camera swings round to its place while the lights count down. */
 export const openingSweep = (t) => (1 - soft(0.1, 2.3, t)) * 2.55;
-export const speedShare = (speed, top) => clamp(speed / Math.max(1, top), 0, 1.2);
