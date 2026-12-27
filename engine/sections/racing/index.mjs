@@ -114,7 +114,7 @@ export default {
   ].join(', '),
   plain(game, title) {
     const parts = partsOf(game);
-    const old = new Set(partsOf(compile(starter(title)).game));
+    const old = new Set(partsOf(compile(starter(title), { kept: null }).game));
     return { same: parts.filter((part) => old.has(part)).length, all: parts.length };
   },
   test: playtest,

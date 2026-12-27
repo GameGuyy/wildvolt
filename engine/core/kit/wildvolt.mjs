@@ -9,6 +9,7 @@ import { describeFiles, keepForUndo, lineCount, readSource, undoWrite, writeSour
 import guide from './guide.md';
 import { projectIn, withProject } from './carry.mjs';
 import { isPlainName, readFiles, whyNot } from './files.mjs';
+import { NotYet, openKept } from './keep.mjs';
 import { findBrowser, findPython, freeSpace, hasProject, howToRun, makeShell } from './shell.mjs';
 import { COMING, readyKinds, sectionFor, sections } from './sections.mjs';
 
@@ -68,10 +69,31 @@ function once(problems) {
   return [...first.values()].map(({ more, ...problem }) => ({ ...problem, text: problem.text + (more ? ` (and on ${more} more line${more > 1 ? 's' : ''})` : '') }));
 }
 
-/** The project's files compiled together. */
-function compiled(dir, section) {
+/** Makes sure of the folder for results, and puts a file in it. */
+const keepIn = (dir, name, text) => plainly(`keep the test results in ${dir}`, () => {
+  mkdirSync(join(dir, 'play'), { recursive: true });
+  replaceFiles([join(dir, 'play', name)], text);
+});
+
+/**
+ * The project's files compiled together. `whole`: with all that takes a section long to work out, which is kept; without it
+ * a game may miss that. Gives only { later: true } when the time was not enough: the next command goes on from there.
+ */
+function compiled(dir, section, whole = false) {
   const files = readFiles(dir);
-  const { game, problems } = section.compile(files);
+  const kept = whole ? openKept({
+    version: VERSION, every: KEEP_EVERY, until: TEST_UNTIL,
+    read: () => readFileSync(join(dir, 'play', 'worked-out.json'), 'utf8'), write: (text) => keepIn(dir, 'worked-out.json', text),
+  }) : null;
+  let made;
+  try {
+    made = section.compile(files, { kept });
+  } catch (error) {
+    if (error instanceof NotYet) return { later: true };
+    throw error;
+  }
+  kept?.close();
+  const { game, problems } = made;
   return {
     files, game,
     errors: once(problems.filter(({ level }) => level === 'error')).map((problem) => asLine('FAIL', problem)),
@@ -80,8 +102,8 @@ function compiled(dir, section) {
 }
 
 function wholeGame(dir, section, doing) {
-  const made = compiled(dir, section);
-  if (!made.game) {
+  const made = compiled(dir, section, true);
+  if (!made.game && !made.later) {
     throw several([`Not ${doing}: the files do not make a whole game yet.`, ...shorten(made.errors), `Fix this in your own copy of the file, then: ${SELF} write <file>`]);
   }
   return made;
@@ -101,16 +123,14 @@ function testedBefore(dir, hash) {
 }
 
 /** Tests the game, going on from where an earlier command had to stop. `now` says whether anything was left to test. */
-function tested(dir, section, { files, game, warnings }) {
+function tested(dir, section, { files, game, warnings, later }) {
+  if (later) return { findings: null };
   const hash = hashOf(section, files);
   let results = testedBefore(dir, hash);
   const now = !results?.done;
   while (!results?.done) {
     results = section.test(game, results, Math.min(TEST_UNTIL, Date.now() + KEEP_EVERY));
-    plainly(`keep the test results in ${dir}`, () => {
-      mkdirSync(join(dir, 'play'), { recursive: true });
-      replaceFiles([resultsPath(dir)], JSON.stringify({ hash, results }));
-    });
+    keepIn(dir, 'results.json', JSON.stringify({ hash, results }));
     if (Date.now() > TEST_UNTIL) break;
   }
   return { results, now, findings: results.done ? [...section.judge(game, results, files), ...warnings] : null };
@@ -281,6 +301,11 @@ const COMMANDS = {
     const section = sectionOf(project(dir));
     await say('Reading the game and playing it. This takes up to a minute.');
     const made = wholeGame(dir, section, 'played');
+    const goOn = `Go on with the rest by running the same command again: ${SELF} play`;
+    if (made.later) {
+      await say(`Not finished yet: the kit is still working out what the game needs, with test games of its own. What is done is kept.\n${goOn}`);
+      return;
+    }
     const { game, files } = made;
     const parts = section.parts(game);
     const wanted = args.join(' ');
@@ -289,7 +314,7 @@ const COMMANDS = {
     const { results, findings, now } = tested(dir, section, made);
     if (!findings) {
       await say(`Not finished yet: ${section.sofar(game, results)}. These results are kept.`);
-      await say(`Go on with the rest by running the same command again: ${SELF} play`);
+      await say(goOn);
       return;
     }
     if (!part) {

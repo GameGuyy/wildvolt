@@ -54,8 +54,8 @@ function closingOf(def, block) {
 }
 
 /** Compiles the whole game, and says how to close a loop that the engine had to finish with plain road. */
-export function compileAll(files) {
-  const { game, problems } = compile(files);
+export function compileAll(files, how) {
+  const { game, problems } = compile(files, how);
   if (!game) return { game, problems };
   let advised = 0;
   return {
