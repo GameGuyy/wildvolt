@@ -96,7 +96,7 @@ export function menuScreen(ctx, facts, places = {}) {
         { name: 'next', place: 'right', make: () => side('carNext', 'next', words.next_car) },
         { name: 'race', place: tall ? 'bottom' : { beside: 'go' }, make: raceBox },
         { name: 'go', place: tall ? { under: 'race' } : 'bottom_right', make: () => go(tall ? { h: 62, w: 326 } : (need ? words.locked : words.race).length > 6 ? { w: 140, h: 84, pad: 6 } : { round: true, w: 108, h: 108, pad: need || words.race.length > 5 ? 12 : 19 }) },
-        { name: 'gauges', place: tall ? { over: 'race' } : 'bottom_left', make: () => row(facts.stats.map(gauge), { gap: tall ? 18 : 9 }) },
+        { name: 'gauges', place: tall ? { over: 'race' } : 'bottom_left', make: () => row(facts.stats.map(gauge), { gap: tall ? 18 : 9, pad: [0, 0, tall ? 8 : 0, 0] }) },
         ...notice,
       ], places) };
     },

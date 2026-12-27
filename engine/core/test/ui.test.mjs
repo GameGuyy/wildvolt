@@ -84,6 +84,13 @@ describe('colours', () => {
     assert.equal(light, '#00ff00');
     assert.ok(contrast(light, dark) >= 3 && contrast('#ffffff', dark) >= READABLE);
     assert.ok(contrast(p('#1f8a4c', '#fbf2dc').onAccent, '#ffffff') < 1.2);
+    // The main button has an edge of its own, so on a light panel it keeps the colour that was asked for.
+    for (const surface of ['paper', 'metal']) {
+      const { button } = p('#ff5fa8', '#fbf2dc', surface);
+      assert.equal(button.fill, '#ff5fa8');
+      assert.ok(contrast(button.ink, '#000000') < 2);
+    }
+    assert.ok(contrast(p('#fff6d0', '#fbf2dc').button.fill, '#fbf2dc') >= 1.9);
     assert.match(styleNotes({ ...STYLE, surface: 'paper', accent: '#fbf2dc', panel: '#fbf2dc', panel_see: 1 }).map(({ text }) => text).join(), /accent #fbf2dc/);
     assert.deepEqual(styleNotes({ ...STYLE, surface: 'paper', accent: '#cf3a21', panel: '#fbf2dc', panel_see: 1 }), []);
   });

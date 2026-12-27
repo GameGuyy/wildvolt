@@ -120,6 +120,8 @@ const GOLD = '#ffcf33';
 const CLEAREST = { glass: 0, paper: 0.94, metal: 0.9 };
 /** What an accent fills must stand out by this much from the panel. */
 const SEEN = 3;
+/** The main button has an edge and a shadow of its own, so on a light panel this is enough. */
+const EDGED = 1.9;
 /** An accent nearer to the panel than this is no colour of its own any more: then it is the ink. */
 const SAME = 1.25;
 /** How strongly the lines of ruled paper are drawn, and how see-through a plate is that flashes up over the road. */
@@ -204,7 +206,8 @@ export function paletteOf(style, glow = '#35e0ff') {
   const stops = shaded(panel, SHADES.panel[surface], much);
   let saidSee = Math.max(FLASHED, CLEAREST[surface]);
   if (surface === 'metal') for (saidSee = FLASHED; saidSee < 1 && worst(ink, stops.flatMap(([, colour]) => overGame(colour, saidSee))) < READABLE + 0.1;) saidSee += 0.02;
-  const button = buttonOf(accent, SHADES.button[surface], inks);
+  const own = !lit && style.accent && !alike(style.accent, panel) ? readable(style.accent, [panel], '#000000', EDGED) : accent;
+  const button = buttonOf(own, SHADES.button[surface], inks);
   const onQuiet = [quiet, ...grounds];
   return {
     accent, button, onAccent: button.ink, second: style.second, panel, see, padSee: Math.min(1, padSee), ink, quiet, grounds,
@@ -232,7 +235,7 @@ export function styleNotes(style) {
   if (see > style.panel_see + 0.005) notes.push({ about: 'panel_see', text: `panel_see ${style.panel_see} would leave text on the panels hard to read over a bright game, so ${see} is used.` });
   if (style.accent && accent !== style.accent) {
     const other = alike(style.accent, style.panel) ? '' : ` To keep ${style.accent}, give the style panel ${groundFor(style.accent)}.`;
-    notes.push({ about: 'accent', text: `accent ${style.accent} can hardly be seen on the panel colour ${style.panel}, so ${accent} is used.${other || ' Choose an accent much lighter or darker than the panel.'}` });
+    notes.push({ about: 'accent', text: `accent ${style.accent} can hardly be seen on the panel colour ${style.panel}, so what lies on it uses ${accent}.${other || ' Choose an accent much lighter or darker than the panel.'}` });
   }
   return notes;
 }
