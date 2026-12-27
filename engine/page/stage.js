@@ -5,7 +5,7 @@ import * as art from './art.js';
 import { FRAME_FLOATS, PICTURE_PLACES, hashText, useTexture, viewMatrix } from './gl.js';
 import { airOf, drawSky, fillFrame, makeSkyShapes, startSkyPrograms } from './sky.js';
 import { drawCars, glowCars, makeCar, makeWheels, startCarPrograms } from './cars.js';
-import { pipesOf } from './carshape.js';
+import { numberOf, pipesOf } from './carshape.js';
 import { buildLand, landMesh, placeOf } from './land.js';
 import { drawGround, drawRoads, makeWorld, startWorldPrograms } from './world.js';
 import { drawProps, placeProps, propMeshes, startPropPrograms } from './scenery.js';
@@ -46,7 +46,7 @@ export class Stage {
     await step();
     this.garage = [];
     for (let i = 0; i < game.cars.length; i++) {
-      this.garage.push({ ...makeCar(gl, game.cars[i], (hashText(game.cars[i].name) % 98) + 1), pipes: pipesOf(game.cars[i]) });
+      this.garage.push({ ...makeCar(gl, game.cars[i], numberOf(game.cars[i].name)), pipes: pipesOf(game.cars[i]) });
       await step();
     }
     this.wheels = makeWheels(gl);

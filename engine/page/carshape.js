@@ -2,7 +2,7 @@
 // metres, with the ground at 0 and the middle of the car at z = 0.
 
 import { Shape, curve } from './shape.js';
-import { clamp, mix, rounded, soft } from './gl.js';
+import { clamp, hashText, mix, rounded, soft } from './gl.js';
 
 // What the car shader reads: [paint 1, second colour .5, glass .25 or own shade 0;
 // shade; what glows: a front .5, a back 1; shine]. Paint, glass and the car's
@@ -436,6 +436,12 @@ export function wheelShape(near) {
   return shape;
 }
 
+/** The number a car wears, always the same for one name. Some numbers stand for things nobody wants on a car. */
+export function numberOf(name) {
+  const n = (hashText(name) % 98) + 1;
+  return [14, 18, 69, 88].includes(n) ? n + 1 : n;
+}
+
 /**
  * Draws the car's picture. Its colours are not colours but what is there:
  * on paint: red for dark lines, green for the stripe, blue for white;
@@ -637,5 +643,5 @@ function tailPicture(g, { body, back, wide, hip, floor }, number) { // x to the 
   d.block(0, plate, 0.25, 0.058, 0.012, HOLE); d.block(0, plate, 0.238, 0.047, 0.01, WHITE);
   g.fillStyle = HOLE;
   g.translate(0, plate); g.scale(1.25, -1);
-  lettering(g, `WV ${number}`, 0.095);
+  lettering(g, String(number), 0.095);
 }

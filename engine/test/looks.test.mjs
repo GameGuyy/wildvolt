@@ -2,7 +2,7 @@
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { carShape, lampsOf } from '../page/carshape.js';
+import { carShape, lampsOf, numberOf } from '../page/carshape.js';
 
 const BODIES = ['wedge', 'coupe', 'muscle', 'rally', 'hyper', 'buggy'];
 const HEIGHTS = ['low', 'normal', 'high'];
@@ -24,6 +24,13 @@ test('every car has real points and not too many triangles', () => {
     assert.ok(indices.length / 3 <= most, `${name}: ${indices.length / 3} triangles, at most ${most}`);
     assert.ok(Object.values(lampsOf(car)).flat().every(Number.isFinite), `${name}: lamps`);
   }
+});
+
+test('a car wears one of the good numbers, always the same', () => {
+  const worn = new Set(Array.from({ length: 3000 }, (_, i) => numberOf(`Car ${i}`)));
+  for (const bad of [0, 14, 18, 69, 88]) assert.ok(!worn.has(bad), `wears ${bad}`);
+  assert.ok(worn.size > 90 && Math.max(...worn) < 100);
+  assert.equal(numberOf('Comet'), numberOf('Comet'));
 });
 
 /** Looks straight up from under the car: the places where the first thing seen is an inside. */
