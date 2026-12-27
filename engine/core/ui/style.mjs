@@ -34,15 +34,28 @@ export const PLAIN = {
 
 /**
  * For each word: the two fonts, one for what is large or matters and one for the rest, how large they look beside the
- * others, and how far apart their signs stand, in parts of their size.
+ * others, and how far apart their signs stand, in parts of their size. A game's file holds only its own: see onlyUsed in
+ * core/fill.mjs.
  */
 export const LETTERS = {
+  '[letters:narrow': 0,
   narrow: { display: ['narrow', 1.04, 0.002], text: ['narrow text', 1.08, 0.008] },
+  ']letters:narrow': 0,
+  '[letters:wide': 0,
   wide: { display: ['wide', 0.7, 0.01], text: ['wide text', 0.92, 0.004] },
+  ']letters:wide': 0,
+  '[letters:round': 0,
   round: { display: ['round', 0.92, 0], text: ['round text', 0.94, 0.004] },
+  ']letters:round': 0,
+  '[letters:thin': 0,
   thin: { display: ['thin', 1, 0.03], text: ['thin text', 1, 0.02] },
+  ']letters:thin': 0,
+  '[letters:stencil': 0,
   stencil: { display: ['stencil', 0.86, 0.01], text: ['narrow text', 1.08, 0.01] },
+  ']letters:stencil': 0,
+  '[letters:hand': 0,
   hand: { display: ['hand', 1.12, 0.004], text: ['hand text', 1.14, 0.002] },
+  ']letters:hand': 0,
   none: { display: ['', 0.92, 0], text: ['', 0.92, 0] },
 };
 /** The fonts that a style needs: { display, text }, each with a name and whether it leans. */

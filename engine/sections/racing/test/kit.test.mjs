@@ -291,7 +291,7 @@ describe('the program', { concurrency: 4 }, () => {
     assert.match(play, /Really raced: \d+ races/);
     assert.match(play, /NOT JUDGED: how the driving feels/);
     const pictures = [...play.matchAll(/^PICTURE (.*?\.png) /gm)].map(([, path]) => path);
-    assert.equal(pictures.length, 3);
+    assert.equal(pictures.length, 5); // maps, cars, the race, and the screens both ways to hold a phone
     for (const path of pictures) assert.equal(readFileSync(path).subarray(0, 8).toString('hex'), '89504e470d0a1a0a');
     assert.match((await good(cwd, 'play', 'pan')).out, /^PICTURE /m);
 
@@ -351,7 +351,7 @@ describe('the program', { concurrency: 4 }, () => {
     await good(cwd, 'play');
     const times = () => ['drive', 'maps', 'cars'].map((name) => statSync(join(cwd, 'game', 'play', `${name}.png`)).mtimeMs);
     const before = times();
-    assert.equal([...(await good(cwd, 'play')).out.matchAll(/^PICTURE .*not changed/gm)].length, 3);
+    assert.equal([...(await good(cwd, 'play')).out.matchAll(/^PICTURE .*not changed/gm)].length, 5);
     assert.deepEqual(times(), before);
     await give(cwd, { 'cars.wv': GAME['cars.wv'].replace('#21d0c3', '#d02133') });
     await good(cwd, 'play');

@@ -105,7 +105,7 @@ describe('places', () => {
 });
 
 describe('letters', () => {
-  const all = Object.keys(LETTERS).filter((name) => name !== 'none');
+  const all = Object.keys(LETTERS).filter((name) => /^\w+$/.test(name) && name !== 'none');
 
   test('every font has the usual signs of western languages, and numbers that do not tremble', () => {
     for (const letters of all) {

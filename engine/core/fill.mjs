@@ -26,7 +26,7 @@ export function fillPage(page, title, data, letters = '') {
  * `'[menu:stack': 0, stack() {}, ']menu:stack': 0`. This takes out what the game never shows, and all marks.
  */
 export function onlyUsed(page, { style = PLAIN, screens = {} } = {}) {
-  const used = { surface: style.surface, icons: style.icons, motion: style.motion, taps: style.taps, ...Object.fromEntries(Object.entries(screens).map(([name, { arrange }]) => [name, arrange])) };
+  const used = { surface: style.surface, icons: style.icons, letters: style.letters, motion: style.motion, taps: style.taps, ...Object.fromEntries(Object.entries(screens).map(([name, { arrange }]) => [name, arrange])) };
   const cut = (text) => text.replace(/"\[(\w+):(\w+)":0,([^]*?)"\]\1:\2":0,?/g, (_, kind, way, code) => (used[kind] && used[kind] !== way ? '' : cut(code)));
   return cut(page);
 }
