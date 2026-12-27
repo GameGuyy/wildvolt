@@ -23,7 +23,11 @@ export function measurer(fonts) {
   };
 }
 
-const SIGNS = Array.from({ length: 95 }, (_, i) => String.fromCharCode(32 + i)).join('') + '·…’';
+const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789 .,:;!?\'\u2019-/()\u00b7';
+/** What the page itself may write in each font. Signs of the game's own texts come on top. */
+const SIGNS = { display: LETTERS, text: `${LETTERS}"%&+=#_\u2026` };
+/** Points to the square: small text needs fewer than a title. */
+const GRID = { display: 450, text: 320 };
 const LICENCE = 'The letters are subsets of free fonts under the SIL Open Font License 1.1, https://openfontlicense.org, under names of their own';
 
 /** Every text of a game, for its signs. */
@@ -32,8 +36,8 @@ const textsIn = (value) => (typeof value === 'string' ? value : value && typeof 
 /** The styles for fillPage: both fonts as data. */
 export function letterStyles(game) {
   if (game.style.letters === 'none') return '';
-  const text = SIGNS + textsIn(game) + textsIn(game).toUpperCase();
+  const own = textsIn(game) + textsIn(game).toUpperCase();
   const names = fontsOf(game.style);
-  const faces = Object.entries(fontsFor(game.style)).map(([face, outlines]) => `@font-face{font-family:wv-${face};src:url(data:font/woff2;base64,${writeFont(outlines, text, `Wildvolt ${face}`).toString('base64')})}`);
+  const faces = Object.entries(fontsFor(game.style)).map(([face, outlines]) => `@font-face{font-family:wv-${face};src:url(data:font/woff2;base64,${writeFont(outlines, SIGNS[face] + own, `Wildvolt ${face}`, GRID[face]).toString('base64')})}`);
   return `/* ${LICENCE}: ${[...new Set(Object.values(names).map(({ name }) => sources[name]))].join('; ')}. */${faces.join('')}`;
 }

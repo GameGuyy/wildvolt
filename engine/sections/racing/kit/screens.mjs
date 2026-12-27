@@ -8,7 +8,7 @@ import { frameAt } from '../rules/track.mjs';
 import { outline } from '../ui/outline.mjs';
 import { finishScreen, menuFacts, menuScreen, playingScreen } from '../ui/screens.mjs';
 import { roadOf } from './playtest.mjs';
-import { Scene, chase } from './scene.mjs';
+import { Scene } from './scene.mjs';
 
 /** The start, the garage, the race, the pause, the finish and the settings, as the page would build them. */
 function buildersOf(game, longest) {
@@ -43,6 +43,9 @@ function buildersOf(game, longest) {
 const glowOf = (game) => game.looks[game.tracks.find(({ name }) => name === game.races[0].track).look].glow;
 const placed = (game, builders, size) => Object.entries(builders).map(([name, build]) => placeScreen(game, name, build, SIZES[size], glowOf(game)));
 
+/** Where the player's own car is while racing, in parts of the screen. */
+const CAR = { wide: { what: 'the player\'s car', box: [0.42, 0.5, 0.16, 0.2] }, tall: { what: 'the player\'s car', box: [0.3, 0.53, 0.4, 0.17] } };
+
 /** What is wrong with the screens: { level, text }[], each with the line to change. `find` is from makeFinder. */
 export function judgeScreens(game, find) {
   const seen = new Map();
@@ -50,7 +53,7 @@ export function judgeScreens(game, find) {
     const builders = buildersOf(game, longest);
     for (const size of Object.keys(SIZES)) {
       for (const screen of placed(game, builders, size)) {
-        for (const { part, key, text } of screenFindings(screen)) seen.set(`${screen.name} ${part} ${text.replace(/ when the phone is held \w+/, '')}`, { screen: screen.name, key, text });
+        for (const { part, key, text } of screenFindings(screen, screen.name === 'playing' ? CAR[size] : null)) seen.set(`${screen.name} ${part} ${text.replace(/ when the phone is held \w+/, '')}`, { screen: screen.name, key, text });
       }
     }
   }
@@ -60,6 +63,15 @@ export function judgeScreens(game, find) {
     const where = file ? `${JSON.stringify(file)} line ${line}` : type === 'style' ? `add a line "${words[0]}: ..." to a style block` : `add a block: screen ${words[0]} { ... }`;
     return { level: 'WARN', text: `Screen ${screen}: ${text} -> ${where}` };
   });
+}
+
+/** The eye behind a car, where the page's camera settles, also for a phone held upright. */
+function follow({ pos, forward, up, right, speed }, tall) {
+  const camera = new Chase();
+  const view = { pos, travel: forward, road: { forward, up, right } };
+  camera.jump(view);
+  for (let i = 0; i < 40; i++) camera.follow(view, { speed: clamp(speed / 80, 0, 1), nitro: 0, slide: 0, air: false, sweep: 0, crashed: false }, 0.1, tall, true);
+  return camera;
 }
 
 /** What the game shows behind its screens: the car in the garage and in a race, for a size of screen. `fine`: how many points it is drawn with, against that size. */
@@ -72,7 +84,7 @@ function behind(game, scene, track, middle, kind, [w, h], fine) {
     const s = track.length * 0.1;
     const rivals = [[14, 2.4], [30, -2.2]].map(([ahead, x], i) => ({ ...spot(s + ahead, x), car: game.cars[(i + 1) % game.cars.length] }));
     const me = spot(s, 0);
-    return { width: half[0], height: half[1], bytes: scene.picture(...half, chase({ ...me, burst: 0 }), [me, ...rivals]) };
+    return { width: half[0], height: half[1], bytes: scene.picture(...half, follow(me, tall), [me, ...rivals]) };
   }
   const me = spot(Math.min(34, track.length / 4), 0);
   const camera = new Chase();

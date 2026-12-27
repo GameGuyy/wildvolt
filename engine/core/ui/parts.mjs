@@ -35,28 +35,40 @@ export const tiltOf = (style, much) => (style.surface === 'paper' ? much : 0);
 // ---- The start ----
 
 /** `ready`: loaded, and waiting for a touch. */
-export function startScreen({ style, tall, h, unit, arrange }, { title, touch = 'Touch to start', ready = true }) {
+export function startScreen({ style, tall, h, unit, arrange = 'poster' }, { title, touch = 'Touch to start', ready = true }) {
   const long = title.length > 18;
   const words = (more) => say(title, 'title', { tag: 'h1', lines: tall || long ? 4 : 2, tight: true, scale: long ? 0.62 : 1, least: 0.4, ...more });
   const wait = { kind: 'bar', id: 'progress', w: 220, h: 7, value: 0.6, cls: 'load', hide: ready, attr: { role: 'progressbar', 'aria-label': 'Getting ready', 'aria-valuemin': 0, 'aria-valuemax': 100 } };
   const go = (node) => ({ ...node, hide: !ready });
-  if (arrange === 'badge') {
-    return { shade: { way: 'down', stops: [[0, 0.55], [0.45, 0.05], [0.7, 0.1], [1, 0.6]] }, parts: [
-      { name: 'title', place: 'top', make: () => col([words({ w: tall ? 320 : 620, align: 'center', ink: 'bright' }), { skin: 'title', w: tall ? 210 : 380, h: 3, align2: 'center' }], { align: 'center', gap: 12, pad: [tall ? 70 : 22, 0, 0, 0] }) },
-      { name: 'start', place: 'bottom', make: () => ({ dir: 'over', kids: [wait, go(button('start', [say(touch, 'button', { lines: 3, align: 'center', w: 66, least: 0.6 })], { id: 'start', skin: 'main', round: true, w: 112, h: 112, pad: 10 }))], pad: [0, 0, tall ? 70 : 4, 0] }) },
-    ] };
-  }
-  if (arrange === 'sign') {
-    return { shade: shade.all(0.12), parts: [
-      { name: 'title', place: 'top', make: () => col([{ ...col([words({ w: tall ? 270 : 430, align: 'center' })], { skin: 'panel', pad: [20, 24, 18, 24], align: 'center' }), tilt: tiltOf(style, -2.5) }], { pad: [tall ? 60 : 20, 0, 0, 0] }) },
-      { name: 'start', place: 'bottom', make: () => ({ dir: 'over', pad: [0, 0, tall ? 70 : 14, 0], kids: [wait, go({ ...button('start', touch, { id: 'start', skin: 'main', h: 58, pad: [0, 28] }), tilt: tiltOf(style, 1.6) })] }) },
-    ] };
-  }
-  const room = Math.min(420, (h / unit) * 0.6);
-  return { shade: shade.down(0.05, 0.74), parts: [
-    { name: 'title', place: tall ? 'bottom' : 'bottom_left', make: () => row([{ skin: 'title', w: 8, h: 8, align2: 'fill' }, words({ w: tall ? 306 : 560, scale: (long ? 0.7 : 1.3) * (room > 200 ? 1 : 0.9) })], { gap: 14, align: 'center' }) },
-    { name: 'start', place: { under: 'title' }, make: () => ({ dir: 'over', pad: [8, 0, tall ? 40 : 10, 0], kids: [{ ...wait, at: [0, 0.5] }, go({ ...button('start', touch, { id: 'start', skin: 'tag', type: 'item', h: 50, pad: [0, 30] }), at: [0, 0.5] })] }) },
-  ] };
+  // A game's file holds only the arrangements that it uses: see onlyUsed in core/fill.mjs.
+  const ways = {
+    '[start:badge': 0,
+    badge() {
+      return { shade: { way: 'down', stops: [[0, 0.55], [0.45, 0.05], [0.7, 0.1], [1, 0.6]] }, parts: [
+        { name: 'title', place: 'top', make: () => col([words({ w: tall ? 320 : 620, align: 'center', ink: 'bright' }), { skin: 'title', w: tall ? 210 : 380, h: 3, align2: 'center' }], { align: 'center', gap: 12, pad: [tall ? 70 : 22, 0, 0, 0] }) },
+        { name: 'start', place: 'bottom', make: () => ({ dir: 'over', kids: [wait, go(button('start', [say(touch, 'button', { lines: 3, align: 'center', w: 66, least: 0.6 })], { id: 'start', skin: 'main', round: true, w: 112, h: 112, pad: 10 }))], pad: [0, 0, tall ? 70 : 4, 0] }) },
+      ] };
+    },
+    ']start:badge': 0,
+    '[start:sign': 0,
+    sign() {
+      return { shade: shade.all(0.12), parts: [
+        { name: 'title', place: 'top', make: () => col([{ ...col([words({ w: tall ? 270 : 430, align: 'center' })], { skin: 'panel', pad: [20, 24, 18, 24], align: 'center' }), tilt: tiltOf(style, -2.5) }], { pad: [tall ? 60 : 20, 0, 0, 0] }) },
+        { name: 'start', place: 'bottom', make: () => ({ dir: 'over', pad: [0, 0, tall ? 70 : 14, 0], kids: [wait, go({ ...button('start', touch, { id: 'start', skin: 'main', h: 58, pad: [0, 28] }), tilt: tiltOf(style, 1.6) })] }) },
+      ] };
+    },
+    ']start:sign': 0,
+    '[start:poster': 0,
+    poster() {
+      const room = Math.min(420, (h / unit) * 0.6);
+      return { shade: shade.down(0.05, 0.74), parts: [
+        { name: 'title', place: tall ? 'bottom' : 'bottom_left', make: () => row([{ skin: 'title', w: 8, h: 8, align2: 'fill' }, words({ w: tall ? 306 : 560, scale: (long ? 0.7 : 1.3) * (room > 200 ? 1 : 0.9) })], { gap: 14, align: 'center' }) },
+        { name: 'start', place: { under: 'title' }, make: () => ({ dir: 'over', pad: [8, 0, tall ? 40 : 10, 0], kids: [{ ...wait, at: [0, 0.5] }, go({ ...button('start', touch, { id: 'start', skin: 'tag', type: 'item', h: 50, pad: [0, 30] }), at: [0, 0.5] })] }) },
+      ] };
+    },
+    ']start:poster': 0,
+  };
+  return ways[arrange]();
 }
 
 // ---- Cards ----
@@ -76,19 +88,27 @@ export const pair = (...buttons) => row(buttons.map((one) => ({ ...one, grow: 1 
 export function pauseScreen({ style, tall, arrange }, { home }) {
   const [on, again, leave] = [['resume', 'Go on', 'play'], ['again', 'Start again', 'again'], ['home', home, 'home']];
   const head = say('Paused', 'name', { tag: 'h2' });
-  if (arrange === 'band' && !tall) {
-    // Three large round or square buttons side by side, with their words under them.
-    const large = ([press, text, sign], main) => ({ ...col([{ dir: 'over', skin: main ? 'main' : 'quiet', round: true, w: main ? 104 : 80, h: main ? 104 : 80, kids: [icon(sign, main ? 44 : 32)] }, say(text, 'button', { align: 'center', sure: true })], { align: 'center', gap: 7 }), tag: 'button', press, cls: main ? 'main' : '', touch: true, bare: true });
-    return { shade: shade.all(0.66), parts: [
-      { name: 'card', place: 'middle', fixed: true, make: () => col([say('Paused', 'name', { tag: 'h2', ink: 'bright', align: 'center' }), row([large(again), large(on, true), large(leave)], { gap: 34, align: 'end' })], { align: 'center', gap: 20 }) },
-    ] };
-  }
   const list = (more = {}) => col([button(on[0], on[1], { skin: 'main' }), button(again[0], again[1]), button(leave[0], leave[1])], { gap: 9, ...more });
-  if (arrange === 'side' && !tall) {
-    return { shade: shade.left(0.85), parts: [
-      { name: 'card', place: 'left', fixed: true, make: () => col([row([{ skin: 'title', w: 6, h: 6, align2: 'fill' }, head], { gap: 10, align: 'center' }), list({ w: 268 })], { skin: 'card', gap: 18, pad: [22, 22, 22, 22] }) },
-    ] };
-  }
+  const ways = {
+    '[pause:band': 0,
+    band() {
+      // Three large round or square buttons side by side, with their words under them.
+      const large = ([press, text, sign], main) => ({ ...col([{ dir: 'over', skin: main ? 'main' : 'quiet', round: true, w: main ? 104 : 80, h: main ? 104 : 80, kids: [icon(sign, main ? 44 : 32)] }, say(text, 'button', { align: 'center', sure: true })], { align: 'center', gap: 7 }), tag: 'button', press, cls: main ? 'main' : '', touch: true, bare: true });
+      return { shade: shade.all(0.66), parts: [
+        { name: 'card', place: 'middle', fixed: true, make: () => col([say('Paused', 'name', { tag: 'h2', ink: 'bright', align: 'center' }), row([large(again), large(on, true), large(leave)], { gap: 34, align: 'end' })], { align: 'center', gap: 20 }) },
+      ] };
+    },
+    ']pause:band': 0,
+    '[pause:side': 0,
+    side() {
+      return { shade: shade.left(0.85), parts: [
+        { name: 'card', place: 'left', fixed: true, make: () => col([row([{ skin: 'title', w: 6, h: 6, align2: 'fill' }, head], { gap: 10, align: 'center' }), list({ w: 268 })], { skin: 'card', gap: 18, pad: [22, 22, 22, 22] }) },
+      ] };
+    },
+    ']pause:side': 0,
+  };
+  // Upright there is only room for a card.
+  if (!tall && ways[arrange]) return ways[arrange]();
   return { shade: shade.all(0.45), parts: [
     { name: 'card', place: 'middle', fixed: true, make: () => ({ ...col([{ ...head, align: 'center' }, list({ w: 270 })], { skin: 'card', gap: 14, pad: [22, 24, 24, 24] }), tilt: tiltOf(style, 1.4) }) },
   ] };

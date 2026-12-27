@@ -114,9 +114,10 @@ const list = (names) => names.map((name) => name.replaceAll('_', ' ')).join(' an
 
 /**
  * What is wrong with one screen: { text, part, key }[], the same words for both ways to hold a phone. `key` is the line
- * of the game that decides about it: 'style accent', 'screen playing speed'.
+ * of the game that decides about it: 'style accent', 'screen playing speed'. `free`: { what, box: [x, y, w, h] in parts
+ * of the screen }, what the player must see and no part may cover.
  */
-export function screenFindings({ name, about, placed }) {
+export function screenFindings({ name, about, placed }, free = null) {
   const found = [];
   const say = (part, key, text) => found.push({ part, key, text });
   const { w, h, tall, style } = about;
@@ -126,6 +127,11 @@ export function screenFindings({ name, about, placed }) {
     const asked = placed.parts.filter((part) => parts.includes(part.name) || other.includes(part.name)).filter((part) => part.asked);
     const blame = asked[0]?.name ?? parts[0];
     say(blame, `screen ${name} ${blame}`, other.length ? `${list(parts)} and ${list([...new Set(other)])} lie on each other when the phone is held ${way}. Give one of them another place or a smaller size, S` : `${list(parts)} do not fit on the screen when the phone is held ${way}. Move a part to another place, or make it smaller with S`);
+  }
+  if (free) {
+    const [fx, fy, fw, fh] = free.box.map((v, i) => v * (i % 2 ? h : w));
+    const over = placed.parts.filter(({ box: [x, y, pw, ph] }) => Math.min(x + pw, fx + fw) - Math.max(x, fx) > fw * 0.3 && Math.min(y + ph, fy + fh) - Math.max(y, fy) > fh * 0.25);
+    if (over.length) say(over[0].name, `screen ${name} ${(over.find((part) => part.asked) ?? over[0]).name}`, `${list(over.map((part) => part.name))} cover${over.length > 1 ? '' : 's'} ${free.what} when the phone is held ${way}. Put ${over.length > 1 ? 'one of them' : 'it'} somewhere else`);
   }
   const held = placed.parts.filter((part) => part.held);
   if (held.length === 2) {
