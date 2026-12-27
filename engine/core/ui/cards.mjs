@@ -27,20 +27,24 @@ export const testedCard = (about, { good, line, told = about.words.send_line }) 
 };
 
 /** What stands between the two buttons of a row: how much there is, which colour, or which way. */
-const SHOWN = [76, 14];
-function shownOf({ key, at, all, name }, { p, style, glow }) {
+/** Width and height of a bar; a name and the colours need more. */
+const SHOWN = [60, 14];
+const NAMED = 76;
+const COLOURS = 102;
+function shownOf({ key, at, all, name }, { p, style, glow }, wide) {
   const [w, h] = SHOWN;
-  if (name) return say(name, 'button', { w, align: 'center', least: 0.6 });
+  const small = wide < COLOURS ? 16 : 0; // on the narrowest phones the words need the room more
+  if (name) return say(name, 'button', { w: NAMED - small, align: 'center', least: 0.6 });
   if (key === 'accent') {
     const colours = [style.own ?? glow, ...ACCENTS];
-    return { kind: 'drawing', w, h: 24, shapes: (wide, high) => colours.flatMap((fill, i) => {
-      const [x, y, r] = [(wide * (i + 0.5)) / all, high / 2, wide / all / 2];
-      return i === at ? [{ d: circle(x, y, r * 1.28), fill: p.ink }, { d: circle(x, y, r * 0.92), fill }] : [{ d: circle(x, y, r * 0.62), fill }];
+    return { kind: 'drawing', w: wide, h: 24, shapes: (wide, high) => colours.flatMap((fill, i) => {
+      const [x, y, r] = [(wide * (i + 0.5)) / all, high / 2, (wide / all) * 0.415];
+      return i === at ? [{ d: circle(x, y, r * 1.4), fill: p.ink }, { d: circle(x, y, r * 1.05), fill }] : [{ d: circle(x, y, r), fill }];
     }) };
   }
   // No shaking is an empty bar, but the smallest button still has a size.
   const none = key === 'shake' ? 1 : 0;
-  return { kind: 'bar', id: `much-${key}`, w, h, value: (at + 1 - none) / (all - none), pieces: all - none, keep: true };
+  return { kind: 'bar', id: `much-${key}`, w: w - small, h, value: (at + 1 - none) / (all - none), pieces: all - none, keep: true };
 }
 
 /**
@@ -48,21 +52,34 @@ function shownOf({ key, at, all, name }, { p, style, glow }) {
  * choiceOf in tune.mjs. It lies at the top, so that the car and the buttons under it are seen.
  */
 export function tuneCard(about, { rows, notice = '' }) {
-  const { words, tall, style } = about;
+  const { words, tall, style, unit } = about;
+  // Sideways there are two columns of rows, as wide as the phone lets them be, and the two buttons beside them.
+  const W = tall ? 326 : Math.min(740, about.w / unit - 24);
+  const foot = W < 700 ? 90 : 106;
+  const cell = tall ? W - 40 : (W - 30 - 32 - foot) / 2;
+  const colours = Math.min(COLOURS, cell - 14 - 88 / Math.min(1, unit) - 46);
   const step = (key, text, by, sign, on) => iconButton(`turn:${key}:${by}`, sign, `${text}, ${by < 0 ? words.less : words.more}`, { size: 44, skin: 'quiet', off: !on });
   const line = ({ key, text, ...one }) => {
     const round = one.name || key === 'accent';
     const how = key === 'left' ? switchButton(`turn:${key}:1`, text, one.at === 1)
-      : row([step(key, text, -1, round ? 'back' : 'less', one.less), shownOf({ key, ...one }, about), step(key, text, 1, round ? 'next' : 'more', one.more)], { gap: 5 });
-    return row([say(text, 'body', { grow: 1, lines: 2, least: 0.7 }), how], { gap: 8, h: 44 });
+      : row([step(key, text, -1, round ? 'back' : 'less', one.less), shownOf({ key, ...one }, about, colours), step(key, text, 1, round ? 'next' : 'more', one.more)], { gap: 4 });
+    return row([say(text, 'body', { grow: 1, lines: 2, least: 0.6 }), how], { gap: 6, h: 44, w: cell });
   };
-  const foot = pair(button('normal', words.to_normal, { h: 44 }), button('close', words.done, { skin: 'main', h: 44 }));
+  const shape = tall ? { h: 44, pad: [0, 6] } : { h: 60, w: foot, pad: [0, 4] };
+  const two = (text, type) => [say(text, type, { lines: tall ? 1 : 2, align: 'center', least: 0.45 })];
+  const [normal, close] = [button('normal', two(words.to_normal, 'button'), shape), button('close', two(words.done, tall ? 'main' : 'button'), { skin: 'main', ...shape })];
   const cells = rows.map(line);
   const more = notice ? [note(notice, { lines: 2 })] : [];
-  const body = tall ? [say(words.tune, 'head', { tag: 'h2', align: style.surface === 'metal' ? 'center' : 'start' }), ...cells, ...more, foot]
-    : [...cells, foot].reduce((lines, cell, i) => (i % 2 ? [...lines.slice(0, -1), [...lines.at(-1), cell]] : [...lines, [cell]]), [])
-      .map((two) => row([...two, ...(two.length < 2 ? [{ h: 1 }] : [])].map((cell) => ({ ...cell, grow: 1 })), { gap: 24 })).concat(more);
-  return { shade: null, parts: [{ name: 'card', place: 'top', fixed: true, make: () => col(body, { skin: 'card', w: tall ? 326 : 700, pad: tall ? [15, 20, 14, 20] : [8, 20, 10, 20], gap: tall ? 3 : 4 }) }] };
+  const sideways = () => {
+    const lines = Array.from({ length: Math.ceil(cells.length / 2) }, (_, i) => [cells[i * 2], cells[i * 2 + 1] ?? { w: cell, h: 1 }]);
+    return [row([
+      col(lines.map((two) => row(two, { gap: 16 })), { gap: 4 }), col([normal, close], { gap: 12 }),
+    ], { gap: 16 }), ...more];
+  };
+  // On a short phone the car behind the card matters more than its heading.
+  const head = tall && about.h / unit > 740 ? [say(words.tune, 'head', { tag: 'h2', align: style.surface === 'metal' ? 'center' : 'start' })] : [];
+  const body = tall ? [...head, ...cells, ...more, pair(normal, close)] : sideways();
+  return { shade: null, parts: [{ name: 'card', place: 'top', fixed: true, make: () => col(body, { skin: 'card', w: W, pad: tall ? [12, 20, 12, 20] : [8, 14, 8, 16], gap: tall ? 2 : 4 }) }] };
 }
 
 export const noPictureCard = (about) => cardScreen(about, { head: about.words.no_picture, body: [note(about.words.other_browser)] });

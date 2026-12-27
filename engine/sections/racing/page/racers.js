@@ -10,6 +10,7 @@ const HALF = 2.6; // metres from the middle of a car to its corners
 
 const makeView = () => ({
   shown: true, away: false, car: 0, s: 0, roof: false, far: 0, paint: null, road: newFrame(),
+  free: null, // metres of road left and right of the car, unless it flies
   pos: [0, 0, 0], right: [1, 0, 0], up: [0, 1, 0], forward: [0, 0, -1],
   baseRight: [1, 0, 0], baseUp: [0, 1, 0], baseForward: [0, 0, -1],
   travel: [0, 0, -1], velocity: [0, 0, 0],
@@ -85,6 +86,7 @@ export class Racers {
       const road = fork < 0 ? race.track : race.track.forks[fork].path;
       const along = fork < 0 ? car.s : car.along;
       frameAt(road, along, car.x, view.road);
+      view.free = car.air ? null : [view.road.width / 2 + car.x, view.road.width / 2 - car.x];
       if (!i) view.roof = roofAt(road, along); // rain and snow stay outside
       crossInto(view.baseRight, normalise(view.baseForward), view.baseUp);
       normalise(view.baseRight);

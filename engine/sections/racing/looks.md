@@ -68,7 +68,7 @@ Do what is asked, only that, and at once. Say in one short line what you changed
 - "Like before" is `undo` right after a `write`; later, take the line out again.
 - A wish that no block can do, such as a photo, a voice or a new button: say so in one line, and offer the nearest thing here.
 
-Tell the person too that the game itself has a card for this: Settings, then Make it yours. Button size and strength, left-handed, steering, camera, shaking and the colour change there at once, only on their own phone.
+Tell the person too that the game itself has a card for this: Settings or Pause, then Make it yours. Button size, how far you see through them, left-handed, steering and its strength, camera, shaking and the colour change there at once, only on their own phone.
 
 ## Style
 
@@ -122,7 +122,7 @@ Every word that a player reads can be changed. When one is too long, the game ke
 - **Racing:** lap, speed_unit, first, second, third, later, go, last_lap, win, finish, perfect, near_miss, crash, knockout, knocked_out, spin, roll, flip, trick, double, triple
 - **Hints:** hint_buttons, hint_drag, hint_tilt, hint_drift, hint_nitro, hint_again, no_tilt
 - **After a race:** again, your_time, you, came, new_best, new_car, no_stars
-- **Settings:** settings, sound, music, vibration, less_movement, done, back, close, tune, button_size, button_strength, left_handed, steering, by_buttons, by_drag, by_tilt, camera_distance, shaking, colour, to_normal, less, more
+- **Settings:** settings, sound, music, vibration, less_movement, done, back, close, tune, button_size, button_see_through, sensitivity, left_handed, steering, by_buttons, by_drag, by_tilt, camera_distance, shaking, colour, to_normal, less, more
 - **Moving progress and the phone test:** move_progress, move_how, your_progress, copy, copied, copy_by_hand, paste_here, use_line, wrong_line, moved, not_kept, test_phone, testing, test_stopped, test_leave, test_again, runs_well, runs_badly, send_line, result, no_picture, other_browser
 
 With `rewards`:

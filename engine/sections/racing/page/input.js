@@ -9,7 +9,8 @@ const DRAG = 62; // px of drag for full steering
 export class Input extends Controls {
   constructor() {
     super({ steer: $('steer'), act: $('act') });
-    this.now = { steer: 0, brake: false, nitro: false };
+    this.now = { steer: 0, brake: false, nitro: false, quick: 1 };
+    this.sharp = 1; // how sharply the player wants to steer: with a drag or tilt how far, with buttons how fast
     this.mode = 'buttons';
     this.shown = '';
     this.parts = { left: $('left'), right: $('right'), drift: $('drift'), nitro: $('nitro'), knob: $('slide').firstElementChild };
@@ -53,7 +54,7 @@ export class Input extends Controls {
     for (const touch of this.touches.values()) {
       if (touch.holds === 'left') steer -= 1;
       else if (touch.holds === 'right') steer += 1;
-      else if (touch.holds === 'drag') steer += clamp((touch.at[0] - touch.from[0]) / DRAG, -1, 1);
+      else if (touch.holds === 'drag') steer += clamp(((touch.at[0] - touch.from[0]) / DRAG) * this.sharp, -1, 1);
       else if (touch.holds === 'drift') brake = true;
       else if (touch.holds === 'nitro') nitro = true;
     }
@@ -62,7 +63,8 @@ export class Input extends Controls {
     if (keys.has('ArrowRight') || keys.has('KeyD')) steer += 1;
     if (keys.has('ArrowDown') || keys.has('KeyS') || keys.has('ShiftLeft') || keys.has('ShiftRight')) brake = true;
     if (keys.has('Space') || keys.has('ArrowUp') || keys.has('KeyW')) nitro = true;
-    now.steer = clamp(steer + this.tilt, -1, 1);
+    now.steer = clamp(steer + this.tilt * this.sharp, -1, 1);
+    now.quick = this.mode === 'buttons' ? this.sharp : 1;
     now.brake = brake;
     now.nitro = nitro;
     this.show();

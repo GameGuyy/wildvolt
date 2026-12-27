@@ -215,7 +215,7 @@ const alongOf = (car) => (car.fork < 0 ? car.s : car.along);
 
 const STILL = { steer: 0, brake: false, nitro: false };
 
-/** One step of 1/60 s. `input` is the player's: { steer: -1..1, brake, nitro }. */
+/** One step of 1/60 s. `input` is the player's: { steer: -1..1, brake, nitro }, and `quick`, how fast the wheels follow, which only a person has. */
 export function stepRace(race, input = STILL) {
   race.events.length = 0;
   const { cars } = race;
@@ -225,7 +225,7 @@ export function stepRace(race, input = STILL) {
       race.phase = 'racing';
       tell(race, 'go', cars[0], 1);
     }
-    cars[0].steer += ((clamp(input.steer, -1, 1) || 0) - cars[0].steer) * STEER_SPEED * DT;
+    cars[0].steer += ((clamp(input.steer, -1, 1) || 0) - cars[0].steer) * STEER_SPEED * (input.quick || 1) * DT;
     race.steps++;
     if (race.phase === 'countdown') return;
   }
@@ -270,7 +270,7 @@ function moveCar(race, car, input) {
   const road = roadOf(race, car);
   const curve = valueAt(road, road.curve, alongOf(car));
   const wanted = clamp(input.steer, -1, 1) || 0;
-  car.steer += (wanted - car.steer) * STEER_SPEED * DT;
+  car.steer += (wanted - car.steer) * STEER_SPEED * (input.quick || 1) * DT;
 
   // A brake still held from before a nitro tap counts again only after it is let go.
   if (!input.brake) car.brakeSpent = false;

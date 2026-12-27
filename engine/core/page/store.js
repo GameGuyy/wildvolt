@@ -29,7 +29,7 @@ export function takeSettings(into, stored, steers = []) {
 }
 
 /**
- * The settings as a whole number of up to four signs in base 36, and back: the switches, the way to steer in two bits
+ * The settings as a whole number of up to five signs in base 36, and back: the switches, the way to steer in two bits
  * (0 not chosen, 3 the usual one), and the rest of the Tune card.
  */
 export function packSettings(settings, steers = []) {

@@ -467,6 +467,37 @@ describe('racing page', { concurrency: 4 }, () => {
     assert.deepEqual([last.tune, last.nitro, last.accent, last.far], [{}, before.nitro, before.accent, 1]);
   });
 
+  test('the Tune card opens from a pause, over a race that stands still, and goes back to the pause', async (t) => {
+    const page = await open(t);
+    await race(page);
+    await toGo(page);
+    await until(page, 'me.speed > 10');
+    await page.tap('#pause');
+    await layout(page, 'pause');
+    const now = () => page.evaluate(() => { const { state, run: { camera } } = window.wvr.hooks; return { steps: state.race.steps, back: camera.back, eye: [...camera.eye] }; });
+    await page.tap('[data-press=tune]');
+    await layout(page, 'the Tune card in a pause');
+    const before = await now();
+    await page.tap('[data-press="turn:distance:1"]');
+    await page.tap('[data-press="turn:distance:1"]');
+    await page.waitForFunction((back) => window.wvr.hooks.run.camera.back > back * 1.1, before.back, { timeout: 5000 });
+    // One short shake for each touch.
+    await page.tap('[data-press="turn:shake:1"]');
+    assert.ok(await page.evaluate(() => window.wvr.hooks.run.camera.showing) > 0);
+    await page.waitForFunction(() => window.wvr.hooks.run.camera.showing === 0, null, { timeout: 5000 });
+    await page.tap('[data-press="turn:size:1"]');
+    assert.equal((await now()).steps, before.steps, 'the race stands still');
+    await page.tap('#cards .main');
+    assert.ok(await page.isVisible('[data-press=resume]'));
+    await page.tap('[data-press=resume]');
+    await until(page, 'me.speed > 10');
+    const box = await page.locator('#right').boundingBox();
+    const hand = await fingers(page);
+    await hand.press(1, '#right');
+    await until(page, 'me.steer > 0.6');
+    assert.ok(box.width > 80);
+  });
+
   test('no setting of feel changes a race on the page', async (t) => {
     const prints = [];
     for (const v of [0.5, 0, 1]) {

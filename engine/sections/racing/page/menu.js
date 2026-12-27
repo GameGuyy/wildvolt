@@ -38,7 +38,7 @@ export class Menu extends Menus {
 
   tunes() {
     const { texts } = this;
-    return { keys: ['size', 'see', 'left', 'steer', 'distance', 'shake', 'accent'], steers: { buttons: texts.by_buttons, drag: texts.by_drag, tilt: texts.by_tilt } };
+    return { keys: ['size', 'see', 'left', 'steer', 'turn', 'distance', 'shake', 'accent'], steers: { buttons: texts.by_buttons, drag: texts.by_drag, tilt: texts.by_tilt } };
   }
 
   tuning(on) { this.app.tuning(on); }

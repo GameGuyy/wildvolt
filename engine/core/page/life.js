@@ -224,7 +224,7 @@ export class Life {
     const { state, stage, quality } = this;
     const gap = this.before ? now - this.before : 16.7;
     this.before = now;
-    if (state.lost || state.busy || !stage.world || state.paused || state.hidden || state.at === 'starting') return;
+    if (state.lost || state.busy || !stage.world || (state.paused && !state.tuning) || state.hidden || state.at === 'starting') return;
     if (state.resized) this.applySize();
     const work = performance.now();
     this.play.advance(Math.min(0.1, Math.max(0.001, gap / 1000)));

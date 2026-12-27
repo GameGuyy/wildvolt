@@ -31,11 +31,13 @@ const input = new Input();
 
 /** What the game wants and the person chose, for the parts that obey it. */
 function tune() {
-  const { steer, feel } = screens.tune(progress.settings);
+  const { steer, feel, sharp } = screens.tune(progress.settings);
+  input.sharp = sharp;
   input.setMode(steer);
   camera.feel = feel;
 }
 camera.feel = screens.now.feel;
+input.sharp = screens.now.sharp;
 
 const app = {
   ...page, sound,
@@ -54,16 +56,17 @@ const app = {
     return true;
   },
   showCar(index) { show(index); },
-  /** Behind the Tune card the car stands as it is seen in a race, over its buttons. */
+  /** Behind the Tune card the car stands as it is seen in a race, over its buttons. In a pause it is the race itself, standing still. */
   tuning(on) {
     state.tuning = hud.held = on;
     document.body.classList.toggle('tuning', on);
+    if (state.paused) { hud.draw(); input.spots = null; return; }
     $('menu').hidden = on;
     $('hud').hidden = !on;
     hud.draw();
     if (on) camera.jump(racers.shown[0]); else menu.write();
   },
-  jolt() { camera.jolt(0.8); },
+  jolt() { camera.showShake(); },
   showRace() { clearTimeout(app.waiting); app.waiting = setTimeout(() => visit(), 260); },
   startRace, again: () => startRace(state.raceIndex, progress.car),
   toMenu: () => life.toMenu(), resume: () => life.resume(), testPhone: () => life.testPhone(),
@@ -84,7 +87,7 @@ const life = new Life(page, { stage, camera, quality, sound, menu }, {
   behindTitle() { show(menu.car); },
   touched() { tune(); },
   toMenu,
-  advance(dt) { if (state.at === 'race' || state.at === 'end') run.advance(dt); else garage(dt); },
+  advance(dt) { if (state.paused) run.stand(dt); else if (state.at === 'race' || state.at === 'end') run.advance(dt); else garage(dt); },
   quiet() { input.clear(); sound.drive(QUIET, true, 0, 0); },
   resumed() { input.clear(); },
   resized() { input.spots = null; hud.at = null; },

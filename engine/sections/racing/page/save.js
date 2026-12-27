@@ -106,7 +106,7 @@ export function fromLine(text, gameId, game) {
   // The check before the purse has six letters, so a wrong mark after it harms only the purse.
   const [, line, more] = /^(WVR(?:-[^-]*){4}-[^-]{0,6})(.*)$/.exec(String(text).replace(/\s+/g, '')) ?? [];
   const purse = more?.startsWith('-') && openLine(`WVR${more}`, purseSeal(gameId, line), '([0-9a-z._]{1,4000})');
-  const parts = openLine(line, gameId, '([0-9a-z]{1,6})-([0-9a-z]{1,2})-([0-9a-z]{1,4})-([0-9a-z._]{1,2000})');
+  const parts = openLine(line, gameId, '([0-9a-z]{1,6})-([0-9a-z]{1,2})-([0-9a-z]{1,5})-([0-9a-z._]{1,2000})');
   if (!parts) return null;
   const [opens, car, flags] = parts.slice(0, 3).map((part) => parseInt(part, 36));
   const races = {};

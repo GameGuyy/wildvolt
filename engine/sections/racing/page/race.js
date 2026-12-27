@@ -96,6 +96,12 @@ export class Run {
     for (let i = 0; i < events.length; i++) this.happen(events[i]);
   }
 
+  /** Only the eye moves, for a player who changes the camera in a pause. */
+  stand(dt) {
+    this.look(this.race.cars[0], dt);
+    this.scene.dt = 0;
+  }
+
   look(me, dt) {
     const { camera, racers, race, scene, settings, follow } = this;
     const view = racers.shown[0];

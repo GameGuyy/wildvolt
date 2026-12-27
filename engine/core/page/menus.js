@@ -23,7 +23,7 @@ export class Menus {
   write() {}
 
   /**
-   * For a section: the rows of the Tune card that its game obeys, of size, see, left, steer, distance, shake and accent;
+   * For a section: the rows of the Tune card that its game obeys, of size, see, left, steer, turn, distance, shake and accent;
    * and `steers`, { way: its name }, the usual one first.
    */
   tunes() { return { keys: ['distance', 'shake', 'accent'], steers: {} }; }
@@ -59,14 +59,14 @@ export class Menus {
     } });
   }
 
-  /** The card that makes a game yours: what it changes counts at once, for the game behind it too. */
-  tune() {
+  /** The card that makes a game yours: what it changes counts at once, for the game behind it too. `from`: the card to go back to. */
+  tune(from = () => this.settings()) {
     const { app, texts } = this;
     const { settings } = app.progress;
     const { keys, steers } = this.tunes();
     const ways = Object.keys(steers);
-    const names = { size: texts.button_size, see: texts.button_strength, left: texts.left_handed, steer: texts.steering, distance: texts.camera_distance, shake: texts.shaking, accent: texts.colour };
-    const back = () => { app.sound.play('back'); this.tuning(false); this.settings(); };
+    const names = { size: texts.button_size, see: texts.button_see_through, left: texts.left_handed, steer: texts.steering, turn: texts.sensitivity, distance: texts.camera_distance, shake: texts.shaking, accent: texts.colour };
+    const back = () => { app.sound.play('back'); this.tuning(false); from(); };
     const set = (tune, key) => { this.words = ''; settings.tune = tune; app.settingsChanged(); app.sound.play('click'); this.turned(key); app.cards.again(); };
     this.words = '';
     this.tuning(true);
@@ -105,6 +105,7 @@ export class Menus {
       resume: () => app.resume(),
       again: () => { app.sound.play('go2'); app.again(); },
       home: () => { app.sound.play('back'); app.toMenu(); },
+      tune: () => { app.sound.play('click'); this.tune(() => this.pause()); },
     } });
   }
 

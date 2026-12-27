@@ -4,11 +4,19 @@
 import { Camera, UP } from '../../../core/page/camera.js';
 import { ease, mix, normalise, soft } from '../../../core/page/gl.js';
 
+/** The eye keeps this far from a wall, and this is the most that it lags to the side: the sine of the angle. */
+const WALL = 1.1;
+const MOST_ASIDE = 0.5;
+const LOOK = 1.08; // metres over the car, and
+const AHEAD = 7; // metres before the car at which the eye looks
+const SHOWN = 0.3; // seconds of the shake that shows a player the setting
+
 const HALF = { long: 2.3, wide: 1.05 }; // metres of a car, each way from its middle
 
 export class Chase extends Camera {
   constructor() {
     super(HALF);
+    this.showing = 0; // seconds of that shake that are left
     this.kick = 0; // how much of a nitro burst is felt
     this.feel = { shake: 1, far: 1, quick: 1 }; // see feelOf in core/ui/tune.mjs
   }
@@ -17,6 +25,29 @@ export class Chase extends Camera {
   jump(view) {
     for (let i = 0; i < 3; i++) { this.place[i] = view.pos[i]; this.way[i] = view.road.forward[i]; this.lean[i] = UP[i]; }
     this.shake = 0; this.kick = 0; this.back = 6;
+  }
+
+  /** One short shake, as strong as the setting. */
+  showShake() { this.showing = SHOWN; }
+
+  /** How high above the car it looks from close by, so that the lower edge of the car stays where it is at the usual distance: the car grows upwards, and what stands under it stays clear. */
+  lookFor(high, far) {
+    const { long } = HALF;
+    const down = (h, back) => Math.atan((h - 0.25) / (back - long));
+    const [h, back] = [high / far, this.back / far];
+    const lower = down(high, this.back) - down(h, back);
+    return high - Math.tan(Math.atan((h - LOOK) / (back + AHEAD)) + lower) * (this.back + AHEAD);
+  }
+
+  /** The eye never lags so far that it stands behind a wall, or sees the car from the side. */
+  stayOnRoad({ road: { right }, free }, back) {
+    const aside = -this.way.reduce((sum, v, i) => sum + v * right[i], 0); // of the eye, to the right
+    const room = free ? Math.max(0.3, free[aside > 0 ? 1 : 0] - WALL) / back : 1;
+    const most = Math.min(MOST_ASIDE, room);
+    if (Math.abs(aside) <= most) return;
+    const by = aside - Math.sign(aside) * most;
+    for (let i = 0; i < 3; i++) this.way[i] += right[i] * by;
+    normalise(this.way);
   }
 
   /**
@@ -46,10 +77,13 @@ export class Chase extends Camera {
     // that is beyond the wall, so it looks over it.
     const aside = soft(0, 0.6, sweep);
     if (standing) this.back = Math.max(mix(back, 6.6, aside), this.room(sweep));
-    this.aim(sweep, this.back, mix((1.72 + (air ? 0.35 : 0) + (tall ? 0.7 : 0)) * far, tall ? 3.7 : 1.6, aside), mix(1.08, tall ? 0.3 : 0.62, aside), mix(7, 0.3, soft(0, 0.1, sweep)));
+    else if (!crashed) this.stayOnRoad(view, this.back);
+    const high = (1.72 + (air ? 0.35 : 0) + (tall ? 0.7 : 0)) * far;
+    this.aim(sweep, this.back, mix(high, tall ? 3.7 : 1.6, aside), mix(far < 1 ? this.lookFor(high, far) : LOOK, tall ? 0.3 : 0.62, aside), mix(AHEAD, 0.3, soft(0, 0.1, sweep)));
     // Trembling: a little from speed, more from nitro, most from hits.
     this.shake *= Math.exp(-4.2 * dt);
-    this.tremble(calm ? 0 : (this.shake * this.shake * 0.30 + this.kick * 0.012 + speed ** 4 * 0.005) * shake);
+    this.showing = Math.max(0, this.showing - dt);
+    this.tremble(calm ? 0 : ((this.showing / SHOWN) * 0.14 + this.shake * this.shake * 0.30 + this.kick * 0.012 + speed ** 4 * 0.005) * shake);
   }
 }
 

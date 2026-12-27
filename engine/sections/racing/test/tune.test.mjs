@@ -124,6 +124,24 @@ test('a word that flashes up covers nothing, also where large buttons send the s
   }
 });
 
+test('the card asks how far one sees through the buttons, and a fuller bar shows more of the game', () => {
+  const at = (see) => choiceOf('see', sample, { tune: see === undefined ? {} : { see } }, []);
+  assert.deepEqual([at().at, at(4).at, at(0).at], [2, 0, 4]);
+  assert.ok(tuned(sample, { tune: turnTune('see', 1, sample, { tune: {} }, []) }).see < 0.5);
+});
+
+test('steering sensitivity is the player\'s: the middle is the usual game, and no driver of a test has it', () => {
+  const sharp = (turn) => tuned(sample, { tune: { turn } }).sharp;
+  assert.equal(tuned(sample).sharp, 1);
+  assert.ok(sharp(0) < 0.5 && sharp(2) === 1 && sharp(4) > 2);
+  // After a tenth of a second of an arrow; and with 1 the race is the very same.
+  const race = (input, steps) => { const one = createRace(sample, 0, { seed: 5, car: 0 }); while (one.phase === 'countdown') stepRace(one, {}); for (let k = 0; k < steps; k++) stepRace(one, input(one)); return one; };
+  const [slow, usual, fast] = [sharp(0), 1, sharp(4)].map((quick) => race(() => ({ steer: 1, quick }), 6).cars[0].steer);
+  assert.ok(slow < usual * 0.7 && fast > usual * 1.2 && fast <= 1, `${slow} ${usual} ${fast}`);
+  assert.equal(fingerprint(race(() => ({ steer: 0.4, quick: 1 }), 600)), fingerprint(race(() => ({ steer: 0.4 }), 600)));
+  assert.equal(drive(createRace(sample, 0, { seed: 5, car: 0 }), 0, 'average').quick, undefined);
+});
+
 test('less movement wins over everything', () => {
   const wild = { shake: 1, slow_motion: 1, buzz: 1, sparks: 1, speed_lines: 1, camera_distance: 0, camera_lag: 1 };
   for (const [key, value] of Object.entries(feelOf(wild, true))) assert.ok(key === 'far' ? value >= 1 : value <= 1, key);
@@ -163,7 +181,7 @@ test('a closer camera shows a larger car, and the buttons keep off it', () => {
 test('the line to another phone carries the Tune card, and old lines and saves still count', () => {
   const progress = emptyProgress(sample);
   const back = (tune) => fromLine(toLine({ ...progress, settings: { ...progress.settings, tune } }, 'g'), 'g', sample).settings;
-  for (const tune of [{}, { steer: 'buttons' }, { steer: 'tilt', size: 'S' }, { see: 4, distance: 4, shake: 4, accent: ACCENTS.length, size: 'L', left: true, steer: 'drag' }]) assert.deepEqual(back(tune).tune, tune);
+  for (const tune of [{}, { steer: 'buttons' }, { steer: 'tilt', size: 'S' }, { see: 4, distance: 4, shake: 4, accent: ACCENTS.length, size: 'L', left: true, steer: 'drag', turn: 4 }]) assert.deepEqual(back(tune).tune, tune);
   // What was chosen before there was a card: 7 + 16 is dragging with sound, music and vibration.
   assert.deepEqual(fromLine(sealLine(['1', '0', (23).toString(36), '0'], 'g'), 'g', sample).settings.tune, { steer: 'drag' });
   assert.deepEqual(clean({ settings: { steering: 'tilt' } }, sample).settings.tune, { steer: 'tilt' });
@@ -218,7 +236,7 @@ test('the camera obeys: further, slower, and still when it should be', () => {
 
 test('what a player tuned is kept, moved to another phone, and cleaned of what makes no sense', () => {
   const steers = ['buttons', 'drag', 'tilt'];
-  const tune = { size: 'L', see: 0, left: true, steer: 'buttons', distance: 4, shake: 1, accent: ACCENTS.length };
+  const tune = { size: 'L', see: 0, left: true, steer: 'buttons', turn: 3, distance: 4, shake: 1, accent: ACCENTS.length };
   assert.deepEqual(cleanTune(tune, steers), tune);
   assert.deepEqual(cleanTune({ size: 'XL', see: 9, left: 'yes', steer: 'fly', distance: -1, shake: 1.5, accent: 99, more: 1 }, steers), {});
   assert.deepEqual(cleanTune(null, steers), {});

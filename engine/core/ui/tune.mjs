@@ -16,7 +16,7 @@ export function feelOf(feel = {}, calm = false) {
   const at = (key) => feel[key] ?? usualFeel(key);
   const much = (key) => (calm ? Math.min(1, at(key) * 2) : at(key) * 2);
   const v = at('camera_distance');
-  const far = v < MIDDLE ? 0.8 + 0.4 * v : 1 + 0.7 * (v - MIDDLE);
+  const far = v < MIDDLE ? 0.8 + 0.4 * v : 1 + 0.42 * (v - MIDDLE);
   return {
     shake: much('shake'), slow_motion: much('slow_motion'), buzz: much('buzz'), sparks: much('sparks'), speed_lines: much('speed_lines'),
     confetti: calm ? 0 : at('confetti'), opens: calm ? 1 : 0.4 + 1.2 * at('speed_lines'),
@@ -32,19 +32,21 @@ export const ACCENTS = ['#ff5a3c', '#ffc02e', '#2fd07a', '#2fb4ff', '#9d6bff', '
 export const LEVELS = 5;
 const SIZES = ['S', 'M', 'L'];
 const EACH = Array.from({ length: LEVELS }, (_, i) => i);
+/** How solid the buttons are goes down, because the card asks how much is seen through them. */
+const DOWN = [...EACH].reverse();
 /** What can be chosen, in order. The colour 0 is the game's own. */
-const CHOICES = { size: SIZES, see: EACH, left: [false, true], distance: EACH, shake: EACH, accent: [0, ...ACCENTS.map((_, i) => i + 1)] };
+const CHOICES = { size: SIZES, see: DOWN, left: [false, true], turn: EACH, distance: EACH, shake: EACH, accent: [0, ...ACCENTS.map((_, i) => i + 1)] };
 /** After the last of these comes the first again. */
 const ROUND = ['left', 'steer', 'accent'];
 
-/** Only what makes sense of what was stored: { size, see, left, steer, distance, shake, accent }, each only when it was chosen. */
+/** Only what makes sense of what was stored: { size, see, left, steer, turn, distance, shake, accent }, each only when it was chosen. */
 export function cleanTune(data, steers = []) {
   const all = Object.entries({ ...CHOICES, steer: steers });
   return Object.fromEntries(all.filter(([key, list]) => data && Object.hasOwn(data, key) && list.includes(data[key]) && !(key === 'accent' && !data[key])).map(([key]) => [key, data[key]]));
 }
 
 /** All of it but the steering as one whole number, for the line that goes to another phone; and back. */
-const PACKED = ['size', 'left', 'see', 'distance', 'shake', 'accent'].map((key) => [key, key === 'accent' ? CHOICES.accent.slice(1) : CHOICES[key]]);
+const PACKED = ['size', 'left', 'see', 'distance', 'shake', 'accent', 'turn'].map((key) => [key, key === 'accent' ? CHOICES.accent.slice(1) : key === 'see' ? EACH : CHOICES[key]]);
 export const packTune = (tune) => PACKED.reduceRight((sum, [key, all]) => sum * (all.length + 1) + all.indexOf(tune[key]) + 1, 0);
 export function unpackTune(number) {
   const tune = {};
@@ -57,17 +59,19 @@ export function unpackTune(number) {
 }
 
 /**
- * What counts now, for a game and the player's { tune, calm }: { steer, size, asked, see, left, turned, accent, feel }, and
- * `shake` and `distance` from 0 to 1.
+ * What counts now, for a game and the player's { tune, calm }: { steer, size, asked, see, left, turned, accent, feel },
+ * `sharp`, how sharply it steers, 1 being the usual game, and `turn`, `shake` and `distance` from 0 to 1.
  * `asked`: the player chose the size; `turned`: the player holds it the other way round than the author.
  */
 export function tuned(game, { tune = {}, calm = false } = {}) {
   const { steer, buttons = 'M', buttons_see: see = MIDDLE, left_handed: left = false } = game.controls ?? {};
   const level = (key, usual = MIDDLE) => (tune[key] === undefined ? usual : tune[key] / (LEVELS - 1));
   const mine = tune.left ?? left;
+  const turn = level('turn');
   const [shake, distance] = [level('shake', game.feel?.shake), level('distance', game.feel?.camera_distance)];
   return {
     steer: tune.steer ?? steer, size: tune.size ?? buttons, asked: tune.size !== undefined, see: level('see', see), left: mine, turned: mine !== left,
+    turn, sharp: 2.2 ** (2 * turn - 1),
     accent: tune.accent ? ACCENTS[tune.accent - 1] : game.style?.accent ?? null,
     shake: calm ? 0 : shake, distance: calm ? Math.max(MIDDLE, distance) : distance, feel: feelOf({ ...game.feel, shake, camera_distance: distance }, calm),
   };
@@ -80,7 +84,7 @@ export function tuned(game, { tune = {}, calm = false } = {}) {
 export function choiceOf(key, game, settings, steers) {
   const now = tuned(game, settings);
   const list = key === 'steer' ? steers : CHOICES[key];
-  const at = key === 'accent' ? settings.tune.accent ?? 0 : list === EACH ? Math.round(now[key] * (LEVELS - 1)) : list.indexOf(now[key]);
+  const at = key === 'accent' ? settings.tune.accent ?? 0 : list === EACH || list === DOWN ? list.indexOf(Math.round(now[key] * (LEVELS - 1))) : list.indexOf(now[key]);
   if (ROUND.includes(key)) return { at, all: list.length, less: true, more: true };
   // Less movement: nothing shakes, and the camera comes no closer.
   const [least, most] = !settings.calm ? [0, list.length - 1] : { shake: [0, 0], distance: [(LEVELS - 1) / 2, LEVELS - 1] }[key] ?? [0, list.length - 1];

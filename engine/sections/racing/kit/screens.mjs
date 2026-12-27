@@ -66,8 +66,8 @@ export function wordScreens(game) {
   const menu = (more) => ['menu', (about) => menuScreen(about, { ...facts, ...more }, game.screens.menu.places)];
   const hint = (key) => ['playing', (about) => playingScreen(about, { place: 1, cars: 6, lap: words.sprint, clock: '0:41.7', speed: 288, nitro: 0.5, track: null, dots: () => {}, hint: words[key] }, game.screens.playing.places)];
   const flash = (build, text) => ['flash', (about) => ({ shade: null, parts: [{ name: 'said', place: 'middle', make: () => build(about, text, '#7dff8a') }] })];
-  const tune = (name, notice) => ['tune', (about) => tuneCard(about, { notice, rows: [['size', 'button_size', 1, 3], ['see', 'button_strength', 2, 5], ['left', 'left_handed', 0, 2],
-    ['steer', 'steering', 0, 3, name], ['distance', 'camera_distance', 2, 5], ['shake', 'shaking', 2, 5], ['accent', 'colour', 0, 7]]
+  const tune = (name, notice) => ['tune', (about) => tuneCard(about, { notice, rows: [['size', 'button_size', 1, 3], ['see', 'button_see_through', 2, 5], ['left', 'left_handed', 0, 2],
+    ['steer', 'steering', 0, 3, name], ['turn', 'sensitivity', 2, 5], ['distance', 'camera_distance', 2, 5], ['shake', 'shaking', 2, 5], ['accent', 'colour', 0, 7]]
     .map(([key, text, at, all, one]) => ({ key, text: words[text], at, all, less: true, more: true, name: one && words[one] })) })];
   const air = (time, weather) => `${words[time]}, ${words[weather]}`;
   return [
