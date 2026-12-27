@@ -53,6 +53,15 @@ test('work that takes longer than a command goes on in the next one', () => {
   assert.equal(calls, 3, 'eight answers in each command');
 });
 
+test('who had to stop says how far it was', () => {
+  const { it, open } = place();
+  const kept = open({ until: 0 });
+  kept.set('a', 1);
+  kept.far('goals for 1 of 9 races');
+  it.time = 1;
+  assert.throws(() => kept.set('b', 2), (error) => error instanceof NotYet && error.message === 'goals for 1 of 9 races, 2 test games so far');
+});
+
 test('answers are written on the way, for a command that is cut off', () => {
   const { it, open } = place();
   const kept = open({ every: 5 });

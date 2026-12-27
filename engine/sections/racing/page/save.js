@@ -20,7 +20,7 @@ export const bestOf = (progress, race, round = 1) => resultsOf(progress, round)[
 export const allStars = (progress, game) => game.races.reduce((sum, race) => sum + starsOf(progress, race), 0);
 
 /** How often a race was finished without a star, for `createRace`: rivals get slower until there is one. */
-export const missesOf = (progress, race, round = 1) => progress.purse?.misses[`${keyOf(race.name)}.${round}`] ?? 0;
+export const missesOf = (progress, race, round = 1) => (starsOf(progress, race, round) ? 0 : progress.purse?.misses[`${keyOf(race.name)}.${round}`] ?? 0);
 
 /** First places in a row, for `createRace` of any race: rivals get faster. */
 export const winsOf = (progress) => progress.purse?.wins ?? 0;
@@ -54,6 +54,11 @@ function mostOf(mine, found) {
 export function better(mine, found, game) {
   const both = { opens: Math.max(mine.opens, found.opens), car: found.car, races: mostOf(mine.races, found.races) };
   if (mine.purse && found.purse) both.purse = { ...joinPurses(mine.purse, found.purse, game), again: mostOf(mine.purse.again, found.purse.again) };
+  if (!both.purse) return both;
+  // A star won on either side ends the help there.
+  for (const round of [1, 2]) {
+    for (const [key, { stars }] of Object.entries(resultsOf(both, round))) if (stars) delete both.purse.misses[`${key}.${round}`];
+  }
   return both;
 }
 

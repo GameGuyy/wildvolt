@@ -84,10 +84,11 @@ const paidFor = ({ steps }, game) => LINES.reduce((sum, line) => sum + game.rewa
 
 /**
  * The better of two purses in everything. The one that is worth more, in coins and steps together, pays for all the steps:
- * else a line from before a purchase would bring the coins back. The chosen paint is that of the second.
+ * else a line from before a purchase would bring the coins back. The chosen paint is that of the second. The shorter row of
+ * first places counts: an old line must not undo a loss.
  */
 export function joinPurses(mine, found, game) {
-  const purse = { ...newPurse(), paint: found.paint || mine.paint, wins: found.wins, duel: { ...found.duel } };
+  const purse = { ...newPurse(), paint: found.paint || mine.paint, wins: Math.min(mine.wins, found.wins), duel: { ...found.duel } };
   for (const line of LINES) purse.steps[line] = Math.max(mine.steps[line], found.steps[line]);
   purse.coins = Math.max(0, ...[mine, found].map((one) => one.coins + paidFor(one, game) - paidFor(purse, game)));
   for (const { goals } of [mine, found]) for (const key of Object.keys(goals)) purse.goals[key] = (purse.goals[key] ?? 0) | goals[key];

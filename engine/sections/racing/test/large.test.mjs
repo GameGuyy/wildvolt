@@ -40,10 +40,16 @@ test('a large game is finished on a slow computer, and nothing is paid twice', (
   assert.ok(!existsSync(KEPT), 'write chooses no goals');
 
   const first = slowly('play').out;
-  assert.match(first, /Not finished yet: .*kept\.\nGo on with the rest by running the same command again: .* play\n$/s);
+  const far = /Not finished yet: the kit is still working out goals for (\d+) of 20 races, (\d+) test games so far\. What is done is kept\.\nGo on with the rest by running the same command again: .* play\n$/;
+  assert.match(first, far);
+  assert.ok(Number(first.match(far)[2]) > 0);
   let calls = 1;
-  let last = '';
-  for (; calls < 12 && !/PLAYTEST of/.test(last); calls++) last = slowly('play').out;
+  let last = first;
+  for (; calls < 12 && !/PLAYTEST of/.test(last); calls++) {
+    const before = last;
+    last = slowly('play').out;
+    assert.notEqual(last, before, 'an AI must see that it goes on');
+  }
   assert.match(last, /PLAYTEST of/, `not done after ${calls} calls`);
   if (process.env.TELL) console.log(`${calls} calls`);
 

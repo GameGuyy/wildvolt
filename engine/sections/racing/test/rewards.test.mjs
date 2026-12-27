@@ -152,6 +152,7 @@ test('no goal is lost or met before its time', () => {
 
   assert.equal(see({ kind: 'time', size: 60 }, [finish]).met, true);
   assert.equal(see({ kind: 'time', size: 40 }, [finish]).lost, true);
+  assert.equal(see({ kind: 'time', size: 50 }, [finish]).met, false, 'under 0:50 is not 0:50');
   assert.equal(see({ kind: 'time', size: 2 }, [{}, {}, {}]).lost, true, 'as soon as the time is over');
 
   const slide = (driftTime) => ({ drift: 1, driftTime });
@@ -169,6 +170,53 @@ test('every goal counts only with a star', () => {
     const lost = see(goal, [...steps, fourth]);
     assert.deepEqual([lost.met, lost.lost], [false, true], goal.kind);
   }
+});
+
+test('to finish ahead of the main rival counts at the line, and is lost when the rival is there first', () => {
+  const goal = { kind: 'beat_rival', who: 4, rival: 'Vex' };
+  const run = (...steps) => {
+    const [me, other, vex] = [{ finishedAt: 0, place: 3, fork: -1 }, { who: 2, finishedAt: 0, place: 2 }, { who: 4, finishedAt: 0, place: 1 }];
+    const race = { cars: [me, other, vex], events: [], laps: 1, time: 1, track: { forks: [], length: 1000 } };
+    const watch = new Watch(race, goal);
+    for (const [mine, theirs, over = 0, overThere = 0] of steps) {
+      Object.assign(me, { place: mine, finishedAt: over });
+      Object.assign(vex, { place: theirs, finishedAt: overThere });
+      watch.note(race);
+    }
+    return [watch.at, watch.of, watch.ready, watch.met, watch.lost];
+  };
+  assert.deepEqual(run([3, 1]), [0, 1, false, false, false]);
+  assert.deepEqual(run([2, 3]), [1, 1, false, false, false], 'ahead, but not there yet');
+  assert.deepEqual(run([2, 3], [2, 3, 50]), [1, 1, true, true, false]);
+  assert.deepEqual(run([3, 1], [3, 1, 0, 49]), [0, 1, false, false, true], 'at once');
+  assert.deepEqual(run([4, 5], [4, 5, 50]), [1, 1, true, false, true], 'no star, no goal');
+});
+
+test('no goal is asked for twice in a round, and a later one of its kind asks for more', () => {
+  for (const one of [game, ...Object.values(SIZES).map((files) => compile(files).game)]) {
+    for (const round of [0, 1]) {
+      const goals = one.races.map(({ goals: all }) => all[round]);
+      const said = goals.map((goal) => goalSays(goal));
+      assert.equal(new Set(said).size, said.length, said.join(', '));
+      for (const kind of ['perfect_nitro', 'long_drift']) {
+        const sizes = goals.filter((goal) => goal.kind === kind).map(({ size }) => size);
+        assert.ok(sizes.every((size, i) => !i || size > sizes[i - 1]), `${kind} ${sizes}`);
+      }
+    }
+  }
+});
+
+test('the last race of round one is about the main rival, where there is more than one race', () => {
+  for (const [name, files] of Object.entries({ sample: null, ...SIZES })) {
+    const one = files ? compile(files).game : game;
+    const goal = one.races.at(-1).goals[0];
+    // With a single car it is too hard to do 8 times in 10, and the old choice stands.
+    if (one.races.length === 1 || one.cars.length === 1) assert.notEqual(goal.kind, 'beat_rival');
+    else assert.deepEqual(goal, { kind: 'beat_rival', who: 0, rival: one.rivals[0].name }, name);
+    assert.ok(one.races.slice(0, -1).every(({ goals }) => goals[0].kind !== 'beat_rival'));
+  }
+  const last = (goal) => compile(changed('level: 0.9', `level: 0.9, goal: ${goal}`)).game.races.at(-1).goals[0].kind;
+  assert.equal(last('time'), 'time', 'the author comes first');
 });
 
 test('every shortcut counts once in each lap, and a missed one is lost', () => {
@@ -192,11 +240,12 @@ test('every shortcut counts once in each lap, and a missed one is lost', () => {
 test('a goal is told in at most 28 letters', () => {
   const said = [
     { kind: 'no_walls' }, { kind: 'shortcuts' }, { kind: 'shortcuts', size: 1 }, { kind: 'perfect_nitro', size: 1 }, { kind: 'perfect_nitro', size: 8 },
-    { kind: 'time', size: 195 }, { kind: 'long_drift', size: 1 }, { kind: 'long_drift', size: 24 },
+    { kind: 'time', size: 195 }, { kind: 'time', size: 58 }, { kind: 'long_drift', size: 1 }, { kind: 'long_drift', size: 24 },
+    { kind: 'beat_rival', who: 0, rival: 'Vex' }, { kind: 'beat_rival', who: 0, rival: 'Maximilian of the Hills' },
   ].map((goal) => goalSays(goal));
-  assert.deepEqual(said, ['Podium, at most 1 hard hit', 'Take every shortcut', 'Take a shortcut once', 'One perfect nitro', '8 perfect nitros', 'Finish in 195 seconds', 'One drift of 1.5 seconds', '24 drifts of 1.5 seconds']);
+  assert.deepEqual(said, ['Podium, at most 1 hard hit', 'Take every shortcut', 'Take a shortcut once', 'One perfect nitro', '8 perfect nitros', 'Under 3:15', 'Under 0:58', 'One long drift', '24 long drifts', 'Finish ahead of Vex', 'Finish ahead of your rival']);
   for (const text of [...said, ...Object.values(GOAL_SAYS)]) assert.ok(text.length <= 28, text);
-  assert.equal(goalSays({ kind: 'time', size: 60 }, { ...GOAL_SAYS, time: 'In {n} s!' }), 'In 60 s!', 'other words');
+  assert.equal(goalSays({ kind: 'time', size: 60 }, { ...GOAL_SAYS, time: 'In {n}!' }), 'In 1:00!', 'other words');
 });
 
 test('every race has a goal and another one the second time, and each paint is won once', () => {

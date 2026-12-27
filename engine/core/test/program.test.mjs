@@ -172,6 +172,19 @@ describe('a section', () => {
     for (const text of [played, out, run().out, run('guide').out]) assert.doesNotMatch(text, /\b(cars?|tracks?|laps?|drivers? race|ramps?)\b/i);
   });
 
+  test('is tested again by another build of the kit, also one with the same version', () => {
+    const cwd = started();
+    assert.equal(kit(cwd, ['play']).status, 0);
+    const results = () => readFileSync(join(cwd, 'game', 'play', 'results.json'), 'utf8');
+    const before = results();
+    kit(cwd, ['play']);
+    assert.equal(results(), before);
+    const program = join(cwd, 'wildvolt.mjs');
+    writeFileSync(program, `${readFileSync(program, 'utf8')}\n// a rule was changed\n`);
+    assert.equal(kit(cwd, ['play']).status, 0);
+    assert.notEqual(JSON.parse(results()).hash, JSON.parse(before).hash);
+  });
+
   test('says what is open, with its file and line', () => {
     const cwd = started();
     give(cwd, 'levels.wv', 'level "Rush" {\n  look: dusk, swings: 20, need: 20\n  speed: 1\n}\nlevel "Nap" { look: dusk, swings: 20, need: 1, speed: 0 }\n');

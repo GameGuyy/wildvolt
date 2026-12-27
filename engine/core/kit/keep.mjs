@@ -5,7 +5,8 @@ export class NotYet extends Error {}
 
 /**
  * `get(key)` and `set(key, value)`, both with plain data; `set` throws NotYet once the clock is past `until`. `close()` ends
- * the work: it writes what this command asked for and forgets the rest. `read` and `write` are those of the file.
+ * the work: it writes what this command asked for and forgets the rest. `far(text)` says how far the work is, for the message
+ * of NotYet. `read` and `write` are those of the file, and `version` is anything that changes when the answers may.
  */
 export function openKept({ version, read, write, every, until, clock = Date.now }) {
   let all = new Map();
@@ -18,12 +19,14 @@ export function openKept({ version, read, write, every, until, clock = Date.now 
   const used = new Map();
   let written = clock();
   let fresh = false;
+  let done = '';
   const save = (what) => {
     write(JSON.stringify({ version, all: Object.fromEntries(what) }));
     written = clock();
     fresh = false;
   };
   return {
+    far(text) { done = text; },
     get(key) {
       const value = all.get(key);
       if (value !== undefined) used.set(key, value);
@@ -35,7 +38,7 @@ export function openKept({ version, read, write, every, until, clock = Date.now 
       fresh = true;
       const over = clock() > until;
       if (over || clock() - written >= every) save(all);
-      if (over) throw new NotYet('This takes longer than one command may.');
+      if (over) throw new NotYet(`${done}, ${used.size} test games so far`);
     },
     close() { if (fresh) save(used); },
   };

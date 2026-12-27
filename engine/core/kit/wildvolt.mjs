@@ -15,6 +15,9 @@ import { COMING, readyKinds, sectionFor, sections } from './sections.mjs';
 
 /** Set by the build. */
 const VERSION = process.env.WILDVOLT_VERSION;
+/** What was tested and worked out is true for this very program: its rules may change while the version stays. */
+let stamp;
+const thisKit = () => (stamp ??= createHash('sha256').update(readFileSync(new URL(import.meta.url))).digest('hex').slice(0, 16));
 const SELF = howToRun(process.argv[1] ?? '');
 const NEW_EXAMPLE = `new "${sections[0].words.name}" --kind ${readyKinds[0]}`;
 const { project, need, common, ship, run } = makeShell(SELF, NEW_EXAMPLE);
@@ -77,19 +80,19 @@ const keepIn = (dir, name, text) => plainly(`keep the test results in ${dir}`, (
 
 /**
  * The project's files compiled together. `whole`: with all that takes a section long to work out, which is kept; without it
- * a game may miss that. Gives only { later: true } when the time was not enough: the next command goes on from there.
+ * a game may miss that. Gives only { later } when the time was not enough, with how far it is: the next command goes on from there.
  */
 function compiled(dir, section, whole = false) {
   const files = readFiles(dir);
   const kept = whole ? openKept({
-    version: VERSION, every: KEEP_EVERY, until: TEST_UNTIL,
+    version: thisKit(), every: KEEP_EVERY, until: TEST_UNTIL,
     read: () => readFileSync(join(dir, 'play', 'worked-out.json'), 'utf8'), write: (text) => keepIn(dir, 'worked-out.json', text),
   }) : null;
   let made;
   try {
     made = section.compile(files, { kept });
   } catch (error) {
-    if (error instanceof NotYet) return { later: true };
+    if (error instanceof NotYet) return { later: error.message };
     throw error;
   }
   kept?.close();
@@ -109,7 +112,7 @@ function wholeGame(dir, section, doing) {
   return made;
 }
 
-const hashOf = (section, files) => createHash('sha256').update(JSON.stringify([VERSION, section.kind, files])).digest('hex');
+const hashOf = (section, files) => createHash('sha256').update(JSON.stringify([thisKit(), section.kind, files])).digest('hex');
 const resultsPath = (dir) => join(dir, 'play', 'results.json');
 
 /** What was tested before of exactly these files, or null. */
@@ -148,7 +151,7 @@ async function draw(dir, jobs, say) {
   }
   for (const [i, { name, key, draw: make }] of jobs.entries()) {
     const path = join(dir, 'play', `${name}.png`);
-    const hash = createHash('sha256').update(JSON.stringify([VERSION, key])).digest('hex');
+    const hash = createHash('sha256').update(JSON.stringify([thisKit(), key])).digest('hex');
     if (kept[name]?.hash === hash && existsSync(path)) {
       await say(`PICTURE ${path} (not changed: ${kept[name].about})`);
       continue;
@@ -303,7 +306,7 @@ const COMMANDS = {
     const made = wholeGame(dir, section, 'played');
     const goOn = `Go on with the rest by running the same command again: ${SELF} play`;
     if (made.later) {
-      await say(`Not finished yet: the kit is still working out what the game needs, with test games of its own. What is done is kept.\n${goOn}`);
+      await say(`Not finished yet: the kit is still working out ${made.later}. What is done is kept.\n${goOn}`);
       return;
     }
     const { game, files } = made;

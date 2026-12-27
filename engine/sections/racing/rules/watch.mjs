@@ -19,14 +19,24 @@ export const GOAL_SAYS = {
   no_walls: 'Podium, at most 1 hard hit',
   shortcuts: 'Take every shortcut', one_shortcuts: 'Take a shortcut once',
   perfect_nitro: '{n} perfect nitros', one_perfect_nitro: 'One perfect nitro',
-  long_drift: '{n} drifts of 1.5 seconds', one_long_drift: 'One drift of 1.5 seconds',
-  time: 'Finish in {n} seconds',
+  long_drift: '{n} long drifts', one_long_drift: 'One long drift',
+  time: 'Under {n}',
+  beat_rival: 'Finish ahead of {rival}', any_beat_rival: 'Finish ahead of your rival',
 };
-export const goalSays = ({ kind, size }, says = GOAL_SAYS) => ((size === 1 && says[`one_${kind}`]) || says[kind]).replace('{n}', size);
+const MOST_LETTERS = 28;
+export function goalSays({ kind, size, rival }, says = GOAL_SAYS) {
+  if (rival) {
+    const text = says[kind].replace('{rival}', rival);
+    return text.length > MOST_LETTERS ? says[`any_${kind}`] : text;
+  }
+  const seconds = size % 60;
+  const n = kind === 'time' ? `${(size - seconds) / 60}:${seconds < 10 ? 0 : ''}${seconds}` : size;
+  return ((size === 1 && says[`one_${kind}`]) || says[kind]).replace('{n}', n);
+}
 
 /**
- * `goal` is { kind, size }, or null. For the screen there is `at` out of `of` (for `no_walls` the hits so far and those
- * allowed), `ready` when only a star is missing, `met` at the finish, and `lost` as soon as it cannot be met any more.
+ * `goal` is { kind, size }, for `beat_rival` { kind, who, rival } with the number and the name, or null. For the screen there is `at` out of `of` (for `no_walls` the hits so far and those
+ * allowed, for `beat_rival` 1 when ahead), `ready` when only a star is missing, `met` at the finish, and `lost` as soon as it cannot be met any more.
  */
 export class Watch {
   constructor(race, goal = null) {
@@ -34,7 +44,8 @@ export class Watch {
     this.perfects = 0;
     this.goal = goal;
     this.at = 0;
-    this.of = goal?.size ?? (goal?.kind === 'shortcuts' ? race.track.forks.length * race.laps : FORGIVEN);
+    this.of = goal?.size ?? (goal?.kind === 'shortcuts' ? race.track.forks.length * race.laps : 1);
+    this.rival = goal?.kind === 'beat_rival' ? race.cars.find(({ who }) => who === goal.who) : null;
     this.ready = false;
     this.met = false;
     this.lost = false;
@@ -71,8 +82,12 @@ export class Watch {
       this.lost = this.at > FORGIVEN;
     } else if (kind === 'time') {
       this.at = me.finishedAt || race.time;
-      this.ready = over && this.at <= size;
-      this.lost = this.at > size;
+      this.ready = over && this.at < size;
+      this.lost = this.at >= size;
+    } else if (kind === 'beat_rival') {
+      this.at = this.rival && me.place < this.rival.place ? 1 : 0;
+      this.ready = over && this.at > 0;
+      this.lost = !over && this.rival?.finishedAt > 0;
     } else {
       if (kind === 'perfect_nitro') this.at = this.perfects;
       else if (kind === 'long_drift') this.drift(me);

@@ -39,3 +39,22 @@ for (const [name, game] of [['the sample', sample], ...Object.entries(SIZES).map
     assert.ok(told.every(({ round, index, chance }) => (round === 1 && index < 2) || chance <= 0.2 * TRIES), text);
   });
 }
+
+test('a kept answer of another shape is not believed, but worked out again', () => {
+  const files = SIZES['one car and one race'];
+  const kept = new Map();
+  const right = compile(files, { kept }).game;
+  const answers = [...kept];
+  for (const wrong of [{}, 7, [], { ...answers[0][1], place: 'first' }, { ...answers[0][1], drifts: null }]) {
+    const damaged = new Map(answers.map(([key]) => [key, wrong]));
+    assert.deepEqual(compile(files, { kept: damaged }).game, right, JSON.stringify(wrong));
+    assert.deepEqual([...damaged], answers);
+  }
+});
+
+test('whoever waits for the goals hears how far they are', () => {
+  const told = [];
+  const kept = Object.assign(new Map(), { far: (text) => told.push(text) });
+  compile(SIZES['five cars and three races'], { kept });
+  assert.deepEqual(told, ['goals for 0 of 3 races', 'goals for 1 of 3 races', 'goals for 2 of 3 races']);
+});

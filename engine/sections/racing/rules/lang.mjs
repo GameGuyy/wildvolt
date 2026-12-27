@@ -92,9 +92,13 @@ class RaceReader extends Reader {
 
   /** `rewards` is a block, but reads like a line. */
   stray(word) {
-    const value = isMark(this.now, ':') ? this.after.value : '';
-    if (word === 'rewards') return `rewards is a block. Write rewards { on: ${value === 'no' ? 'no' : 'yes'} }`;
-    return Object.hasOwn(FIELDS.rewards, word) ? `${word} belongs in the block of the rewards. Write rewards { ${word === 'on' ? '' : 'on: yes, '}${word}: ${value} }` : '';
+    const given = isMark(this.now, ':') ? String(this.after.value) : '';
+    if (word === 'rewards') return `rewards is a block. Write rewards { on: ${given === 'no' ? 'no' : 'yes'} }`;
+    if (!Object.hasOwn(FIELDS.rewards, word)) return '';
+    // Only a value that can be read: else the usual wish.
+    const can = { on: ['yes', 'no'], coins: ['many', ...COINS], help: ['no', 'yes'] }[word];
+    const value = can.includes(given) ? given : can[0];
+    return `${word} belongs in the block of the rewards. Write rewards { ${word === 'on' ? '' : 'on: yes, '}${word}: ${value} }`;
   }
 
   /** Raw pay and prices are not in the language. A try gives the reason and the word that does what was meant. */

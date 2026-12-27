@@ -141,6 +141,30 @@ test('bringing in an old line gives nothing back that was spent', () => {
   assert.ok(!buy(progress.purse, game, 'engine'));
 });
 
+test('an old line brings neither the help back after a star, nor a row of wins after a loss', () => {
+  const progress = saves.emptyProgress(game);
+  const [race, other] = game.races;
+  for (const round of [1, 2]) for (let i = 0; i < 3; i++) saves.noteRace(progress, race, 0, 60, round);
+  saves.noteRace(progress, other, 0, 60);
+  const early = saves.toLine(progress, ID);
+  const bring = (line) => Object.assign(progress, saves.better(progress, saves.fromLine(line, ID, game), game));
+  for (const round of [1, 2]) saves.noteRace(progress, race, 3, 60, round);
+  assert.equal(saves.winsOf(progress), 2);
+  bring(early);
+  assert.deepEqual([saves.missesOf(progress, race), saves.missesOf(progress, race, 2), saves.missesOf(progress, other)], [0, 0, 1]);
+  assert.deepEqual(progress.purse.misses, { [`${keys[1]}.1`]: 1 });
+  assert.equal(saves.winsOf(progress), 0, 'the shorter row of the two');
+  for (let i = 0; i < 3; i++) saves.noteRace(progress, race, 3, 60);
+  const winner = saves.toLine(progress, ID);
+  bring(winner);
+  assert.equal(saves.winsOf(progress), 3, 'the same line again');
+  saves.noteRace(progress, race, 2, 60);
+  bring(winner);
+  assert.equal(saves.winsOf(progress), 0, 'a loss is not undone');
+  const both = { ...progress, purse: { ...progress.purse, misses: { [`${keys[0]}.1`]: 3 } } };
+  assert.equal(saves.missesOf(both, race), 0, 'whatever is stored');
+});
+
 test('finishes without a star are counted for each race and round, until there is a star', () => {
   const progress = saves.emptyProgress(game);
   const [race, other] = game.races;

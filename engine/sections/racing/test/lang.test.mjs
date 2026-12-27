@@ -321,10 +321,12 @@ test('there is no chase yet, and the nearest thing is named', () => {
 });
 
 test('rewards written as a line get the block to write', () => {
-  for (const [text, wanted] of [['rewards: yes', 'rewards { on: yes }'], ['coins: many', 'rewards { on: yes, coins: many }'], ['help: no', 'rewards { on: yes, help: no }']]) {
+  for (const [text, wanted] of [['rewards: yes', 'rewards { on: yes }'], ['coins: many', 'rewards { on: yes, coins: many }'], ['help: no', 'rewards { on: yes, help: no }'],
+    ['coins', 'rewards { on: yes, coins: many }'], ['help', 'rewards { on: yes, help: no }'], ['coins: 900', 'rewards { on: yes, coins: many }']]) {
     const [found, ...more] = errorsOf(`${SMALL}\n${text}`);
     assert.deepEqual([more.length, found.line], [0, last]);
     assert.ok(found.text.endsWith(`Write ${wanted}`), found.text);
+    assert.deepEqual(errorsOf(`${SMALL}\n${wanted}`), [], 'and that can be read');
   }
 });
 
@@ -339,6 +341,7 @@ test('goals and paint of a race are those of the author, and what does not fit i
   const wide = race('goal: no_walls', 'rewards { on: yes }');
   assert.equal(wide.game.races[0].goals[0].kind, 'no_walls');
   assert.match(race('goal: shortcuts').problems[0].text, /track "Ring" has none\. Add a piece such as fork left 200/);
+  assert.equal(race('goal: beat_rival').game.races[0].goals[0].kind, 'beat_rival');
   const [alone] = race('goal: time', '').problems;
   assert.equal(alone.level, 'warn');
   assert.match(alone.text, /goal does nothing in a game without rewards\. Add this line to a file: rewards \{ on: yes, coins: normal \}/);
