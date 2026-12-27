@@ -106,7 +106,7 @@ function behind(game, scene, track, middle, kind, [w, h], fine) {
   return { width: half[0], height: half[1], bytes: scene.picture(...half, camera, [me]) };
 }
 
-/** The six screens for one way to hold the phone, side by side: { png, about, whole }. Less fine with little time. */
+/** The six screens for one way to hold the phone, side by side: { png, about, whole }. Less fine with little time, and without any only the first. */
 function drawScreens(game, size, until) {
   const left = until - Date.now();
   const fine = left > 5000 ? 0.8 : left > 1500 ? 0.4 : 0.25;
@@ -114,13 +114,19 @@ function drawScreens(game, size, until) {
   const scene = new Scene(game, def, track);
   const [w, h] = SIZES[size];
   const pictures = {};
-  const drawn = placed(game, buildersOf(game, false), SIZES[size]).map((screen) => {
+  const all = placed(game, buildersOf(game, false), SIZES[size]);
+  const drawn = [];
+  for (const screen of all) {
+    if (drawn.length && Date.now() > until) break;
     const kind = { playing: 'race', pause: 'race', finish: 'end' }[screen.name] ?? 'garage';
     const key = kind !== 'garage' ? kind : screen.name === 'settings' ? 'menu' : screen.name;
     pictures[key] ??= behind(game, scene, track, openMiddle(screen.placed.taken, w, h, kind === 'end' ? 0.5 : 0), kind, [w, h], fine);
-    return { name: screen.name, ...drawScreen(screen, pictures[key], size === 'wide' ? 0.95 : 0.7) };
-  });
-  return { png: screenSheet(drawn, size === 'wide' ? 2 : 6), whole: true, about: `start, menu, playing, pause, finish and settings with the phone held ${size === 'wide' ? 'sideways' : 'upright'}, in the game's own letters` };
+    drawn.push({ name: screen.name, ...drawScreen(screen, pictures[key], size === 'wide' ? 0.95 : 0.7) });
+  }
+  const whole = drawn.length === all.length;
+  const names = drawn.map(({ name }) => name);
+  const said = names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0];
+  return { png: screenSheet(drawn, size === 'wide' ? 2 : 6), whole, about: `${said} with the phone held ${size === 'wide' ? 'sideways' : 'upright'}, in the game's own letters${whole ? '' : '; no time for more'}` };
 }
 
 /** The pictures of the screens, as `play` wants them. */

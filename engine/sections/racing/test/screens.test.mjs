@@ -170,6 +170,9 @@ test('the screens are drawn fast, and the same each time', () => {
   assert.deepEqual(pictures.map(({ whole }) => whole), [true, true]);
   const again = section.screens(game, files).pictures[0].draw(Date.now() + 60000);
   assert.ok(again.png.equals(pictures[0].png));
+  const late = section.screens(game, files).pictures.map(({ draw }) => draw(Date.now() - 1));
+  assert.deepEqual(late.map(({ whole }) => whole), [false, false]);
+  assert.match(late[0].about, /^start with the phone held sideways.*no time for more$/);
 });
 
 test('a file grows by at most 60 KB with one style', () => { // from 232,728 bytes, before there were styles
