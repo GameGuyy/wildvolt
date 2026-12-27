@@ -1,6 +1,6 @@
 // How a car answers the wheel and a ramp: the feel of every racing game made here. The race, the drivers and the
 // checks of a road all use this file.
-import { clamp } from './maths.mjs';
+import { clamp } from '../../../core/maths.mjs';
 
 export const DT = 1 / 60;
 /** The dial shows metres a second times this. An arcade scale: 310 on the dial is 56 real metres each second. */

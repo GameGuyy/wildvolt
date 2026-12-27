@@ -1,8 +1,8 @@
 // Races every race of a game with the test drivers, in the same simulation that runs on the phone, and writes down what
 // happened. Nothing here judges; that is for `checks.mjs`.
-import { drive } from '../../src/drivers.mjs';
-import { KMH, createRace, stepRace } from '../../src/sim.mjs';
-import { buildTrack, rampAt } from '../../src/track.mjs';
+import { drive } from '../rules/drivers.mjs';
+import { KMH, createRace, stepRace } from '../rules/sim.mjs';
+import { buildTrack, rampAt } from '../rules/track.mjs';
 
 export const STYLES = ['careful', 'average', 'hurried'];
 /** Seconds after which a race is stopped. */

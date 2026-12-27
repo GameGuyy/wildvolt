@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { compile } from '../src/lang.mjs';
-import { randomFrom, sin, cos, atan2 } from '../src/maths.mjs';
-import { KMH, createRace, stepRace } from '../src/sim.mjs';
-import { buildTrack, frameAt, newFrame, offFork, ontoFork, rampHeight } from '../src/track.mjs';
+import { compile } from '../rules/lang.mjs';
+import { randomFrom, sin, cos, atan2 } from '../../../core/maths.mjs';
+import { KMH, createRace, stepRace } from '../rules/sim.mjs';
+import { buildTrack, frameAt, newFrame, offFork, ontoFork, rampHeight } from '../rules/track.mjs';
 import { game } from './sample.mjs';
 
 const tracks = game.tracks.map(buildTrack);

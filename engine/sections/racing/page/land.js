@@ -1,6 +1,6 @@
 // The ground a track lies on: hills, shore and the banks beside the road.
 
-import { clamp, mix, random, soft } from './gl.js';
+import { clamp, mix, random, soft } from '../../../core/page/gl.js';
 
 const EDGE = 280; // metres of ground beyond the road
 const BLOCK = 10; // squares to a side that are drawn or skipped together

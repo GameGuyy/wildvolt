@@ -6,12 +6,12 @@ import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
 import { after, before, describe, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright-core';
-import { compile } from '../src/lang.mjs';
-import { buildGame } from '../src/page.mjs';
-import { drive } from '../src/drivers.mjs';
-import { CAR_LENGTH, CAR_WIDTH, createRace, fingerprint, stepRace } from '../src/sim.mjs';
+import { compile } from '../rules/lang.mjs';
+import { buildGame } from '../page.mjs';
+import { drive } from '../rules/drivers.mjs';
+import { CAR_LENGTH, CAR_WIDTH, createRace, fingerprint, stepRace } from '../rules/sim.mjs';
 
-const dist = new URL('../dist/', import.meta.url);
+const dist = new URL('../../../dist/', import.meta.url);
 const shots = new URL('shots/', dist);
 const LAND = { width: 844, height: 390 };
 const TALL = { width: 390, height: 844 };

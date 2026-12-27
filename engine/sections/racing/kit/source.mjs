@@ -1,6 +1,6 @@
 // Finds its way in the source of a racing game: compiles one file before the others are written, and knows the line of
 // each block and piece of road, so that every finding can name the place to change.
-import { compile } from '../../src/lang.mjs';
+import { compile } from '../rules/lang.mjs';
 import { findClosing } from './closing.mjs';
 
 const BLOCKS = ['game', 'look', 'car', 'track', 'race', 'music'];

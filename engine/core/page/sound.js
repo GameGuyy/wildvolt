@@ -2,7 +2,7 @@
 // crowd, and music whose extra part joins on nitro and the last lap.
 
 import { clamp, mix } from './gl.js';
-import { LOOPS, NOISES, RATE } from './noises.js';
+import { LOOPS, NOISES, RATE } from '../../sections/racing/page/noises.js';
 import { record } from './music.js';
 
 const GEARS = [0, 0.17, 0.33, 0.5, 0.67, 0.84, 1.02, 1.5];

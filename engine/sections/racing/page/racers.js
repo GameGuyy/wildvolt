@@ -1,8 +1,8 @@
 // Turns the race's cars, which move in steps of 1/60 s, into what is drawn at
 // any moment between two steps: smooth places, leaning bodies, lamps and smoke.
 
-import { clamp, crossInto, ease, light, mix, normalise } from './gl.js';
-import { frameAt, newFrame } from '../src/track.mjs';
+import { clamp, crossInto, ease, light, mix, normalise } from '../../../core/page/gl.js';
+import { frameAt, newFrame } from '../rules/track.mjs';
 
 const STEP = 1 / 60;
 

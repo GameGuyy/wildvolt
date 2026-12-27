@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { compile } from '../src/lang.mjs';
+import { compile } from '../rules/lang.mjs';
 import { files, game, problems } from './sample.mjs';
 
 const SMALL = `game "Small" { kind: racing, start_car: "Comet" }

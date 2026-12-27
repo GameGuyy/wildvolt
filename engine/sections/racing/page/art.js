@@ -1,7 +1,7 @@
 // Every picture in the game, made on the phone. Smooth ones are drawn once by
 // the graphics chip; ones with words and windows are drawn on small canvases.
 
-import { makePicture, random, smoothing, startPrograms } from './gl.js';
+import { makePicture, random, smoothing, startPrograms } from '../../../core/page/gl.js';
 
 const NOISE = `
 float hash(vec2 p) {

@@ -8,10 +8,10 @@ import { syncBuiltinESMExports } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { deflateRawSync } from 'node:zlib';
-import { readZip, writeZip } from '../kit/lib/zip.mjs';
+import { readZip, writeZip } from '../kit/zip.mjs';
 import {
   loadProject, logCall, newGameId, newProject, openProject, report, saveProject, titleFor, writeProject,
-} from '../kit/lib/project.mjs';
+} from '../kit/project.mjs';
 
 const B = (text) => Buffer.from(text);
 const tmp = mkdtempSync(join(tmpdir(), 'wildvolt-'));
@@ -165,7 +165,7 @@ test('a game id is a letter and 11 letters or digits', () => {
 
 test('a new project is complete and keeps its secret to itself', () => {
   const dir = join(fresh(), 'game');
-  const code = `import { newProject } from ${JSON.stringify(new URL('../kit/lib/project.mjs', import.meta.url).href)};
+  const code = `import { newProject } from ${JSON.stringify(new URL('../kit/project.mjs', import.meta.url).href)};
     newProject(process.argv[1], 'Lighthouse');`;
   const r = spawnSync(process.execPath, ['--input-type=module', '-e', code, dir], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr);

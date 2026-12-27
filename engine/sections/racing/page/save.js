@@ -1,7 +1,7 @@
 // Keeps stars, the chosen car, best times and settings on this phone, and
 // turns them into one line that a person can copy to another.
 
-import { hashText } from './gl.js';
+import { hashText } from '../../../core/page/gl.js';
 
 export const STEERING = ['buttons', 'drag', 'tilt'];
 export const DEFAULTS = { sound: true, music: true, vibration: true, steering: 'buttons', calm: false };

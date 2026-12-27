@@ -1,6 +1,6 @@
 // Every short sound and engine loop, made from numbers on the phone.
 
-import { random } from './gl.js';
+import { random } from '../../../core/page/gl.js';
 
 export const RATE = 22050;
 const TAU = Math.PI * 2;

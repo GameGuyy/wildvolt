@@ -1,5 +1,5 @@
 // A shipped web file also carries its project, so that a new chat can go on from the web file alone.
-import { writeZip } from '../../../phase0/kit/lib/zip.mjs';
+import { writeZip } from './zip.mjs';
 
 const MARK = '<!--wildvolt-project:';
 const OLD_MARK = '<!--playkiln-project:'; // the name until 27 December 2026

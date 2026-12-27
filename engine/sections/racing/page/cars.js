@@ -1,8 +1,8 @@
 // Draws the cars: clear-coated paint that mirrors the sky, dark glass, lamps,
 // and wheels that turn, steer and blur.
 
-import { FRAME, changing, light, makeMesh, makePicture, send, startPrograms, useTexture } from './gl.js';
-import { SHAPE_PARTS } from './shape.js';
+import { FRAME, changing, light, makeMesh, makePicture, send, startPrograms, useTexture } from '../../../core/page/gl.js';
+import { SHAPE_PARTS } from '../../../core/page/shape.js';
 import { carShape, paintPicture, wheelShape, wheelsOf } from './carshape.js';
 
 const MIRROR = `

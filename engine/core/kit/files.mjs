@@ -1,7 +1,7 @@
 // The game's source files as text, with limits that hold before anything goes through them.
 import { readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
-import { sourceFiles } from '../../../phase0/kit/lib/standin.mjs';
+import { sourceFiles } from './source.mjs';
 
 export const MAX_FILES = 40;
 const MAX_FILE = 200_000;

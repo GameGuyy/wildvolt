@@ -1,12 +1,12 @@
 // One race as the player sees it: steps the simulation, and turns what
 // happens in it into sound, sparks, shaking, slow motion and words.
 
-import { clamp, ease, light } from './gl.js';
+import { clamp, ease, light } from '../../../core/page/gl.js';
 import { cloud, groundCar, sparks, trailCar } from './racers.js';
-import { openingSweep } from './camera.js';
-import { LEVELS } from './quality.js';
-import { drive } from '../src/drivers.mjs';
-import { stepRace } from '../src/sim.mjs';
+import { openingSweep } from '../../../core/page/camera.js';
+import { LEVELS } from '../../../core/page/quality.js';
+import { drive } from '../rules/drivers.mjs';
+import { stepRace } from '../rules/sim.mjs';
 
 const STEP = 1 / 60;
 const FIRE = ['#ff4d6d', '#ffd23f', '#35e0ff', '#7dff8a', '#c77dff'].map((c) => light(c).map((v) => v * 1.6));

@@ -1,6 +1,6 @@
 // Thumbs, keys and tilting, turned into { steer, brake, nitro }.
 
-import { clamp } from './gl.js';
+import { clamp } from '../../../core/page/gl.js';
 
 const $ = (id) => document.getElementById(id);
 const DRAG = 62; // px of drag for full steering

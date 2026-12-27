@@ -1,7 +1,7 @@
 // Drivers: the rivals in every race, and the test players that try a game before a person does.
 // They see the road and the cars, and they answer with the same three controls as a thumb.
 import { DRIFT_KEEPS, DRIFT_LEAN, DRIFT_STEER, FOLLOW, driftRate } from './handling.mjs';
-import { clamp } from './maths.mjs';
+import { clamp } from '../../../core/maths.mjs';
 import { valueAt } from './track.mjs';
 
 /**

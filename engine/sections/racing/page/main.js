@@ -1,18 +1,18 @@
 // Starts the game and moves between the garage, the race and the cards.
 
 import { Stage } from './stage.js';
-import { Camera } from './camera.js';
+import { Camera } from '../../../core/page/camera.js';
 import { Racers, groundCar } from './racers.js';
-import { Quality, runsWell } from './quality.js';
-import { Sound } from './sound.js';
+import { Quality, runsWell } from '../../../core/page/quality.js';
+import { Sound } from '../../../core/page/sound.js';
 import { Input } from './input.js';
 import { Hud } from './hud.js';
 import { Menu } from './menu.js';
 import { Run } from './race.js';
 import { Store, allStars, better, clean, emptyProgress, noteRace } from './save.js';
-import { closeCard, h, openCard } from './cards.js';
-import { createRace, fingerprint } from '../src/sim.mjs';
-import { frameAt } from '../src/track.mjs';
+import { closeCard, h, openCard } from '../../../core/page/cards.js';
+import { createRace, fingerprint } from '../rules/sim.mjs';
+import { frameAt } from '../rules/track.mjs';
 
 const began = performance.now();
 const { game, gameId, version } = JSON.parse(document.getElementById('game').textContent);
@@ -21,6 +21,7 @@ const pause = () => new Promise((done) => setTimeout(done, 0));
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 
 const canvas = $('view');
+canvas.setAttribute('aria-label', 'The race');
 const store = new Store(gameId);
 const kept = store.load();
 const progress = kept ? clean(kept, game) : emptyProgress(game);

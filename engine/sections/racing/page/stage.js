@@ -2,15 +2,15 @@
 // when a phone takes it away.
 
 import * as art from './art.js';
-import { FRAME_FLOATS, PICTURE_PLACES, hashText, useTexture, viewMatrix } from './gl.js';
-import { airOf, drawSky, fillFrame, makeSkyShapes, startSkyPrograms } from './sky.js';
+import { FRAME_FLOATS, PICTURE_PLACES, hashText, useTexture, viewMatrix } from '../../../core/page/gl.js';
+import { airOf, drawSky, fillFrame, makeSkyShapes, startSkyPrograms } from '../../../core/page/sky.js';
 import { drawCars, makeCar, makeWheels, startCarPrograms } from './cars.js';
 import { pipesOf } from './carshape.js';
 import { buildLand, landMesh, placeOf } from './land.js';
 import { drawGround, drawRoads, makeWorld, startWorldPrograms } from './world.js';
 import { drawProps, placeProps, propMeshes, startPropPrograms } from './scenery.js';
-import { Effects, startEffectPrograms } from './effects.js';
-import { LEVELS } from './quality.js';
+import { Effects, startEffectPrograms } from '../../../core/page/effects.js';
+import { LEVELS } from '../../../core/page/quality.js';
 
 const LAMP_SHINE = [-2.3, 7.6, 0, 1.9];
 const SIGN_SHINE = [-5.2, 8, 0, 5];

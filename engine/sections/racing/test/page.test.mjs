@@ -1,9 +1,8 @@
 // The parts of the page that need no browser: quality control and saves.
 
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
-import * as control from '../page/quality.js';
+import * as control from '../../../core/page/quality.js';
 import * as saves from '../page/save.js';
 
 const { LEVELS, Quality } = control;
@@ -63,12 +62,4 @@ test('progress from another phone never takes away a better result', () => {
   assert.deepEqual(both.races, { a: { stars: 3, best: 60 }, b: { stars: 2, best: 75 }, c: { stars: 2, best: 90 }, d: { stars: 1, best: 50 } });
   assert.equal(both.opens, 9);
   assert.equal(both.car, 2);
-});
-
-test('the page and the phase 0 board are packed by the same lines', async () => {
-  for (const file of ['../src/page.mjs', '../../phase0/kit/lib/pack.mjs']) {
-    const text = await readFile(new URL(file, import.meta.url), 'utf8');
-    assert.match(text, /fillPage/, file);
-    assert.doesNotMatch(text, /&amp;|u003c/, file);
-  }
 });

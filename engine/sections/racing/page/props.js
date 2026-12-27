@@ -1,9 +1,9 @@
 // The things that stand beside the road, each as a near and a far mesh.
 // x right, y up, z ahead along the road, in metres, with the ground at 0.
 
-import { Shape } from './shape.js';
+import { Shape } from '../../../core/page/shape.js';
 import { LAYER } from './art.js';
-import { random } from './gl.js';
+import { random } from '../../../core/page/gl.js';
 
 // How a surface shines: not, its lit windows by night, its sign always, all of it.
 export const SHINE = { none: 0, windows: 1, sign: 2, all: 3 };

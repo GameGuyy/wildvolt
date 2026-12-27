@@ -1,18 +1,18 @@
 #!/usr/bin/env node
-// The command line of Wildvolt. `build.mjs` joins it, its sections and the game page into one file.
+// The command line of Wildvolt. `core/build/kit.mjs` joins it, its sections and the game page into one file.
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import { join, resolve } from 'node:path';
-import { newProject, openProject, plainly, replaceFiles, saveProject, slugFor, titleFor, writeProject } from '../../phase0/kit/lib/project.mjs';
-import { describeFiles, keepForUndo, lineCount, readSource, undoWrite, writeSource } from '../../phase0/kit/lib/standin.mjs';
+import { newProject, openProject, plainly, replaceFiles, saveProject, slugFor, titleFor, writeProject } from './project.mjs';
+import { describeFiles, keepForUndo, lineCount, readSource, undoWrite, writeSource } from './source.mjs';
 import guide from './guide.md';
-import { projectIn, withProject } from './lib/carry.mjs';
-import { isPlainName, readFiles, whyNot } from './lib/files.mjs';
-import { findBrowser, findPython, freeSpace, howToRun, makeShell } from './lib/shell.mjs';
+import { projectIn, withProject } from './carry.mjs';
+import { isPlainName, readFiles, whyNot } from './files.mjs';
+import { findBrowser, findPython, freeSpace, howToRun, makeShell } from './shell.mjs';
 import { COMING, readyKinds, sectionFor, sections } from './sections.mjs';
 
-/** Set by build.mjs. */
+/** Set by the build. */
 const VERSION = process.env.WILDVOLT_VERSION;
 const SELF = howToRun(process.argv[1] ?? '');
 const NEW_EXAMPLE = `new "Neon Coast" --kind ${readyKinds[0]}`;

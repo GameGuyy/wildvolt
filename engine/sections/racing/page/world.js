@@ -1,11 +1,11 @@
 // The road, its walls, the ground and the water: made for one track, drawn in
 // a few long runs.
 
-import { FRAME, inSight, makeMesh, startPrograms } from './gl.js';
-import { SHAPE_PARTS, Shape } from './shape.js';
+import { FRAME, inSight, makeMesh, startPrograms } from '../../../core/page/gl.js';
+import { SHAPE_PARTS, Shape } from '../../../core/page/shape.js';
 import { RUNS, SHINE, skin } from './props.js';
-import { LAMP_GAP } from './sky.js';
-import { BOOST_LENGTH, BOOST_WIDTH, frameAt, newFrame, rampHeight } from '../src/track.mjs';
+import { LAMP_GAP } from '../../../core/page/sky.js';
+import { BOOST_LENGTH, BOOST_WIDTH, frameAt, newFrame, rampHeight } from '../rules/track.mjs';
 
 const MIRROR_UP = `
 uniform mediump sampler2D uReflect;

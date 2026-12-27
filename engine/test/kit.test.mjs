@@ -7,19 +7,19 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSyn
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { readZip, writeZip } from '../../phase0/kit/lib/zip.mjs';
-import { projectIn } from '../kit/lib/carry.mjs';
-import { judge } from '../kit/racing/checks.mjs';
-import { playtest } from '../kit/racing/playtest.mjs';
-import { piecesOf } from '../kit/racing/road.mjs';
-import { compileAll, makeFinder, mistakesIn } from '../kit/racing/source.mjs';
-import { starter } from '../kit/racing/starter.mjs';
+import { readZip, writeZip } from '../core/kit/zip.mjs';
+import { projectIn } from '../core/kit/carry.mjs';
+import { judge } from '../sections/racing/kit/checks.mjs';
+import { playtest } from '../sections/racing/kit/playtest.mjs';
+import { piecesOf } from '../sections/racing/kit/road.mjs';
+import { compileAll, makeFinder, mistakesIn } from '../sections/racing/kit/source.mjs';
+import { starter } from '../sections/racing/kit/starter.mjs';
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url));
-const OFFLINE = new URL('../../phase0/test/offline.mjs', import.meta.url).href;
+const OFFLINE = new URL('../core/test/offline.mjs', import.meta.url).href;
 const lf = (path) => readFileSync(join(ROOT, path), 'utf8').replace(/\r\n/g, '\n');
-const GUIDE = lf('kit/racing/guide.md');
-const SKILL = lf('kit/SKILL.md');
+const GUIDE = lf('sections/racing/guide.md');
+const SKILL = lf('core/kit/SKILL.md');
 /** No command may come near the limit of a chat app. */
 const SLOWEST = 45_000;
 
@@ -327,7 +327,7 @@ describe('the program', { concurrency: 4 }, () => {
   test('on a machine 5 times slower play speaks at once and ends by itself within a minute', async () => {
     const cwd = workspace();
     await good(cwd, 'new', 'Monsoon', '--kind', 'racing');
-    const sample = Object.fromEntries(['game', 'cars', 'tracks', 'races'].map((name) => [`${name}.wv`, lf(`sample/${name}.wv`)]));
+    const sample = Object.fromEntries(['game', 'cars', 'tracks', 'races'].map((name) => [`${name}.wv`, lf(`sections/racing/sample/${name}.wv`)]));
     await give(cwd, sample);
     const slow = slowClock(5);
     let r;

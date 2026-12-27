@@ -1,6 +1,6 @@
 // The garage, where a car and a race are chosen, and the settings.
 
-import { closeCard, copyText, h, openCard, starRow, writeStars } from './cards.js';
+import { closeCard, copyText, h, openCard, starRow, writeStars } from '../../../core/page/cards.js';
 import { clockText, drawOutline, placeText } from './hud.js';
 import { STEERING, allStars, bestOf, fromLine, starsOf, toLine } from './save.js';
 

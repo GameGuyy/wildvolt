@@ -1,5 +1,5 @@
-import { page } from '../dist/page.generated.mjs';
-import { fillPage } from '../../phase0/kit/lib/fill.mjs';
+import { page } from '../../dist/racing.page.mjs';
+import { fillPage } from '../../core/fill.mjs';
 
 /**
  * A finished game: one web page with everything inside it.

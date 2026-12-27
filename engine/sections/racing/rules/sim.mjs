@@ -6,7 +6,7 @@
 // engine under it still sets aside some memory for numbers: about 0.1 to 1.1 KB a step in Node.
 import { drive, newMind } from './drivers.mjs';
 import { DT, FOLLOW, GRAVITY, KMH, STEER_SPEED, airTime, riseFrom, turn } from './handling.mjs';
-import { TURN, clamp, cos, ease, randomFrom, sin, towards } from './maths.mjs';
+import { TURN, clamp, cos, ease, randomFrom, sin, towards } from '../../../core/maths.mjs';
 import {
   BOOST_LENGTH, BOOST_WIDTH, buildTrack, frameAt, newFrame, offFork, ontoFork, rampAt, rampHeight, rampSlope, valueAt,
 } from './track.mjs';

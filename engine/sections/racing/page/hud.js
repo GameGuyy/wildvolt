@@ -1,6 +1,6 @@
 // What the player reads while racing. Nothing here is written unless it changed.
 
-import { KMH, NITRO_MIN, PERFECT_FROM, PERFECT_TO } from '../src/sim.mjs';
+import { KMH, NITRO_MIN, PERFECT_FROM, PERFECT_TO } from '../rules/sim.mjs';
 
 const $ = (id) => document.getElementById(id);
 const MAP = 176;

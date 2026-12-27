@@ -4,10 +4,10 @@ import { execFileSync } from 'node:child_process';
 import { randomBytes, randomInt, scryptSync, timingSafeEqual } from 'node:crypto';
 import fs, { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, delimiter, dirname, join, resolve } from 'node:path';
-import { codePicture } from '../../../phase0/kit/lib/picture.mjs';
+import { codePicture } from './picture.mjs';
 import {
   adoptEarly, loadProject, logCall, logEarly, plainly, replaceFiles, report, saveProject, slugFor, writeProject,
-} from '../../../phase0/kit/lib/project.mjs';
+} from './project.mjs';
 
 /** The commands that must not succeed unless the project file could be saved. */
 const CHANGING = ['new', 'write', 'remove', 'undo', 'ship', 'open'];

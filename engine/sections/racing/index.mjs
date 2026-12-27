@@ -1,12 +1,12 @@
 // The racing section: everything the commands need to make and test a racing game.
-import { compile } from '../../src/lang.mjs';
-import { buildGame } from '../../src/page.mjs';
-import { judge } from './checks.mjs';
+import { compile } from './rules/lang.mjs';
+import { buildGame } from './page.mjs';
+import { judge } from './kit/checks.mjs';
 import guide from './guide.md';
-import { MOST_MAPS, carSheet, drivingSheet, mapSheet } from './pictures.mjs';
-import { LONGEST, STYLES, middle, playtest, starsFor } from './playtest.mjs';
-import { compileAll, makeFinder, mistakesIn } from './source.mjs';
-import { starter } from './starter.mjs';
+import { MOST_MAPS, carSheet, drivingSheet, mapSheet } from './kit/pictures.mjs';
+import { LONGEST, STYLES, middle, playtest, starsFor } from './kit/playtest.mjs';
+import { compileAll, makeFinder, mistakesIn } from './kit/source.mjs';
+import { starter } from './kit/starter.mjs';
 
 const q = (text) => JSON.stringify(text);
 const count = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
@@ -96,7 +96,7 @@ function pictures(game, results, files, part) {
   return jobs;
 }
 
-export const racing = {
+export default {
   kind: 'racing',
   about: '3D arcade racing: cars, ramps, drifts, nitro, shortcuts, knockouts, rivals, stars and a garage',
   guide,

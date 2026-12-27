@@ -1,13 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { compile } from '../src/lang.mjs';
-import { drive } from '../src/drivers.mjs';
-import { randomFrom } from '../src/maths.mjs';
+import { compile } from '../rules/lang.mjs';
+import { drive } from '../rules/drivers.mjs';
+import { randomFrom } from '../../../core/maths.mjs';
 import {
   CAR_LENGTH, CAR_WIDTH, KMH, NITRO_MIN, PERFECT_FROM, PERFECT_TO, createRace, fingerprint, stepRace,
-} from '../src/sim.mjs';
-import { valueAt } from '../src/track.mjs';
+} from '../rules/sim.mjs';
+import { valueAt } from '../rules/track.mjs';
 import { game } from './sample.mjs';
 
 const input = (steer = 0, brake = false, nitro = false) => ({ steer, brake, nitro });
@@ -73,8 +73,8 @@ function assertSound(race) {
 }
 
 test('the simulation uses no maths that differs between browsers', () => {
-  for (const name of ['sim', 'handling', 'drivers', 'track', 'maths']) {
-    const code = readFileSync(new URL(`../src/${name}.mjs`, import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\/|\/\/.*/g, '');
+  for (const name of ['../rules/sim', '../rules/handling', '../rules/drivers', '../rules/track', '../../../core/maths']) {
+    const code = readFileSync(new URL(`${name}.mjs`, import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\/|\/\/.*/g, '');
     const used = new Set([...code.matchAll(/Math\.(\w+)/g)].map((m) => m[1]));
     for (const exact of ['abs', 'ceil', 'floor', 'imul', 'max', 'min', 'round', 'sqrt']) used.delete(exact);
     assert.deepEqual([...used], [], name);

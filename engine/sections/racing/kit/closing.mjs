@@ -1,6 +1,6 @@
 // Finds what closes a loop, tried on the real road before it is said: which two straights to make longer or shorter, or
 // which pieces to add at the end.
-import { buildTrack } from '../../src/track.mjs';
+import { buildTrack } from '../rules/track.mjs';
 
 const SHORTEST = 40;
 const LONGEST = 900;

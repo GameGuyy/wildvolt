@@ -1,6 +1,6 @@
 // Turns a drawn line of pieces into a road that can be driven: evenly spaced points with their axes, width and bend.
 import { KMH, airTime, riseFrom } from './handling.mjs';
-import { RADIANS, TURN, atan2, clamp, cos, ease, mix, sin, wrapAngle } from './maths.mjs';
+import { RADIANS, TURN, atan2, clamp, cos, ease, mix, sin, wrapAngle } from '../../../core/maths.mjs';
 
 export const BOOST_WIDTH = 4;
 export const BOOST_LENGTH = 7;

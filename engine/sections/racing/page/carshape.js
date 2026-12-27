@@ -1,8 +1,8 @@
 // Our own cars, built from shaped cross-sections. x right, y up, z forward, in
 // metres, with the ground at 0 and the middle of the car at z = 0.
 
-import { Shape, curve } from './shape.js';
-import { clamp, mix, soft } from './gl.js';
+import { Shape, curve } from '../../../core/page/shape.js';
+import { clamp, mix, soft } from '../../../core/page/gl.js';
 
 // What the car shader reads: [paint 1, second colour .5 or own shade 0; shade;
 // lamp: front .5, back 1; shine].

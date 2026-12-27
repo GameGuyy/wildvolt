@@ -1,6 +1,6 @@
 // The pictures of `play`: moments of real races as the player sees them, a map of each track, and the cars.
-import { Canvas, SCALE } from '../../../phase0/kit/lib/picture.mjs';
-import { frameAt, newFrame } from '../../src/track.mjs';
+import { Canvas, SCALE } from '../../../core/kit/picture.mjs';
+import { frameAt, newFrame } from '../rules/track.mjs';
 import { raceOnce, roadOf } from './playtest.mjs';
 import { piecesOf } from './road.mjs';
 import { Scene, carPicture, chase } from './scene.mjs';

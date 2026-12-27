@@ -1,15 +1,15 @@
 // Pictures of a race as the phone shows it: the same land, scenery, cars and light, drawn in plain JavaScript.
 // Clouds, fine grain, mirrors and most smoke are left out.
-import { LAYER } from '../../page/art.js';
-import { Camera } from '../../page/camera.js';
-import { carShape, pipesOf, wheelShape, wheelsOf } from '../../page/carshape.js';
-import { clamp, crossInto, hashText, light, mix, normalise, random, soft } from '../../page/gl.js';
-import { buildLand, landMesh, placeOf } from '../../page/land.js';
-import { PROPS } from '../../page/props.js';
-import { PLACE_FLOATS, placeProps } from '../../page/scenery.js';
-import { airOf, LAMP_GAP } from '../../page/sky.js';
-import { BOOST_LENGTH, BOOST_WIDTH, frameAt, newFrame, rampHeight } from '../../src/track.mjs';
-import { CORNER, Raster } from '../lib/raster.mjs';
+import { LAYER } from '../page/art.js';
+import { Camera } from '../../../core/page/camera.js';
+import { carShape, pipesOf, wheelShape, wheelsOf } from '../page/carshape.js';
+import { clamp, crossInto, hashText, light, mix, normalise, random, soft } from '../../../core/page/gl.js';
+import { buildLand, landMesh, placeOf } from '../page/land.js';
+import { PROPS } from '../page/props.js';
+import { PLACE_FLOATS, placeProps } from '../page/scenery.js';
+import { airOf, LAMP_GAP } from '../../../core/page/sky.js';
+import { BOOST_LENGTH, BOOST_WIDTH, frameAt, newFrame, rampHeight } from '../rules/track.mjs';
+import { CORNER, Raster } from '../../../core/kit/raster.mjs';
 
 /** Kinds of surface beyond the layers of the page's own art. */
 const ROAD = 20, GROUND = 21, PAVING = 22, WATER = 23, SHADE = 24, PAINT = 25, BRIGHT = 26;

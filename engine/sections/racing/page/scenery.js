@@ -1,9 +1,9 @@
 // Puts props beside the road and draws the ones in sight.
 
-import { FRAME, changing, clamp, inSight, makeMesh, random, send, soft, startPrograms } from './gl.js';
-import { SHAPE_PARTS } from './shape.js';
+import { FRAME, changing, clamp, inSight, makeMesh, random, send, soft, startPrograms } from '../../../core/page/gl.js';
+import { SHAPE_PARTS } from '../../../core/page/shape.js';
 import { PROPS } from './props.js';
-import { LAMP_GAP } from './sky.js';
+import { LAMP_GAP } from '../../../core/page/sky.js';
 
 const PROP_VERTEX = `${FRAME}
 layout(location=0) in vec3 aAt;
