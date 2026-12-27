@@ -1,0 +1,99 @@
+// The words `style` and `screen`, the three complete styles, and what `play screens` finds in them.
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { test } from 'node:test';
+import section from '../../../dist/racing.section.mjs';
+import { compile } from '../rules/lang.mjs';
+import { STYLES } from '../ui/styles.mjs';
+import { files } from './sample.mjs';
+
+const withLines = (text) => [...files, { name: 'style.wv', text }];
+const made = (text) => compile(withLines(text));
+const said = (text) => made(text).problems.map((one) => `${one.level} ${one.line} ${one.text}`);
+
+test('a game without these words has the first style, all filled in', () => {
+  const { game, problems } = compile(files);
+  assert.deepEqual(problems, []);
+  assert.equal(game.style.base, 'street');
+  assert.ok(Object.entries(game.style).every(([key, value]) => value !== undefined && (value !== null || key === 'accent')));
+  assert.deepEqual(Object.keys(game.screens), ['start', 'menu', 'playing', 'pause', 'finish']);
+});
+
+test('single lines change a complete style, and nothing else of the game', () => {
+  const { game, problems } = made('style { base: paper, accent: #0055aa, corners: pill }\nscreen playing { speed: bottom L, map: under speed, clock: off }\nscreen finish { arrange: podium }');
+  assert.deepEqual(problems, []);
+  assert.equal(game.style.surface, 'paper');
+  assert.equal(game.style.accent, '#0055aa');
+  assert.equal(game.style.corners, 'pill');
+  assert.equal(game.style.letters, STYLES.paper.usual.letters);
+  assert.deepEqual(game.screens.playing.places, { speed: { place: 'bottom', size: 'L' }, map: { place: { under: 'speed' }, size: null }, clock: { place: 'off', size: null } });
+  assert.equal(game.screens.finish.arrange, 'podium');
+  assert.equal(game.screens.menu.arrange, 'stack');
+  const plain = compile(files).game;
+  for (const key of ['cars', 'tracks', 'races', 'looks', 'music']) assert.deepEqual(game[key], plain[key], key);
+});
+
+test('a number that is too large is taken as the largest, and a part that is needed stays, each with a note', () => {
+  const { game, problems } = made('style {\n  border: 40\n}\nscreen playing {\n  steering: off\n}');
+  assert.equal(game.style.border, 6);
+  assert.equal(game.screens.playing.places.steering, undefined);
+  assert.deepEqual(problems.map(({ level, line }) => [level, line]), [['note', 2], ['note', 5]]);
+});
+
+test('a wrong word is told with the right ones', () => {
+  assert.deepEqual(said('style { letters: bubbly }'), ['error 1 letters cannot be "bubbly". Use one of: narrow, wide, round, thin, stencil, hand.']);
+  assert.match(said('screen plying { }')[0], /There is no screen "plying"\. Did you mean playing\?/);
+  assert.match(said('screen playing { sped: top }')[0], /Did you mean speed\?/);
+  assert.match(said('style { }\nstyle { base: paper }')[0], /^error 2/);
+});
+
+test('`place` is another word for `look`', () => {
+  const swapped = files.map(({ name, text }) => ({ name, text: text.replace(/^look /gm, 'place ').replace(/\blook:/g, 'place:') }));
+  assert.notDeepEqual(swapped, files);
+  assert.deepEqual(compile(swapped), compile(files));
+});
+
+test('the complete styles differ in more than colour', () => {
+  const all = Object.values(STYLES);
+  for (const [name, of] of Object.entries({
+    surface: (s) => s.surface, letters: (s) => s.usual.letters, corners: (s) => s.usual.corners, motion: (s) => s.usual.motion, taps: (s) => s.usual.taps,
+    start: (s) => s.screens.start.arrange, menu: (s) => s.screens.menu.arrange, pause: (s) => s.screens.pause.arrange, finish: (s) => s.screens.finish.arrange,
+    playing: (s) => JSON.stringify(s.screens.playing),
+  })) assert.equal(new Set(all.map(of)).size, all.length, name);
+});
+
+test('no complete style has a finding, with the sample and with the starter', () => {
+  for (const base of Object.keys(STYLES)) {
+    const style = { name: 'style.wv', text: `style { base: ${base} }` };
+    for (const all of [withLines(style.text), [...section.starter('A Rather Long Name for a Game'), style]]) {
+      const { game } = compile(all);
+      assert.deepEqual(section.screens(game, all).findings, [], base);
+    }
+  }
+});
+
+test('a bad place is found with its file and line', () => {
+  const text = 'screen playing {\n  buttons: bottom_left\n  map: middle L\n}';
+  const found = section.screens(made(text).game, withLines(text)).findings.map((one) => one.text);
+  assert.ok(found.some((one) => /same thumb.*-> "style\.wv" line 2$/.test(one)), found.join('\n'));
+  assert.ok(found.some((one) => /cover.* the player's car.*-> "style\.wv" line 3$/.test(one)), found.join('\n'));
+});
+
+test('the screens are drawn fast, and the same each time', () => {
+  const { game } = made('style { base: chrome }');
+  const start = process.cpuUsage(); // other tests run at the same time, so not the clock
+  const pictures = section.screens(game, files).pictures.map(({ draw }) => draw(Date.now() + 60000));
+  const { user } = process.cpuUsage(start);
+  assert.ok(user < 10_000_000, `${user / 1e6} s`);
+  assert.deepEqual(pictures.map(({ whole }) => whole), [true, true]);
+  const again = section.screens(game, files).pictures[0].draw(Date.now() + 60000);
+  assert.ok(again.png.equals(pictures[0].png));
+});
+
+test('a file grows by at most 40 KB with one style', () => { // from 232,728 bytes, before there were styles
+  for (const base of Object.keys(STYLES)) {
+    const size = Buffer.byteLength(section.page(made(`style { base: ${base} }`).game, { gameId: 'sample', version: 1 }));
+    assert.ok(size <= 232_728 + 40 * 1024, `${base}: ${size} bytes`);
+  }
+  assert.ok(readFileSync(new URL('../../../dist/racing.html', import.meta.url)).length <= 232_728 + 40 * 1024);
+});

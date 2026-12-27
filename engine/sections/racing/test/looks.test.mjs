@@ -1,7 +1,6 @@
-// How the cars are built and how much the game weighs, which needs no browser.
+// How the cars are built, which needs no browser. How much the game weighs is in screens.test.mjs.
 
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { carShape, lampsOf, numberOf } from '../page/carshape.js';
 
@@ -63,9 +62,4 @@ test('no car is open from below', () => {
     const open = openings(carShape(car, near).points).filter(({ x }) => Math.abs(x) < 0.85); // nor are those of the arches
     assert.ok(open.length < 12, `${name}: ${open.length} places, such as ${JSON.stringify(open.slice(0, 3))}`);
   }
-});
-
-test('the built sample stays light', () => { // raise this only for something the player gets
-  const size = readFileSync(new URL('../../../dist/racing.html', import.meta.url)).length;
-  assert.ok(size <= 236_000, `${size} bytes`);
 });

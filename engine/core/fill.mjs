@@ -27,5 +27,6 @@ export function fillPage(page, title, data, letters = '') {
  */
 export function onlyUsed(page, { style = PLAIN, screens = {} } = {}) {
   const used = { surface: style.surface, icons: style.icons, motion: style.motion, taps: style.taps, ...Object.fromEntries(Object.entries(screens).map(([name, { arrange }]) => [name, arrange])) };
-  return page.replace(/"\[(\w+):(\w+)":0,([^]*?)"\]\1:\2":0,?/g, (_, kind, way, code) => (used[kind] && used[kind] !== way ? '' : code));
+  const cut = (text) => text.replace(/"\[(\w+):(\w+)":0,([^]*?)"\]\1:\2":0,?/g, (_, kind, way, code) => (used[kind] && used[kind] !== way ? '' : cut(code)));
+  return cut(page);
 }
