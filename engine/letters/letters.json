@@ -1,12 +1,12 @@
 {
   "narrow": { "font": "barlow-condensed", "weight": 800 },
   "narrow text": { "font": "barlow-condensed", "weight": 600 },
-  "wide": { "font": "michroma", "weight": 400 },
+  "wide": { "font": "unbounded", "weight": 700, "off": 2 },
   "wide text": { "font": "saira", "weight": 600 },
   "round": { "font": "fredoka", "weight": 600, "off": 1.5 },
   "round text": { "font": "fredoka", "weight": 500, "off": 2 },
   "thin": { "font": "josefin-sans", "weight": 300, "off": 1.5 },
-  "thin text": { "font": "josefin-sans", "weight": 400, "off": 1.5 },
+  "thin text": { "font": "josefin-sans", "weight": 600, "off": 1.5 },
   "stencil": { "font": "saira-stencil-one", "weight": 400, "off": 1.5 },
   "hand": { "font": "caveat-brush", "weight": 400, "off": 6 },
   "hand text": { "font": "patrick-hand", "weight": 400, "off": 4 }
