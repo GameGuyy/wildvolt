@@ -1,41 +1,30 @@
-// Draws the lantern, the pier and the sky.
+// Draws the lantern, the pier, the trees and the sky.
 import { BAKED, skyPicture } from '../../../core/page/bake.js';
-import { FRAME, PICTURE_PLACES, makeMesh, startPrograms, useTexture } from '../../../core/page/gl.js';
-import { SHAPE_PARTS } from '../../../core/page/shape.js';
+import { copyMeshes, drawCopies } from '../../../core/page/copies.js';
+import { PICTURE_PLACES, startPrograms, useTexture } from '../../../core/page/gl.js';
+import { LAYER, drawShape, makeShape, standing, startCopyProgram, startShapeProgram } from '../../../core/page/lit.js';
+import { plain } from '../../../core/page/painters.js';
 import { airOf, drawSky, makeSkyShapes, startSkyPrograms } from '../../../core/page/sky.js';
+import { paintStack } from '../../../core/page/stack.js';
 import { Stage } from '../../../core/page/stage.js';
-import { lantern, pier } from './shapes.js';
+import { LANTERN, MANY, PIER, PIER_AT, placeTrees, toneOf } from './shapes.js';
 
-const VERTEX = `${FRAME}
-layout(location=0) in vec3 aAt;
-layout(location=1) in vec4 aNormal;
-layout(location=2) in vec4 aLook;
-uniform vec4 uPlace; // where it is, how bright it glows
-out mediump vec3 vColour;
-void main() {
-  // A shape's z looks forward, and that of the world backward.
-  vec3 p = aAt * vec3(1., 1., -1.) + uPlace.xyz;
-  vec3 n = normalize(aNormal.xyz * vec3(1., 1., -1.));
-  vec3 lit = mix(uGnd.rgb, uAmb.rgb, n.y * .5 + .5) + uSunCol.rgb * max(dot(n, uSun.xyz), 0.);
-  vec4 haze = hazeAt(p);
-  vColour = show(mix(aLook.rgb * aLook.rgb * lit + uGlow.rgb * aLook.a * uPlace.w, haze.rgb, haze.a));
-  gl_Position = uView * vec4(p, 1.);
-}`;
-const FRAGMENT = `#version 300 es
-in mediump vec3 vColour;
-out mediump vec4 outColor;
-void main() { outColor = vec4(vColour, 1.); }`;
+const WHITE = [1, 1, 1, 0];
 
 export class LanternStage extends Stage {
   async prepare(step) {
     const { gl } = this;
     this.world = null;
-    const waiting = [startSkyPrograms(gl), startPrograms(gl, { thing: [VERTEX, FRAGMENT] })];
+    const waiting = [startSkyPrograms, startShapeProgram, startCopyProgram].map((start) => start(gl));
     const baking = startPrograms(gl, BAKED);
     await step();
     this.bake = baking();
-    this.things = [lantern(), pier()].map((shape) => makeMesh(gl, shape.finish(0.7), SHAPE_PARTS));
+    [this.lantern, this.pier] = [LANTERN, PIER].map((kind) => makeShape(gl, kind));
+    this.trees = placeTrees();
+    this.many = copyMeshes(gl, {}, MANY, Object.keys(this.trees.packed));
+    this.walls = await paintStack(gl, [[LAYER.plain, plain]], [], '', step);
     this.sky = makeSkyShapes(gl);
+    this.place = new Float32Array(16);
     this.makeNumbers();
     this.programs = Object.assign({}, ...waiting.map((ready) => ready()));
     await step();
@@ -53,16 +42,13 @@ export class LanternStage extends Stage {
 
   /** `scene`: camera, time, the place of the lantern, and how bright it is. */
   draw({ camera, time, place, bright }) {
-    const { gl, programs: { thing }, stats } = this;
+    const { gl, programs, stats } = this;
     this.begin(camera, time, this.air);
     useTexture(gl, PICTURE_PLACES.uSkyArt, this.world.sky);
-    gl.useProgram(thing.program);
-    this.things.forEach((mesh, i) => {
-      gl.uniform4f(thing.at.uPlace, ...(i ? [0, 0, 0, 0] : [...place, bright]));
-      gl.bindVertexArray(mesh.vao);
-      gl.drawElements(gl.TRIANGLES, mesh.count, mesh.type, 0);
-      stats.calls++; stats.triangles += mesh.count / 3;
-    });
-    drawSky(gl, this.programs, this.sky, [0, 0, 0], 0, stats);
+    useTexture(gl, PICTURE_PLACES.uWalls, this.walls, gl.TEXTURE_2D_ARRAY);
+    drawShape(gl, programs.one, this.lantern, standing(this.place, place), toneOf(this.air.glow, bright), stats);
+    drawShape(gl, programs.one, this.pier, standing(this.place, PIER_AT), WHITE, stats);
+    drawCopies(gl, programs.copies.program, this.many, this.trees, this.view, camera.eye, 1, stats);
+    drawSky(gl, programs, this.sky, [0, 0, 0], 0, stats);
   }
 }
