@@ -3,6 +3,7 @@
 import { build, transform } from 'esbuild';
 import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import * as often from './short.js';
 import { shortInShaders, tightShaders } from './shaders.mjs';
 
 export const ENGINE = new URL('../../', import.meta.url);
@@ -23,6 +24,9 @@ const shortShaders = {
   setup: (plugin) => plugin.onLoad({ filter: /[\\/]page[\\/]\w+\.js$/ }, async ({ path }) => ({ contents: tightShaders(await read(pathToFileURL(path))), loader: 'js' })),
 };
 
+/** { 'Math.max': 'Math_max' } and so on, for every name of short.js. */
+const OFTEN = Object.fromEntries(Object.keys(often).map((name) => [name.replace('_', '.'), name]));
+
 /** The kinds that have a folder beside `engine/sections/index.mjs`, whether the kit lists them or not. */
 export async function sectionFolders() {
   const entries = await readdir(new URL('sections/', ENGINE), { withFileTypes: true });
@@ -41,7 +45,8 @@ async function joinPage(folder) {
   // The only comments that stay are the marks of onlyUsed in core/fill.mjs. What stands after `KIT:` is for authors, not for players.
   const { outputFiles } = await build({
     entryPoints: [fileURLToPath(new URL('main.js', own))],
-    bundle: true, write: false, format: 'iife', minify: true, target: 'es2022', legalComments: 'inline', dropLabels: ['KIT'], mangleProps: await shortNames(own), plugins: [shortShaders],
+    bundle: true, write: false, format: 'iife', minify: true, target: 'es2022', legalComments: 'inline', dropLabels: ['KIT'], mangleProps: await shortNames(own),
+    define: OFTEN, inject: [fileURLToPath(new URL('core/build/short.js', ENGINE))], plugins: [shortShaders],
   });
   const { code: css } = await transform(await read(new URL('page.css', core)) + await read(new URL('page.css', own)), { loader: 'css', minify: true });
   const script = shortInShaders(outputFiles[0].text.trim()).replaceAll('</script', '<\\/script');

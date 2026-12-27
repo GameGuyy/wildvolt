@@ -1,10 +1,11 @@
 // The parts of the page that need no browser: quality control and saves.
 
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { page } from '../../../dist/racing.page.mjs';
-import { shortInShaders } from '../../../core/build/shaders.mjs';
+import { shortInShaders, WORDS } from '../../../core/build/shaders.mjs';
+import * as often from '../../../core/build/short.js';
 import * as control from '../../../core/page/quality.js';
 import { Racers } from '../page/racers.js';
 import * as saves from '../page/save.js';
@@ -150,6 +151,17 @@ test('names that only the page uses are short in the game, and none of them is o
 test('names inside shaders are short, and those that the page asks for by name stay', () => {
   for (const name of ['outColor', 'vHaze', 'vWorld', 'glint']) assert.ok(!page.includes(name), name);
   const script = 'const a=`#version 300 es\nuniform vec3 uSun;in vec3 vHere;void main(){vec3 long=vHere.xyz*uSun;gl_Position=vec4(long,${b},1.);}`,c=d.uSun';
-  assert.match(shortInShaders(script), /uniform vec3 uSun;in vec3 (\w{1,2});void main\(\)\{vec3 (\w{1,2})=\1\.xyz\*uSun;gl_Position=vec4\(\2,\$\{b\},1\.\);\}/);
-  assert.match(shortInShaders(`${script},e='vHere'`), /in vec3 vHere;/);
+  assert.match(shortInShaders(script), /uniform _3 uSun;in _3 (\w{1,2});void main\(\)\{_3 (\w{1,2})=\1\.xyz\*uSun;gl_Position=_4\(\2,\$\{b\},1\.\);\}/);
+  assert.match(shortInShaders(`${script},e='vHere'`), /in _3 vHere;/);
+});
+
+test('long words of the languages that the page is written in stand there once', () => {
+  assert.ok(page.split('Math.').length < 30, `Math. ${page.split('Math.').length} times`);
+  // Each is what it stands for, and no code has such a name of its own, which would be taken for it.
+  for (const [name, is] of Object.entries(often)) { const [of, one] = name.split('_'); assert.equal(is, globalThis[of][one], name); }
+  for (const folder of ['core/page', 'core/ui', 'sections/racing/page', 'sections/racing/rules', 'sections/racing/ui'].map((path) => new URL(`../../../${path}/`, import.meta.url))) {
+    for (const file of readdirSync(folder).filter((one) => /\.m?js$/.test(one))) assert.doesNotMatch(readFileSync(new URL(file, folder), 'utf8'), /\b(Math|Object|Array)_\w/, file);
+  }
+  for (const [long, short] of Object.entries(WORDS)) assert.ok(page.includes(`${short} ${long}`), `every shader is told what ${short} is`);
+  for (const word of ['smoothstep(', 'normalize(', 'vec3(', 'Object.entries(']) assert.ok(page.split(word).length < 3, word);
 });

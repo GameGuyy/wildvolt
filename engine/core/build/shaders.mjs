@@ -22,6 +22,9 @@ const KNOWN = new Set(`void float int uint bool sampler2D sampler2DArray sampler
   greaterThan equal round trunc asin acos distance faceforward inout out`.split(/\s+/));
 const LETTERS = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ';
 
+/** Long words of the language of shaders. core/page/gl.js tells every shader what the short ones stand for. */
+export const WORDS = { float: '_f', vec2: '_2', vec3: '_3', vec4: '_4', smoothstep: '_s', normalize: '_n' };
+
 /** Gives names that stand only in shaders two letters, the same in all, since shaders are put together from parts. What is asked for by name elsewhere keeps its own. */
 export function shortInShaders(script) {
   const isShader = (text) => /\bvec\d\b|void main|gl_/.test(text);
@@ -38,5 +41,6 @@ export function shortInShaders(script) {
   }
   const free = [...LETTERS].flatMap((a) => [...LETTERS].map((b) => a + b)).filter((name) => !taken.has(name));
   const short = new Map([...counts.keys()].filter((name) => !taken.has(name)).map((name, i) => [name, free[i] ?? name]));
+  for (const [long, name] of Object.entries(WORDS)) short.set(long, name);
   return script.replace(texts, (text) => (isShader(text) ? text.replace(/\$\{[^}]*\}|\.?\b[A-Za-z_]\w*/g, (name) => short.get(name) ?? name) : text));
 }

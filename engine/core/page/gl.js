@@ -85,13 +85,16 @@ export const PICTURE_PLACES = {
   uOwnArt: 0, uGroundArt: 1, uWalls: 2, uReflect: 3, uSkyArt: 4, uFar: 5, uDetail: 6,
 };
 
+/** What the short words stand for that build/shaders.mjs writes into the shaders of a page. */
+const WORDS = '_f float,_2 vec2,_3 vec3,_4 vec4,_s smoothstep,_n normalize'.replace(/(^|,)/g, '\n#define ');
+
 /** Starts compiling at once; `ready()` waits and reports what went wrong. */
 export function startPrograms(gl, sources) {
   const list = Object.entries(sources).map(([name, [vertex, fragment]]) => {
     const program = gl.createProgram();
     const parts = [[gl.VERTEX_SHADER, vertex], [gl.FRAGMENT_SHADER, fragment]].map(([kind, text]) => {
       const shader = gl.createShader(kind);
-      gl.shaderSource(shader, text);
+      gl.shaderSource(shader, text.replace(/\n/, `${WORDS}\n`));
       gl.compileShader(shader);
       gl.attachShader(program, shader);
       return shader;
