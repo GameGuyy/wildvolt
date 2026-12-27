@@ -82,7 +82,11 @@ void main() {
     base *= mix(.62, 1.12, facing);
   } else {
     base = vec3(vLook.y * vLook.y);
-    if (vLook.z > .2) { lens = 1.; hot = smoothstep(.62, .12, dot(vUv, vUv)); }
+    if (vLook.z > .2) { // a round lamp in its ring
+      float r = dot(vUv, vUv);
+      lens = step(r, .74); hot = smoothstep(.62, .12, r);
+      base += .3 * (1. - lens);
+    }
   }
   float sun = max(dot(n, uSun.xyz), 0.);
   vec3 c = base * (vLight + uSunCol.rgb * sun) * vShade;

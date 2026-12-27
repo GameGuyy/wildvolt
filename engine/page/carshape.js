@@ -116,7 +116,7 @@ function shell(car) {
   const wide = (z) => wideLine(z) - inset(z);
   const hip = (z) => hipLine(z) + lift - inset(z);
   const deck = (z) => deckLine(z) + lift - inset(z);
-  const floor = (z) => body.floor + lift + inset(z) * 0.5;
+  const floor = () => body.floor + lift;
   const top = (z, share) => mix(deck(z), hip(z), soft(0.3, 1, share));
   // The cabin stands on the deck; `roof` is its outline from the side.
   const [z0, z1, z2, z3, high, below] = cabin;
@@ -194,14 +194,14 @@ export function carShape(car, near) {
   const outs = near ? [0.045, 0.005, 0, 0.022, 0.05, 0.11] : [0.03, 0, 0.1];
   // Across the top, as shares of the width at the hip.
   const across = near ? [0.86, 0.64, 0.36, 0] : [0.55, 0];
-  const inner = 0.56;
+  const inner = Math.min(0.56, wide(front) - 0.1); // half the width of the floor
 
   const half = ([z, over]) => {
     const w = wide(z);
-    const under = floor(z);
+    const under = floor();
     const low = Math.max(under, over);
     const high = hip(z);
-    const points = [[Math.min(inner, w - 0.1), under], [Math.min(inner, w - 0.1), low]];
+    const points = [[inner, under], [inner, low]];
     ups.forEach((up, i) => points.push([w - outs[i] + (over && i < 2 ? 0.035 : 0), mix(low, high, up)]));
     const edge = w - outs[outs.length - 1];
     across.forEach((share) => points.push([edge * share, top(z, share)]));
@@ -230,8 +230,12 @@ export function carShape(car, near) {
   };
   const isTop = (j) => mirrored(j) >= sides;
   shape.grid(rows, (i, j) => (isTop(j) ? PAINT : sideLook(i, j)), (p, i, j) => (isTop(j) ? aboveUv : body.open ? sideUv : atNose(i) ? noseUv : atTail(i) ? tailUv : sideUv)(p));
-  const under = floor(0);
-  shape.quad([-inner, under, front - 0.3], [inner, under, front - 0.3], [inner, under, back + 0.2], [-inner, under, back + 0.2], DARK);
+  // The floor. Its ends have the corners of the faces there, so it bends as they do and nothing stays open.
+  const ends = [front, back].map((z) => {
+    const line = [inner, ...across.map((s) => Math.min(inner, s * (wide(z) - outs[0])))];
+    return [...line, ...line.slice(0, -1).reverse().map((x) => -x)].map((x) => [x, floor(), z]);
+  });
+  shape.grid(ends, DARK);
 
   // ---- The faces at the front and back ----
   const face = (z, look, uv) => {
@@ -336,7 +340,7 @@ function turned(shape, [x, y, z], profile, sides, look, { sx = 1, sy = 1, uv = n
 }
 
 function roundLamp(shape, [x, y, z], r, sides) {
-  turned(shape, [x, y, z], [[-0.07, r * 0.6], [0.01, r], [0.02, r * 0.86], [0.035, 0]], sides, (_, j) => [BLACK, METAL, LAMP][j],
+  turned(shape, [x, y, z], [[-0.07, r * 0.6], [0.01, r], [0.035, 0]], sides, (_, j) => (j ? LAMP : BLACK),
     { uv: (p) => [(p[0] - x) / r, (p[1] - y) / r] });
 }
 
