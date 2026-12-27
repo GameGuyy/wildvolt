@@ -30,7 +30,7 @@ export function finishScreen(ctx, end) {
   const ways = {
     '[finish:report': 0,
     report() {
-      const line = (name, value) => row([say(name, 'body', { ink: 'dim' }), say(value, 'item', { least: 0.6 })], { justify: 'between', gap: 12 });
+      const line = (name, value) => row([say(name, 'body', { ink: 'dim' }), say(value, 'time', { least: 0.6 })], { justify: 'between', gap: 12 });
       const stamp = { dir: 'over', w: 112, h: 112, skin: 'spot', tilt: -11, cls: 'stamp', kids: [place('place', { cls: '', after: undefined, ink: 'accentInk', scale: 1.1 })] };
       const card = () => ({ ...col([
         row([stamp, col([say(end.race, 'item', { from: `race ${end.race}`, lines: 2, least: 0.7 }), won(34)], { gap: 6, align: 'start', grow: 1 })], { gap: 16 }),
@@ -70,7 +70,7 @@ export function finishScreen(ctx, end) {
     ']finish:podium': 0,
     '[finish:side': 0,
     side() {
-      const top = () => row([{ skin: 'title', w: 8, h: 8, align2: 'fill' }, place('huge'), col([won(32), times('head', { align: 'start' })], { gap: 4, align: 'end', grow: 1 })], { gap: 14 });
+      const top = () => row([{ skin: 'title', w: 8, h: 8, align2: 'fill' }, place('huge'), col([won(32), times('time', { scale: 1.33, align: 'start' })], { gap: 4, align: 'end', grow: 1 })], { gap: 14 });
       return { shade: tall ? shade.down(0, 0.8) : shade.right(0.85), parts: [
         { name: 'card', place: tall ? 'bottom' : 'right', make: () => col([
           top(), say(end.race, 'item', { from: `race ${end.race}`, lines: 2, least: 0.7, ink: 'dim' }), ...words({ align: 'start' }), later(pair(...others)), later(main()),

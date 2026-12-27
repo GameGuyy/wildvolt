@@ -66,8 +66,8 @@ export function fontsOf({ letters, slant }) {
 
 /** Kinds of text: [size, which font: display, text, or the stronger of the two]. CAPS lists those that a surface writes in capitals. */
 const TYPES = {
-  title: [52, 'display'], name: [30, 'display'], head: [28, 'display'], item: [21, 'display'], main: [25, 'display'],
-  huge: [92, 'strong'], count: [118, 'strong'], said: [44, 'strong'], place: [48, 'strong'], speed: [42.5, 'strong'], clock: [20.5, 'text'],
+  title: [52, 'display'], name: [30, 'display'], head: [28, 'display'], item: [21, 'display'], main: [25, 'strong'],
+  huge: [92, 'strong'], count: [118, 'strong'], said: [44, 'strong'], place: [48, 'strong'], speed: [42.5, 'strong'], clock: [20.5, 'text'], time: [21, 'strong'],
   button: [17, 'text'], body: [16, 'text'], note: [14, 'text'], small: [13, 'text'],
 };
 /** Where a surface needs another size. */

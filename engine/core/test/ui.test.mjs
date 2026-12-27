@@ -280,7 +280,7 @@ test('large words and numbers are in the heavier of two fonts, and so is a name 
     const fonts = fontsFor({ letters, slant: false });
     const stem = (type, open) => stemOf(fonts[typeOf({ ...PLAIN, letters }, type, open).face]);
     const heavier = Math.max(...Object.values(fonts).map(stemOf));
-    for (const type of ['said', 'place', 'speed', 'count', 'huge']) assert.equal(stem(type), heavier, `${letters} ${type}`);
+    for (const type of ['said', 'place', 'speed', 'time', 'count', 'huge', 'main']) assert.equal(stem(type), heavier, `${letters} ${type}`);
     assert.equal(stem('name', true), heavier, letters);
   }
 });
