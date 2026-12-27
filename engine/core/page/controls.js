@@ -2,6 +2,7 @@
 
 import { clamp } from './gl.js';
 
+const DEGREES = 180 / Math.PI;
 const TILT = 24; // degrees that count as all the way
 const STILL = 0.07; // the part of it that counts as held straight
 const SILENT = 1000; // ms without a reading: this phone cannot feel tilting
@@ -45,12 +46,17 @@ export class Controls {
     addEventListener('keydown', (e) => { if (!e.repeat) { this.keys.add(e.code); this.read(); } });
     addEventListener('keyup', (e) => { this.keys.delete(e.code); this.read(); });
     addEventListener('blur', () => this.clear());
+    // A finger that is down began at a place of the old layout.
+    const { orientation } = screen;
+    (orientation ?? window).addEventListener(orientation ? 'change' : 'orientationchange', () => { this.touches.clear(); this.read(); });
     this.onTilt = (e) => {
-      const turned = screen.orientation?.angle ?? window.orientation ?? 0;
-      const lean = turned === 90 ? e.beta : turned === 270 || turned === -90 ? -e.beta : e.gamma;
-      if (lean === null || lean === undefined) return;
+      if (typeof e.beta !== 'number' || typeof e.gamma !== 'number') return;
       this.felt = true;
-      const part = clamp(lean / TILT, -1, 1);
+      // How far the right side of the picture leans down. The angles as reported jump where the phone passes upright.
+      const turned = screen.orientation?.angle ?? window.orientation ?? 0;
+      const [beta, gamma] = [e.beta / DEGREES, e.gamma / DEGREES];
+      const down = Math.asin(turned % 180 ? Math.sin(beta) : Math.cos(beta) * Math.sin(gamma)) * DEGREES;
+      const part = clamp((turned === 0 || turned === 90 ? down : -down) / TILT, -1, 1);
       this.tilt = Math.abs(part) < STILL ? 0 : part;
       this.read();
     };
@@ -80,7 +86,7 @@ export class Controls {
     clearTimeout(this.waiting);
     this.tilt = 0;
     this.tilting = on;
-    if (!on) return;
+    if (!on) { this.read(); return; }
     addEventListener('deviceorientation', this.onTilt);
     this.felt = false;
     // Where it has to be allowed, the wait starts after the answer.

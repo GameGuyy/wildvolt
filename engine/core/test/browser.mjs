@@ -4,6 +4,8 @@ import { once } from 'node:events';
 import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { after, before, describe, test } from 'node:test';
+import { fileURLToPath } from 'node:url';
+import { build } from 'esbuild';
 import { chromium } from 'playwright-core';
 import { phoneLine } from './phone.mjs';
 
@@ -82,5 +84,94 @@ describe('the phone check', () => {
     const adb = async (...args) => { calls.push(args.slice(0, 2).join(' ')); if (args[0] === 'shell') stop(); return args[0] === 'forward' ? '9' : ''; };
     await assert.rejects(phoneLine('', adb, { stopped }), /Stopped/);
     assert.deepEqual(calls.slice(-2), ['reverse --remove', 'forward --remove']);
+  });
+});
+
+describe('the parts of the page', () => {
+  let browser;
+  let parts;
+  before(async () => {
+    const names = ['controls'];
+    const contents = names.map((name) => `export * from './${name}.js';`).join('\n');
+    const resolveDir = fileURLToPath(new URL('../page/', import.meta.url));
+    const { outputFiles } = await build({ stdin: { contents, resolveDir }, bundle: true, write: false, format: 'iife', globalName: 'core' });
+    parts = outputFiles[0].text;
+    browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--enable-unsafe-swiftshader'] });
+  });
+  after(() => browser?.close());
+
+  /** An empty page with these parts as `core`. */
+  async function blank(t) {
+    const page = await browser.newPage();
+    t.after(() => page.close());
+    await page.setContent('<div id="area" style="position:fixed;inset:0"></div>');
+    await page.addScriptTag({ content: parts });
+    return page;
+  }
+
+  /** What the phone reports when its picture stands `raised` degrees up from lying flat, and is rolled to the right. */
+  function readings(raised, rolled, angle) {
+    const [a, b] = [raised, rolled].map((v) => (v * Math.PI) / 180);
+    // Upwards, first as the picture is turned, then as the phone is.
+    const [right, up, out] = [-Math.sin(a) * Math.sin(b), Math.sin(a) * Math.cos(b), Math.cos(a)];
+    const [x, y] = { 0: [right, up], 90: [up, -right], 180: [-right, -up], 270: [-up, right] }[angle];
+    // As the browser standard turns: first beta round x, then gamma round y, which stays within 90 degrees.
+    const away = Math.sign(out) * Math.hypot(x, out);
+    const degrees = (v) => (v * 180) / Math.PI;
+    return { beta: degrees(Math.atan2(y, away)), gamma: degrees(Math.atan2(-x / away, out / away)) };
+  }
+
+  test('tilting is the lean of the picture against the ground, however the phone is held', async (t) => {
+    const page = await blank(t);
+    const held = [[60, 10, 0.36], [80, 2, 0.08], [100, 2, 0.08], [30, 20, 0.41], [80, -10, -0.41], [100, -10, -0.41], [60, 60, 1]];
+    for (const angle of [0, 90, 180, 270]) {
+      const tilts = await page.evaluate(([turned, all]) => {
+        Object.defineProperty(screen.orientation, 'angle', { value: turned, configurable: true });
+        const controls = new core.Controls({});
+        return all.map((reading) => { controls.onTilt(reading); return controls.tilt; });
+      }, [angle, held.map(([raised, rolled]) => readings(raised, rolled, angle))]);
+      held.forEach(([raised, rolled, wanted], i) => assert.ok(Math.abs(tilts[i] - wanted) < 0.006, `${angle}: raised ${raised}, rolled ${rolled}: ${tilts[i]}, not ${wanted}`));
+    }
+  });
+
+  test('in landscape, below upright, tilting is what the phone reports', async (t) => {
+    const page = await blank(t);
+    const tilts = await page.evaluate(() => [90, 270].map((turned) => {
+      Object.defineProperty(screen.orientation, 'angle', { value: turned, configurable: true });
+      const controls = new core.Controls({});
+      return [-20, -6, 3, 12, 24, 80].map((beta) => { controls.onTilt({ beta, gamma: 40 }); return Math.round(controls.tilt * 1e6) / 1e6; });
+    }));
+    const wanted = [-0.833333, -0.25, 0.125, 0.5, 1, 1];
+    assert.deepEqual(tilts, [wanted, wanted.map((v) => -v)]);
+  });
+
+  test('turning the phone lets go of the fingers, not of the keys', async (t) => {
+    const page = await blank(t);
+    const seen = await page.evaluate(() => {
+      const area = document.getElementById('area');
+      const controls = new core.Controls({ area });
+      let reads = 0;
+      controls.read = () => { reads++; };
+      dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyA' }));
+      area.dispatchEvent(new PointerEvent('pointerdown', { pointerId: 5, clientX: 9, clientY: 9 }));
+      const before = [controls.touches.size, reads];
+      screen.orientation.dispatchEvent(new Event('change'));
+      return [before, [controls.touches.size, controls.keys.size, reads]];
+    });
+    assert.deepEqual(seen, [[1, 2], [0, 1, 3]]);
+  });
+
+  test('the section is told when tilting is turned off', async (t) => {
+    const page = await blank(t);
+    const seen = await page.evaluate(() => {
+      const controls = new core.Controls({});
+      controls.feelTilt(true);
+      controls.onTilt({ beta: 0, gamma: 24 });
+      let heard = null;
+      controls.read = () => { heard = controls.tilt; };
+      controls.feelTilt(false);
+      return heard;
+    });
+    assert.equal(seen, 0);
   });
 });
