@@ -201,7 +201,8 @@ export function carShape(car, near) {
     const under = floor();
     const low = Math.max(under, over);
     const high = hip(z);
-    const points = [[inner, under], [inner, low]];
+    // The roof of a wheel's arch stays under the bonnet.
+    const points = [[inner, under], [inner, Math.max(under, Math.min(low, top(z, inner / (w - outs[outs.length - 1])) - 0.03))]];
     ups.forEach((up, i) => points.push([w - outs[i] + (over && i < 2 ? 0.035 : 0), mix(low, high, up)]));
     const edge = w - outs[outs.length - 1];
     across.forEach((share) => points.push([edge * share, top(z, share)]));
