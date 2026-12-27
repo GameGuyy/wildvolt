@@ -1,0 +1,113 @@
+// ---- SUNSET ----
+look amber_rain {
+  time: dusk, weather: rain, fog: 0.2
+  sky: #4a2c66, horizon: #ff8a4c, sun: #ffd9a0
+  ground: #4b5a48, road: #30313c, line: #ffe9c2, glow: #ffc21f
+}
+look rust_harbour {
+  time: dusk, weather: rain, fog: 0.22
+  sky: #232a66, horizon: #8d9ad6, sun: #ffb27a
+  ground: #3d5c62, road: #272c3a, line: #f2f5ff, glow: #ff6a2b
+}
+// ---- NIGHT ----
+look bazaar_neon {
+  time: night, weather: rain, fog: 0.22
+  sky: #140f3a, horizon: #7a2f9c, sun: #d9c8ff
+  ground: #353050, road: #262736, line: #ffd6f2, glow: #ff2e9a
+}
+look storm_flyover {
+  time: night, weather: rain, fog: 0.18
+  sky: #0b2740, horizon: #2b8aa0, sun: #e8f4ff
+  ground: #35545a, road: #2b3440, line: #e6fbff, glow: #7dff3a
+}
+
+// Wide seaside road, gentle: the welcome track.
+track "Palm Causeway" {
+  look: amber_rain, width: 17, loop: yes
+  straight 290 { boost at 180, scenery: stands }
+  turn right 90 radius 150 bank 6 { scenery: palms }
+  straight 150 { boost at 40 }
+  ramp 18 height 2.6 spin flat
+  straight 230 { scenery: fields }
+  turn right 90 radius 95 bank 8 { scenery: palms }
+  straight 90
+  turn left 45 radius 130 { scenery: towers }
+  turn right 90 radius 110 bank 7
+  turn left 45 radius 130
+  fork left 220 { boost at 90 }
+  turn right 90 radius 90 bank 9 { scenery: palms }
+  straight 260 { boost at 80, scenery: arches }
+  straight 160 { scenery: palms }
+  turn right 90 radius 120 bank 6 { scenery: stands }
+}
+
+// Docks: long blast, hairpin, swing between the cranes, a climb to the bridge.
+track "Crane Harbour" {
+  look: rust_harbour, width: 16, loop: yes
+  straight 300 { boost at 190, scenery: cranes }
+  turn right 120 radius 80 bank 11
+  straight 130 { boost at 30 }
+  turn left 80 radius 90 bank 8 { scenery: stands }
+  straight 150 { boost at 40, scenery: cranes }
+  ramp 20 height 3.4 spin roll
+  straight 210 { scenery: palms }
+  turn right 140 radius 85 climb 9 bank 11 { scenery: cranes }
+  straight 320 { boost at 70, boost at 210, scenery: bridge }
+  turn right 60 radius 150 climb -9
+  fork right 300 { boost at 120 }
+  turn left 50 radius 110 { scenery: palms }
+  turn right 85 radius 75 bank 10
+  straight 180 { boost at 50, scenery: tunnel }
+  turn right 85 radius 100 bank 8 { scenery: stands }
+}
+
+// Tight neon streets: drift after drift.
+track "Neon Bazaar" {
+  look: bazaar_neon, width: 15, loop: yes
+  straight 240 { boost at 140, scenery: neon }
+  turn right 90 radius 65 bank 10
+  straight 110 { boost at 25 }
+  turn left 90 radius 70 bank 9 { scenery: towers }
+  straight 160 { boost at 40, scenery: arches }
+  turn right 110 radius 75 bank 10 { scenery: neon }
+  straight 140 { boost at 25 }
+  ramp 18 height 3 spin flip
+  straight 230 { scenery: stands }
+  turn right 70 radius 80 bank 9 { scenery: neon }
+  fork left 200 { boost at 80 }
+  turn right 100 radius 70 bank 10 { scenery: towers }
+  turn left 60 radius 85 bank 7
+  straight 170 { boost at 60, scenery: tunnel }
+  turn right 50 radius 100 bank 6 { scenery: neon }
+  straight 320 { boost at 60, boost at 200, scenery: stands }
+  turn right 90 radius 65 bank 10 { scenery: neon }
+}
+
+// A night sprint over the whole city.
+track "Skyline Flyover" {
+  look: storm_flyover, width: 15, loop: no
+  straight 280 { boost at 180, scenery: stands }
+  turn left 60 radius 160 climb 8 bank 6 { scenery: towers }
+  turn right 100 radius 80 climb 8 bank 11
+  straight 240 { boost at 80, scenery: bridge }
+  turn left 75 radius 130 { scenery: neon }
+  straight 160 { boost at 50 }
+  ramp 22 height 4 spin roll
+  straight 270 { scenery: towers }
+  turn right 110 radius 90 climb -10 bank 10
+  fork right 260 { boost at 100, scenery: cranes }
+  turn left 95 radius 75 bank 11
+  turn right 60 radius 140
+  straight 220 { boost at 70, scenery: tunnel }
+  turn left 120 radius 85 climb 10 bank 11 { scenery: neon }
+  straight 210 { boost at 60, scenery: arches }
+  turn right 70 radius 170 climb 6 { scenery: towers }
+  straight 150 { boost at 40 }
+  ramp 20 height 3.6 spin flip
+  straight 260 { scenery: neon }
+  turn left 85 radius 75 climb -8 bank 11
+  turn right 95 radius 95 climb -8 bank 9 { scenery: cranes }
+  straight 180 { boost at 60, scenery: bridge }
+  turn left 40 radius 180 { scenery: towers }
+  straight 330 { boost at 130, scenery: stands }
+}
