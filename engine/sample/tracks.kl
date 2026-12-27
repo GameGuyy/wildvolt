@@ -74,8 +74,10 @@ track "Glass Mile" {
   straight 200 { boost at 60 }
   turn left 60 radius 90
   turn right 80 radius 85 bank 6
-  straight 180 { scenery: bridge }
+  straight 280 { boost at 200, scenery: bridge }
   fork right 200 { boost at 90 }
   turn right 40 radius 140
+  straight 240 { boost at 120, scenery: towers }
+  turn left 70 radius 100 climb -6 bank 8
   straight 420 { boost at 120, scenery: stands }
 }

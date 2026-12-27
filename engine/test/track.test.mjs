@@ -44,7 +44,7 @@ test('own sine, cosine and angle are close to the real ones', () => {
 test('the sample tracks have no problems and are of a good length', () => {
   for (const track of tracks) {
     assert.deepEqual(track.problems, []);
-    assert.ok(track.length > 1800 && track.length < 4000, `${track.length}`);
+    assert.ok(track.length > 1800 && track.length < 4500, `${track.length}`);
     assert.ok(Math.abs(track.step - 2) < 0.01);
     assert.equal(track.pos.length, 3 * track.count);
   }
