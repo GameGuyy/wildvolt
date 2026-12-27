@@ -115,6 +115,8 @@ life.boot(performance.now());
 - To go to a place: `await life.enter(wish, make)`. `wish` is anything that tells places apart. `make` is async and builds the place; it may return
   a function, which runs only when no newer wish has come since. Change what is on the screen there, not in `make`.
 - To start a game: `if (!life.starting()) return;`, get everything ready, `if (life.state.lost) return;`, then `life.started()`. When it is over: `life.ended()`.
+- `page.screens` puts screens and `page.cards` cards on the page, as in Styles and screens. Call `page.screens.paint(glow)` with the bright colour of a new
+  place. `page.screens.letter(el, type)` gives the letters of the style to an element of your own, such as `#say`.
 - `page.buzz(ms)` shakes the phone, unless the person turned that off. Do not call `navigator.vibrate`.
 - `progress.settings.calm` is the person's wish for less movement, and set from the start where the phone asks for it. Obey it: no shaking
   camera, no slow motion, slower turns, less rushing air. The core cannot do this for you.
@@ -231,7 +233,7 @@ of the picture against its height, is set for you.
 
 ### What `Menus` needs
 
-`new Menus(app, home)`: `home` is the word for the menu, as on a button. `app` has `progress`, `store` and `sound`, and:
+`new Menus(app, home)`: `home` is the word for the menu, as on a button. `app` has all that `openPage` gave, `sound`, and:
 
 | Name | What it does |
 |---|---|
