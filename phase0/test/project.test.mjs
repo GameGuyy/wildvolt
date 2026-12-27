@@ -1,0 +1,480 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import {
+  copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { deflateRawSync } from 'node:zlib';
+import { readZip, writeZip } from '../kit/lib/zip.mjs';
+import {
+  loadProject, logCall, newGameId, newProject, openProject, report, saveProject, titleFor, writeProject,
+} from '../kit/lib/project.mjs';
+
+const B = (text) => Buffer.from(text);
+const tmp = mkdtempSync(join(tmpdir(), 'playkiln-'));
+test.after(() => rmSync(tmp, { recursive: true, force: true }));
+
+const fresh = () => mkdtempSync(join(tmp, 'd-'));
+const refused = /not a Playkiln project/;
+
+let files = 0;
+const fileOf = (bytes) => {
+  const path = join(tmp, `file-${files++}`);
+  writeFileSync(path, bytes);
+  return path;
+};
+const kiln = { name: 'Lighthouse', gameId: 'a0123456789b', version: 0, secret: 'apple', finished: false, notes: [] };
+const kilnEntry = (change = {}) => ({ name: 'kiln.json', data: B(JSON.stringify({ ...kiln, ...change })) });
+const entry = (name, data = 'x') => ({ name, data: B(data) });
+const zipOf = (...entries) => fileOf(writeZip(entries));
+const zipWith = (name) => zipOf(kilnEntry(), entry(name));
+
+/** Every file under a folder, as sorted `a/b` paths. */
+const tree = (dir, under = '') => readdirSync(join(dir, under), { withFileTypes: true })
+  .flatMap((e) => (e.isDirectory() ? tree(dir, `${under}${e.name}/`) : [under + e.name]))
+  .sort();
+
+/** A project with source, an undo copy, a logged call and things that must not be packed. */
+function project(name = 'Lighthouse') {
+  const dir = fresh();
+  newProject(dir, name);
+  writeFileSync(join(dir, 'src', 'main.kl'), 'game {}\n'.repeat(100));
+  mkdirSync(join(dir, 'undo', 'src'), { recursive: true });
+  writeFileSync(join(dir, 'undo', 'src', 'main.kl'), 'game {}\n');
+  logCall(dir, { cmd: 'new', ms: 5, inChars: 40, outChars: 80 });
+  writeFileSync(join(dir, 'picture.png'), 'png');
+  writeFileSync(join(dir, 'lighthouse-v1.html'), 'html');
+  return dir;
+}
+
+/** A zip as a streaming zipper writes it: sizes and checksum come after each entry's data. */
+function streamedZip(entries) {
+  // Take checksums from our own writer, then move them behind the data.
+  const parts = [], central = [];
+  let offset = 0;
+  for (const { name, data } of entries) {
+    const crc = writeZip([{ name, data }]).readUInt32LE(14);
+    const packed = deflateRawSync(data);
+    const local = Buffer.alloc(30);
+    local.writeUInt32LE(0x04034b50, 0);
+    local.writeUInt16LE(20, 4);
+    local.writeUInt16LE(0x0808, 6);
+    local.writeUInt16LE(8, 8);
+    local.writeUInt16LE(name.length, 26);
+    const descriptor = Buffer.alloc(16);
+    descriptor.writeUInt32LE(0x08074b50, 0);
+    descriptor.writeUInt32LE(crc, 4);
+    descriptor.writeUInt32LE(packed.length, 8);
+    descriptor.writeUInt32LE(data.length, 12);
+    const head = Buffer.alloc(46);
+    head.writeUInt32LE(0x02014b50, 0);
+    local.copy(head, 6, 4, 10);
+    head.writeUInt32LE(crc, 16);
+    head.writeUInt32LE(packed.length, 20);
+    head.writeUInt32LE(data.length, 24);
+    head.writeUInt16LE(name.length, 28);
+    head.writeUInt32LE(offset, 42);
+    const piece = Buffer.concat([local, B(name), packed, descriptor]);
+    parts.push(piece);
+    central.push(head, B(name));
+    offset += piece.length;
+  }
+  const directory = Buffer.concat(central);
+  const end = Buffer.alloc(22);
+  end.writeUInt32LE(0x06054b50, 0);
+  end.writeUInt16LE(entries.length, 8);
+  end.writeUInt16LE(entries.length, 10);
+  end.writeUInt32LE(directory.length, 12);
+  end.writeUInt32LE(offset, 16);
+  return Buffer.concat([...parts, directory, end]);
+}
+
+// --- zip ---
+
+test('zip round trip keeps bytes and names', () => {
+  const z = writeZip([{ name: 'src/a.txt', data: B('hi') }, { name: 'empty', data: B('') }]);
+  assert.deepEqual([...readZip(z)], [['src/a.txt', B('hi')], ['empty', B('')]]);
+});
+
+test('the same content gives the same bytes, with a standard checksum and UTF-8 names', () => {
+  const make = () => writeZip([entry('src/दीया.kl', '123456789')]);
+  const zip = make();
+  assert.deepEqual(make(), zip);
+  assert.equal(zip.readUInt32LE(14), 0xcbf43926);
+  assert.equal(zip.readUInt16LE(6) & 0x0800, 0x0800);
+  assert.deepEqual([...readZip(zip).keys()], ['src/दीया.kl']);
+});
+
+test('another unzip program opens the file', (t) => {
+  const zip = join(fresh(), 'game.zip');
+  const long = 'light the lamp\n'.repeat(200);
+  writeFileSync(zip, writeZip([kilnEntry(), entry('src/main.kl', long), entry('src/empty.kl', '')]));
+
+  const run = (command, args, env) => spawnSync(command, args, { encoding: 'utf8', env: { ...process.env, ...env } });
+  const has = (command, args, says = '') => {
+    const r = run(command, args);
+    return r.status === 0 && r.stdout.includes(says);
+  };
+  const tools = [];
+  if (has('unzip', ['-v'])) tools.push(['unzip', (out) => run('unzip', ['-q', zip, '-d', out])]);
+  const tar = [join(process.env.SystemRoot ?? '/', 'System32', 'tar.exe'), 'tar', 'bsdtar']
+    .find((c) => has(c, ['--version'], 'bsdtar'));
+  if (tar) tools.push(['bsdtar', (out) => run(tar, ['-xf', zip, '-C', out])]);
+  const shell = ['pwsh', 'powershell'].find((c) => has(c, ['-NoProfile', '-Command', 'Get-Command Expand-Archive']));
+  if (shell) {
+    tools.push(['Expand-Archive', (out) => run(shell, ['-NoProfile', '-Command',
+      '$ErrorActionPreference = "Stop"; Expand-Archive -LiteralPath $env:PK_ZIP -DestinationPath $env:PK_OUT'],
+    { PK_ZIP: zip, PK_OUT: out })]);
+  }
+  if (!tools.length) return t.skip('no unzip, bsdtar or Expand-Archive on this machine');
+
+  for (const [tool, extract] of tools) {
+    const out = fresh();
+    const r = extract(out);
+    assert.equal(r.status, 0, `${tool}: ${r.stderr}`);
+    assert.equal(readFileSync(join(out, 'src', 'main.kl'), 'utf8'), long, tool);
+    assert.equal(readFileSync(join(out, 'src', 'empty.kl'), 'utf8'), '', tool);
+  }
+  t.diagnostic(`opened with: ${tools.map(([tool]) => tool).join(', ')}`);
+});
+
+// --- titles, ids, new projects ---
+
+test('long, empty and emoji titles', () => {
+  assert.equal([...titleFor('x'.repeat(200))].length, 30);
+  assert.equal(titleFor('  \n '), 'My Game');
+  const family = '👨‍👩‍👧';
+  assert.equal(titleFor(family.repeat(40)), family.repeat(30)); // joined emoji stay whole
+});
+
+test('titles lose control and direction characters but keep what is seen', () => {
+  assert.equal(titleFor(' Light\u0000\u001bhouse\u007f '), 'Lighthouse');
+  assert.equal(titleFor('\u202eabc\u202c\u2066d\u2069\u200f\u061c'), 'abcd');
+  assert.equal(titleFor('\u200d\u200b\u202e'), 'My Game');
+  assert.equal(titleFor('"</script>" दीया'), '"</script>" दीया');
+});
+
+test('a game id is a letter and 11 letters or digits', () => {
+  const ids = Array.from({ length: 100 }, newGameId);
+  for (const id of ids) assert.match(id, /^[a-z][a-z0-9]{11}$/);
+  assert.equal(new Set(ids).size, 100);
+});
+
+test('a new project is complete and keeps its secret to itself', () => {
+  const dir = join(fresh(), 'game');
+  const code = `import { newProject } from ${JSON.stringify(new URL('../kit/lib/project.mjs', import.meta.url).href)};
+    newProject(process.argv[1], 'Lighthouse');`;
+  const r = spawnSync(process.execPath, ['--input-type=module', '-e', code, dir], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(r.stdout + r.stderr, '');
+  const made = loadProject(dir);
+  assert.deepEqual({ ...made, gameId: '', secret: '' },
+    { name: 'Lighthouse', gameId: '', version: 0, secret: '', finished: false, notes: [] });
+  assert.match(made.secret, /^[a-z]+$/);
+  assert.ok(existsSync(join(dir, 'src')));
+});
+
+test('a second project in the same folder is refused', () => {
+  const dir = project();
+  const before = loadProject(dir);
+  assert.throws(() => newProject(dir, 'Other'), /already has a project/);
+  assert.deepEqual(loadProject(dir), before);
+});
+
+test('a changed project is written whole, and a failed write leaves no scraps', () => {
+  const dir = project();
+  const changed = { ...loadProject(dir), version: 1, notes: ['lamp'] };
+  writeProject(dir, changed);
+  assert.deepEqual(loadProject(dir), changed);
+  assert.throws(() => writeProject(dir, { ...changed, version: -1 }), refused);
+  assert.deepEqual(loadProject(dir), changed);
+  const blocked = fresh();
+  mkdirSync(join(blocked, 'kiln.json', 'in-the-way'), { recursive: true });
+  assert.throws(() => writeProject(blocked, changed));
+  assert.deepEqual(readdirSync(blocked), ['kiln.json']);
+});
+
+// --- saving ---
+
+test('saving writes two identical files holding the project and nothing else', () => {
+  const dir = project();
+  const [file, copy] = saveProject(dir);
+  assert.deepEqual([file, copy], [join(dir, 'lighthouse.kiln'), join(dir, 'lighthouse.kiln.zip')]);
+  assert.deepEqual(readFileSync(copy), readFileSync(file));
+  assert.deepEqual([...readZip(readFileSync(file)).keys()],
+    ['kiln.json', 'log.jsonl', 'src/main.kl', 'undo/src/main.kl']);
+  saveProject(dir); // the files already there are not packed into the next one
+  assert.deepEqual(readFileSync(copy), readFileSync(file));
+  assert.equal(readZip(readFileSync(file)).size, 4);
+});
+
+test('the file name is safe whatever the game is called', () => {
+  for (const [name, slug] of [
+    ['My  Café: "Night" </script>', 'my-cafe-night-script'],
+    ['दीया', 'game'],
+    ['🎮🎮', 'game'],
+    ['../..', 'game'],
+    ['CON', 'con-game'],
+    ['lpt1', 'lpt1-game'],
+    ['a'.repeat(29) + ' b', 'a'.repeat(29)],
+    ['ﬃ'.repeat(30), 'ffi'.repeat(13) + 'f'],
+  ]) {
+    const [file] = saveProject(project(name));
+    assert.ok(file.endsWith(`${slug}.kiln`), `${name} gave ${file}`);
+  }
+});
+
+test('a stopped save leaves the last good file', () => {
+  const a = project();
+  const [file, copy] = saveProject(a);
+  const before = readFileSync(file);
+  logCall(a, { cmd: 'write', ms: 1, inChars: 1, outChars: 1 });
+  const names = readdirSync(a);
+  assert.throws(() => saveProject(a, { failBeforeRename: true }));
+  assert.deepEqual(readFileSync(file), before);
+  assert.deepEqual(readFileSync(copy), before);
+  assert.deepEqual(readdirSync(a), names);
+});
+
+test('a project that could not be opened again is not saved', () => {
+  const big = project();
+  writeFileSync(join(big, 'src', 'big.bin'), Buffer.alloc(21 * 1024 * 1024));
+  assert.throws(() => saveProject(big), /20 MB/);
+  const many = project();
+  for (let i = 0; i < 500; i++) writeFileSync(join(many, 'src', `f${i}`), '');
+  assert.throws(() => saveProject(many), /500/);
+  assert.ok(!existsSync(join(many, 'lighthouse.kiln')));
+});
+
+// --- opening ---
+
+test('a project comes back whole, whatever the file is called', () => {
+  const a = project();
+  const [file] = saveProject(a);
+  for (const name of ['lighthouse (1).kiln.zip', 'file', 'lighthouse.kiln.bin']) {
+    copyFileSync(file, join(tmp, name));
+    const dir = join(fresh(), 'game');
+    assert.deepEqual(openProject(join(tmp, name), dir), loadProject(a));
+    assert.deepEqual(tree(dir), ['kiln.json', 'log.jsonl', 'src/main.kl', 'undo/src/main.kl']);
+    assert.deepEqual(readFileSync(join(dir, 'src', 'main.kl')), readFileSync(join(a, 'src', 'main.kl')));
+  }
+});
+
+test('a project with no source yet still opens with a source folder', () => {
+  const dir = fresh();
+  openProject(zipOf(kilnEntry()), dir);
+  assert.ok(existsSync(join(dir, 'src')));
+});
+
+test('entries with data descriptors are read', () => {
+  const entries = [kilnEntry(), entry('src/main.kl', 'lamp\n'.repeat(50))];
+  const dir = fresh();
+  assert.deepEqual(openProject(fileOf(streamedZip(entries)), dir), kiln);
+  assert.deepEqual(readFileSync(join(dir, 'src', 'main.kl')), entries[1].data);
+});
+
+test('a project wrapped in a folder or in another zip still opens', () => {
+  const inner = writeZip([kilnEntry(), entry('src/main.kl')]);
+  const folder = (top) => [entry(`${top}/`, ''), { ...kilnEntry(), name: `${top}/kiln.json` },
+    entry(`${top}/src/`, ''), entry(`${top}/src/main.kl`)];
+  for (const file of [
+    zipOf(...folder('lighthouse (1)')),
+    zipOf({ name: 'lighthouse.kiln', data: inner }),
+    zipOf(entry('files/', ''), { name: 'files/lighthouse (1).kiln.zip', data: inner }),
+    zipOf({ name: 'lighthouse.kiln', data: writeZip(folder('game')) }),
+    zipOf(kilnEntry(), entry('src/', ''), entry('src/main.kl'), entry('undo/', '')),
+  ]) {
+    const dir = fresh();
+    assert.deepEqual(openProject(file, dir), kiln);
+    assert.deepEqual(tree(dir), ['kiln.json', 'src/main.kl']);
+  }
+});
+
+test('names from outside the project are refused', () => {
+  assert.throws(() => openProject(zipWith('../evil.txt'), fresh()), refused);
+  assert.ok(!existsSync(join(tmp, 'evil.txt')));
+});
+
+test('every unsafe or unknown name is refused before anything is written', () => {
+  for (const name of [
+    '/evil', '//host/share', 'src/../../evil', '..', 'C:/evil', 'src/c:evil', 'src\\evil', '..\\evil',
+    'src/a\u0000b', 'src/a\nb', 'src/a\u007fb', 'src//a', 'src/./a', 'src/a.', 'src/a ', 'src/nul', 'undo/COM1.txt',
+    'evil.txt', 'src', 'lib/a.kl', 'kiln.json/a', '__MACOSX/src/a', 'log.jsonl/', 'other/',
+  ]) {
+    const dir = fresh();
+    assert.throws(() => openProject(zipWith(name), dir), refused, JSON.stringify(name));
+    assert.deepEqual(readdirSync(dir), [], JSON.stringify(name));
+  }
+  // Unsafe names are refused inside a wrapper too.
+  for (const file of [
+    zipOf({ ...kilnEntry(), name: 'w/kiln.json' }, entry('w/../evil')),
+    zipOf({ name: '../a.kiln', data: writeZip([kilnEntry()]) }),
+    zipOf({ name: 'a.kiln', data: writeZip([kilnEntry(), entry('../evil')]) }),
+  ]) assert.throws(() => openProject(file, fresh()), refused);
+});
+
+test('two entries that would land on one file are refused', () => {
+  for (const names of [['src/a', 'src/a'], ['src/a', 'src/A'], ['src/a', 'src/a/b'], ['src/a/b', 'src/a']]) {
+    const dir = fresh();
+    assert.throws(() => openProject(zipOf(kilnEntry(), ...names.map((n) => entry(n))), dir), refused, `${names}`);
+    assert.deepEqual(readdirSync(dir), []);
+  }
+});
+
+test('a wrong file gives a plain reason', () => {
+  const aPhoto = fileOf(Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(5000, 7)]));
+  assert.throws(() => openProject(aPhoto, fresh()), refused);
+  for (const file of [
+    fileOf(B('')),
+    fileOf(B('PK')),
+    join(tmp, 'no-such-file'),
+    zipOf(),
+    zipOf(entry('readme.txt')),
+    zipOf(entry('src/a')),
+    zipOf(entry('kiln.json', 'not json')),
+    zipOf(entry('kiln.json', 'null')),
+    zipOf(kilnEntry({ gameId: '<script>' })),
+    zipOf(kilnEntry({ version: '1' })),
+    zipOf(kilnEntry({ notes: undefined })),
+    zipOf(kilnEntry({ finished: undefined })),
+    zipOf({ name: 'a.kiln', data: B('not a zip') }),
+    zipOf({ name: 'a.kiln', data: writeZip([{ name: 'b.kiln', data: writeZip([kilnEntry()]) }]) }),
+  ]) assert.throws(() => openProject(file, fresh()), refused, file);
+});
+
+test('a damaged or cut-short zip is refused', () => {
+  const good = writeZip([kilnEntry(), entry('src/a', 'abcdef')]);
+  const flipped = Buffer.from(good);
+  flipped[good.indexOf('abcdef')] ^= 1;
+  const cuts = [good.subarray(0, good.length - 1), good.subarray(0, 60), good.subarray(40)];
+  for (const bytes of [flipped, ...cuts]) {
+    const dir = fresh();
+    assert.throws(() => openProject(fileOf(bytes), dir), refused);
+    assert.deepEqual(readdirSync(dir), []);
+  }
+});
+
+test('too many entries or too many bytes are refused', () => {
+  const many = Array.from({ length: 500 }, (_, i) => entry(`src/${i}`, ''));
+  assert.throws(() => openProject(zipOf(kilnEntry(), ...many), fresh()), refused);
+  openProject(zipOf(kilnEntry(), ...many.slice(1)), fresh()); // 500 entries are allowed
+
+  const half = { data: Buffer.alloc(11 * 1024 * 1024) };
+  assert.throws(() => openProject(zipOf(kilnEntry(), { name: 'src/a', ...half }, { name: 'src/b', ...half }), fresh()),
+    refused);
+
+  // A zip that claims to be small is stopped while it is being unpacked.
+  const bomb = writeZip([{ name: 'src/a', data: Buffer.alloc(21 * 1024 * 1024) }]);
+  bomb.writeUInt32LE(10, bomb.indexOf(Buffer.from([0x50, 0x4b, 1, 2])) + 24);
+  assert.throws(() => readZip(bomb), /20 MB/);
+});
+
+test('another project in the folder is left alone', () => {
+  const [file] = saveProject(project('Other'));
+  const dir = project();
+  const before = tree(dir);
+  const was = loadProject(dir);
+  assert.throws(() => openProject(file, dir), (e) => e.message.includes(dir) && /another project/.test(e.message));
+  assert.deepEqual(tree(dir), before);
+  assert.deepEqual(loadProject(dir), was);
+});
+
+test('a folder with files but no readable project is left alone', () => {
+  const file = zipOf(kilnEntry(), entry('src/main.kl'));
+  for (const [path, text] of [['src/mine.js', 'keep me'], ['log.jsonl', 'keep me'], ['kiln.json', 'keep me']]) {
+    const dir = fresh();
+    mkdirSync(join(dir, 'src'));
+    writeFileSync(join(dir, path), text);
+    assert.throws(() => openProject(file, dir), (e) => e.message.includes(dir));
+    assert.equal(readFileSync(join(dir, path), 'utf8'), text);
+  }
+});
+
+test('the same project in the folder is replaced completely', () => {
+  const a = project();
+  const [file] = saveProject(a);
+  const dir = fresh();
+  openProject(file, dir);
+  writeFileSync(join(dir, 'src', 'later.kl'), 'later');
+  writeFileSync(join(dir, 'picture.png'), 'png');
+  writeProject(dir, { ...loadProject(dir), version: 9 });
+  assert.deepEqual(openProject(file, dir), loadProject(a));
+  assert.deepEqual(tree(dir), ['kiln.json', 'log.jsonl', 'picture.png', 'src/main.kl', 'undo/src/main.kl']);
+  assert.deepEqual(loadProject(dir), loadProject(a));
+
+  openProject(zipOf({ name: 'kiln.json', data: readFileSync(join(a, 'kiln.json')) }), dir);
+  assert.deepEqual(tree(dir), ['kiln.json', 'picture.png']);
+});
+
+// --- session log ---
+
+const minute = 60_000;
+const call = (dir, cmd, endMinute, ms = 0, inChars = 0, outChars = 0) =>
+  logCall(dir, { cmd, ms, inChars, outChars, now: endMinute * minute });
+
+test('the report adds up calls, time and estimated tokens', () => {
+  const dir = fresh();
+  call(dir, 'new', 1, minute, 400, 800);
+  call(dir, 'write', 4, 1000, 4000, 100);
+  call(dir, 'write', 10, 500, 2, 1);
+  const r = report(dir);
+  assert.equal(r.calls, 3);
+  assert.equal(r.minutes, 10); // first call started at minute 0
+  assert.equal(r.inTokens, 1101);
+  assert.equal(r.outTokens, 225);
+  assert.equal(r.sessions, 1);
+  assert.match(r.note, /estimate/);
+  assert.deepEqual(r.perCommand, { new: { calls: 1, ms: minute }, write: { calls: 2, ms: 1500 } });
+});
+
+test('a call is stored with the current time', () => {
+  const dir = fresh();
+  const before = Date.now();
+  logCall(dir, { cmd: 'new', ms: 1, inChars: 1, outChars: 1 });
+  const { at } = JSON.parse(readFileSync(join(dir, 'log.jsonl'), 'utf8'));
+  assert.ok(at >= before && at <= Date.now());
+});
+
+test('a gap of 30 minutes starts a new session and is not counted', () => {
+  const dir = fresh();
+  call(dir, 'new', 0);
+  call(dir, 'write', 29);
+  assert.equal(report(dir).sessions, 1);
+  call(dir, 'write', 59);
+  call(dir, 'play', 64);
+  const r = report(dir);
+  assert.equal(r.sessions, 2);
+  assert.equal(r.minutes, 29 + 5);
+});
+
+test('opening in a new chat keeps the log and counts a new session', () => {
+  const a = project();
+  const [file] = saveProject(a);
+  const reopened = fresh();
+  openProject(file, reopened);
+  logCall(reopened, { cmd: 'open', ms: 3, inChars: 10, outChars: 10 });
+  assert.equal(report(reopened).calls, 2);
+  assert.equal(report(reopened).sessions, 2);
+});
+
+test('an open that is the first call is the first session', () => {
+  const dir = fresh();
+  call(dir, 'open', 0);
+  assert.equal(report(dir).sessions, 1);
+});
+
+test('damaged log lines are ignored, and the next call still counts', () => {
+  const dir = fresh();
+  call(dir, 'new', 0);
+  writeFileSync(join(dir, 'log.jsonl'), readFileSync(join(dir, 'log.jsonl'), 'utf8') + 'null\n{"at":12,"cm');
+  assert.equal(report(dir).calls, 1);
+  call(dir, 'write', 1);
+  assert.equal(report(dir).calls, 2);
+});
+
+test('an empty log reports nothing', () => {
+  const r = report(fresh());
+  assert.deepEqual([r.calls, r.minutes, r.inTokens, r.outTokens, r.sessions, r.perCommand], [0, 0, 0, 0, 0, {}]);
+});
