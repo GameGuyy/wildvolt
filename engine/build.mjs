@@ -19,13 +19,19 @@ const { outputFiles } = await build({
     setup({ onLoad }) {
       onLoad({ filter: /[\\/]page[\\/]\w+\.js$/ }, async ({ path }) => {
         const text = await read(path);
-        return { contents: text.replace(/`(#version|\$\{FRAME\}|\nuniform)[^`]*`/g, shorten), loader: 'js' };
+        return { contents: text.replace(/`(#version|\$\{[A-Z_]+\}|\nuniform)[^`]*`/g, shorten), loader: 'js' };
       });
     },
   }],
 });
 function shorten(shader) {
-  return shader.split('\n').map((line) => (line.startsWith('`#') || line.startsWith('#') ? line : line.replace(/\/\/.*$/, '').trim())).filter(Boolean).join('\n');
+  let out = '';
+  for (const line of shader.split('\n')) {
+    if (/^`?#/.test(line)) { out += `${out && !out.endsWith('\n') ? '\n' : ''}${line}\n`; continue; } // these need a line of their own
+    const code = line.replace(/\/\/.*$/, '').trim().replace(/ ?([=*/<>(){},;?:&|]) ?/g, '$1').replace(/([\w.)\]]) ([+-]) (?=[\w.(])/g, '$1$2');
+    out += /[;{},(]$/.test(code) || !code ? code : `${code}\n`;
+  }
+  return out;
 }
 
 const css = (await transform(await read(at('page/page.css')), { loader: 'css', minify: true })).code;
