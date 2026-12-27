@@ -1,0 +1,101 @@
+// The screens of a racing game, with an example of what a player has, over pictures of its own first race.
+import { clamp } from '../../../core/maths.mjs';
+import { drawScreen, placeScreen, screenFindings, screenSheet, SIZES } from '../../../core/kit/screens.mjs';
+import { openMiddle } from '../../../core/ui/layout.mjs';
+import { pauseScreen, settingsScreen, startScreen } from '../../../core/ui/parts.mjs';
+import { Chase } from '../page/chase.js';
+import { frameAt } from '../rules/track.mjs';
+import { outline } from '../ui/outline.mjs';
+import { finishScreen, menuFacts, menuScreen, playingScreen } from '../ui/screens.mjs';
+import { roadOf } from './playtest.mjs';
+import { Scene, chase } from './scene.mjs';
+
+/** The start, the garage, the race, the pause, the finish and the settings, as the page would build them. */
+function buildersOf(game, longest) {
+  const { track } = roadOf(game, game.races[0]);
+  const cars = game.races[0].rivals + 1;
+  const dots = ({ paint, w, h, about }) => {
+    const { at } = outline(track, w, h, { wide: 3 * about.unit });
+    [0.16, 0.13, 0.1].forEach((part, i) => {
+      const [x, y] = at(...[0, 2].map((k) => track.pos[Math.floor(track.count * part) * 3 + k]));
+      const r = (i ? 3.2 : 4.8) * about.unit;
+      paint([{ d: ['M', x - r, y, 'Q', x - r, y - r, x, y - r, 'Q', x + r, y - r, x + r, y, 'Q', x + r, y + r, x, y + r, 'Q', x - r, y + r, x - r, y, 'Z'], fill: i ? (about.style.surface === 'glass' ? '#ff5a4d' : about.p.ink) : about.p.accent }]);
+    });
+  };
+  const have = { stars: Math.min(7, game.races.length * 3), won: 2, best: 0 };
+  // The garage with the longest names, because those must fit too.
+  const longestOf = (all) => all.reduce((best, { name }, i) => (name.length > all[best].name.length ? i : best), 0);
+  const [car, race] = longest ? [longestOf(game.cars), longestOf(game.races)] : [Math.max(0, game.cars.findIndex(({ name }) => name === game.startCar)), 0];
+  const rival = game.cars.at(-1).name;
+  return {
+    start: (about) => startScreen(about, { title: game.title }),
+    menu: (about) => menuScreen(about, { ...menuFacts(game, car, race, have), track: roadOf(game, game.races[race]).track }, game.screens.menu.places),
+    playing: (about) => playingScreen(about, { place: 2, cars, lap: game.races[0].laps > 1 ? `Lap 1/${game.races[0].laps}` : 'Sprint', clock: '0:41.7', speed: Math.round(game.cars[0].speed * 0.94), nitro: 0.62, track, dots, hint: 'Hold Drift while you steer. Drifting fills your nitro.' }, game.screens.playing.places),
+    pause: (about) => pauseScreen(about, { home: 'Garage' }),
+    finish: (about) => finishScreen(about, { place: 1, seconds: 78.95, stars: 3, race: game.races[race].name, news: ['New best time!'], hasNext: true, podium: [{ me: true }, { name: rival }, { name: game.cars[Math.min(1, game.cars.length - 1)].name }] }),
+    settings: (about) => settingsScreen(about, { rows: [
+      { key: 'sound', text: 'Sound', on: true }, { key: 'music', text: 'Music', on: true }, { key: 'vibration', text: 'Vibration', on: true }, { key: 'calm', text: 'Less movement', on: false },
+      { key: 'steering', text: 'Steering', value: 'buttons', names: { buttons: 'Buttons', drag: 'Drag', tilt: 'Tilt' } },
+    ] }),
+  };
+}
+
+const glowOf = (game) => game.looks[game.tracks.find(({ name }) => name === game.races[0].track).look].glow;
+const placed = (game, builders, size) => Object.entries(builders).map(([name, build]) => placeScreen(game, name, build, SIZES[size], glowOf(game)));
+
+/** What is wrong with the screens: { level, text }[], each with the line to change. `find` is from makeFinder. */
+export function judgeScreens(game, find) {
+  const seen = new Map();
+  for (const longest of [false, true]) {
+    const builders = buildersOf(game, longest);
+    for (const size of Object.keys(SIZES)) {
+      for (const screen of placed(game, builders, size)) {
+        for (const { part, key, text } of screenFindings(screen)) seen.set(`${screen.name} ${part} ${text.replace(/ when the phone is held \w+/, '')}`, { screen: screen.name, key, text });
+      }
+    }
+  }
+  return [...seen.values()].map(({ screen, key, text }) => {
+    const [type, ...words] = key.split(' ');
+    const { file, line } = type === 'style' ? find.at('style', '', words[0]) : find.at('screen', words[0], words[1]);
+    const where = file ? `${JSON.stringify(file)} line ${line}` : type === 'style' ? `add a line "${words[0]}: ..." to a style block` : `add a block: screen ${words[0]} { ... }`;
+    return { level: 'WARN', text: `Screen ${screen}: ${text} -> ${where}` };
+  });
+}
+
+/** What the game shows behind its screens: the car in the garage and in a race, for a size of screen. `fine`: how many points it is drawn with, against that size. */
+function behind(game, scene, track, middle, kind, [w, h], fine) {
+  const half = [Math.round(w * fine), Math.round(h * fine)];
+  const car = game.cars.find(({ name }) => name === game.startCar) ?? game.cars[0];
+  const spot = (s, x) => { const { pos, forward, up, right } = frameAt(track, s, x); return { car, pos: [...pos], forward: [...forward], up: [...up], right: [...right], height: 0, speed: 72, steer: 0 }; };
+  const tall = h > w;
+  if (kind === 'race') {
+    const s = track.length * 0.1;
+    const rivals = [[14, 2.4], [30, -2.2]].map(([ahead, x], i) => ({ ...spot(s + ahead, x), car: game.cars[(i + 1) % game.cars.length] }));
+    const me = spot(s, 0);
+    return { width: half[0], height: half[1], bytes: scene.picture(...half, chase({ ...me, burst: 0 }), [me, ...rivals]) };
+  }
+  const me = spot(Math.min(34, track.length / 4), 0);
+  const camera = new Chase();
+  const [x, y] = middle;
+  camera.circle({ pos: me.pos, baseForward: me.forward, baseUp: me.up }, 2.5, tall ? 7 : 7.4, tall ? 2 : 1.35, tall ? 0.86 : 0.36, 10, (tall ? 3.4 : 2.4) * (y - 0.5) - 0.15, clamp(1 - x * 2, -1, 1));
+  return { width: half[0], height: half[1], bytes: scene.picture(...half, camera, [me]) };
+}
+
+/** The six screens for one way to hold the phone, side by side: { png, about, whole }. Less fine with little time. */
+function drawScreens(game, size, until) {
+  const fine = until - Date.now() > 5000 ? 0.8 : 0.4;
+  const { def, track } = roadOf(game, game.races[0]);
+  const scene = new Scene(game, def, track);
+  const [w, h] = SIZES[size];
+  const pictures = {};
+  const drawn = placed(game, buildersOf(game, false), size).map((screen) => {
+    const kind = ['playing', 'pause', 'finish'].includes(screen.name) ? 'race' : 'garage';
+    const key = kind === 'race' ? kind : screen.name === 'settings' ? 'menu' : screen.name;
+    pictures[key] ??= behind(game, scene, track, openMiddle(screen.placed.taken, w, h), kind, [w, h], fine);
+    return { name: screen.name, ...drawScreen(screen, pictures[key], size === 'wide' ? 0.95 : 0.7) };
+  });
+  return { png: screenSheet(drawn, size === 'wide' ? 2 : 6), whole: true, about: `start, menu, playing, pause, finish and settings with the phone held ${size === 'wide' ? 'sideways' : 'upright'}, in the game's own letters` };
+}
+
+/** The pictures of the screens, as `play` wants them. */
+export const screenPictures = (game) => Object.keys(SIZES).map((size) => ({ name: `screens-${size}`, key: [size, game], draw: (until) => drawScreens(game, size, until) }));
