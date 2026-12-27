@@ -159,6 +159,20 @@ test('finishes without a star are counted for each race and round, until there i
   assert.equal(saves.missesOf(old, race), 0, 'a game without rewards counts nothing');
 });
 
+test('first places in a row are counted over all races and both rounds, up to three', () => {
+  const progress = saves.emptyProgress(game);
+  const after = (race, stars, round) => { saves.noteRace(progress, game.races[race], stars, 60, round); return saves.winsOf(progress); };
+  assert.equal(saves.winsOf(progress), 0);
+  assert.deepEqual([after(0, 3), after(1, 3), after(1, 3), after(2, 3), after(0, 3, 2)], [1, 2, 3, 3, 3]);
+  assert.equal(saves.winsOf(saves.fromLine(saves.toLine(progress, ID), ID, game)), 3, 'in the line to copy');
+  assert.equal(after(0, 2), 0, 'a second place ends it, also where there are three stars already');
+  assert.deepEqual([after(3, 3), after(3, 0)], [1, 0]);
+  assert.equal(saves.clean({ purse: { wins: 99 } }, game).purse.wins, 3);
+  const old = saves.emptyProgress({ ...game, rewards: undefined });
+  saves.noteRace(old, game.races[0], 3, 60);
+  assert.equal(saves.winsOf(old), 0);
+});
+
 test('the count goes with the line to copy, and a purse without it is read', () => {
   const progress = played();
   const found = saves.fromLine(saves.toLine(progress, ID), ID, game);

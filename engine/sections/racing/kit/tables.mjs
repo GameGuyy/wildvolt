@@ -30,7 +30,7 @@ function personTable(people) {
   const { finishes, stars, bare, row, stuck } = sumUp(person);
   const others = people.filter((one) => one !== person).map((one) => (sumUp(one).stuck ? 'stuck' : sumUp(one).finishes)).join(' and ');
   return [
-    `  A person who makes mistakes and tries a race again until there is a star${others ? ` (the middle one of ${people.length})` : ''}. Each finish without a star makes the rivals of that race slower:`,
+    `  A person who makes mistakes and tries a race again until there is a star${others ? ` (the middle one of ${people.length})` : ''}. Each finish without a star makes the rivals of that race slower, each first place in a row the next ones faster:`,
     ...person.rows.map(({ index, car, steps, rivals, place, met, earned, buys, left }, i) => (
       `    ${i + 1} race ${index + 1} ${owned(car, steps)}, rivals at ${rivals}%: place ${place}${met ? ' and the goal' : ''}, +${earned} coins, then: ${buys.join(', ') || 'nothing'}, ${left} left.`)),
     `   ${stuck ? 'Stuck after' : 'Round one took'} ${some(finishes, 'finish')}, ${bare} without a star, never more than ${row} in a row. It ends with ${some(stars, 'star')}.${others ? ` The others: ${others} finishes.` : ''}`,
@@ -39,12 +39,12 @@ function personTable(people) {
 
 export function tables(game, results) {
   const { pay, goal, prices, coins } = game.rewards;
-  const row = (player, { round, index, car, steps, earned, buys, left, won }) => {
+  const row = (player, { round, index, wins, car, steps, earned, buys, left, won }) => {
     const race = game.races[index];
     const top = topOf(game.cars.find(({ name }) => name === car), steps);
     const came = placesIn(results.races[index], player, round, player === 'second');
     const bought = [...buys, ...won.map((name) => `opens ${JSON.stringify(name)}`)].join(', ') || 'nothing';
-    return `    ${index + 1} ${owned(car, steps)}, rivals at ${Math.round(100 * rivalSpeed(race, top, round) / top)}%, `
+    return `    ${index + 1} ${owned(car, steps)}, rivals at ${Math.round(100 * rivalSpeed(race, top, round, 0, game.rewards.help === false ? 0 : wins) / top)}%, `
       + `goal: ${goalSays(race.goals[round - 1])}. +${earned} coins, then: ${bought}, ${left} left.${came ? ` Places: ${came}` : ''}`;
   };
   const table = (player, title) => {

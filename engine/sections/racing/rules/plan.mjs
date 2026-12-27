@@ -3,7 +3,7 @@
 // page only holds the answers.
 import { clamp } from '../../../core/maths.mjs';
 import { STYLES, drive } from './drivers.mjs';
-import { LINES, MOST_STEPS, NO_STEPS, payFor, priceOf, topOf } from './rewards.mjs';
+import { LINES, MOST_STEPS, MOST_WINS, NO_STEPS, payFor, priceOf, topOf } from './rewards.mjs';
 import { createRace, stepRace } from './sim.mjs';
 import { Watch } from './watch.mjs';
 
@@ -37,8 +37,8 @@ export function carBy(game, stars) {
 
 /**
  * Goes through a game as one of the two players, buying the cheapest step whenever there are coins for it:
- * [{ round, index, car, steps, stars, had, earned, buys, left, won }], one for each race of both rounds. `had` is what
- * was in the purse before the race, `won` the cars that its stars open.
+ * [{ round, index, wins, car, steps, stars, had, earned, buys, left, won }], one for each race of both rounds. `wins` are
+ * the first places in a row before the race, `had` is what was in the purse, and `won` the cars that its stars open.
  */
 export function walk(game, player) {
   const { place, skill, goal } = PLAYERS[player];
@@ -49,7 +49,7 @@ export function walk(game, player) {
   let left = 0;
   for (const round of ROUNDS) {
     game.races.forEach((_, index) => {
-      const row = { round, index, car: carBy(game, stars).name, steps, stars, had: left, buys: [], won: [] };
+      const row = { round, index, wins: place === 1 ? Math.min(MOST_WINS, rows.length) : 0, car: carBy(game, stars).name, steps, stars, had: left, buys: [], won: [] };
       row.earned = payFor(game, { place, drifts: most * skill / clean, goal: goal(index), round }).all;
       left += row.earned;
       for (;;) {
@@ -291,7 +291,7 @@ function setPaints(game) {
 const PEOPLE = [
   ['Vex', '#ff2e63', 'proud', 'never lifts'], ['Juno Ray', '#27c4a8', 'friendly', 'waves as she passes'], ['Old Moss', '#7a9a3a', 'calm', 'never a scratch'],
   ['Pike', '#3f7cff', 'sly', 'knows a back road'], ['Ember Kroll', '#ff8a1f', 'angry', 'door-banger'], ['Tully Finch', '#f2d13d', 'friendly', 'sings on the straights'],
-  ['Bram', '#8d5bd6', 'calm', 'drives like a train'], ['Skye', '#e8edf2', 'sly', 'smiles too much'],
+  ['Bram Holt', '#8d5bd6', 'calm', 'drives like a train'], ['Skye Lark', '#e8edf2', 'sly', 'smiles too much'],
 ];
 
 export const SAYS = ['says', 'says_won', 'says_lost', 'says_again'];

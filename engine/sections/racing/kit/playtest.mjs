@@ -62,8 +62,8 @@ function extrasFor(game, index) {
     { what: 'first', style: 'careful', row: row('first', 1) }, { what: 'again', style: 'careful', row: row('second', 2) },
     ...(index >= 2 ? [{ what: 'plain', style: PLAIN, row: row('second', 1) }] : []),
   ];
-  const same = ({ car, steps }) => JSON.stringify([car, steps]);
-  // Who wins everything and owns the same drives the same race.
+  const same = ({ car, steps, wins }) => JSON.stringify([car, steps, wins]);
+  // Who wins everything, owns the same and meets the same rivals drives the same race.
   return all.filter(({ what, row: own }) => what !== 'first' || same(own) !== same(row('second', 1)));
 }
 
@@ -78,8 +78,8 @@ function moreOf(extra, runs) {
 const count = (counts, key) => { counts[key] = (counts[key] ?? 0) + 1; };
 
 /** One race by one test driver in the player's car. Places are metres along the main road. */
-export function raceOnce(game, raceIndex, { style, seed, car, steps, round, misses, watch }) {
-  const race = createRace(game, raceIndex, { seed, car, steps, round, misses });
+export function raceOnce(game, raceIndex, { style, seed, car, steps, round, misses, wins, watch }) {
+  const race = createRace(game, raceIndex, { seed, car, steps, round, misses, wins });
   const me = race.cars[0];
   const { track } = race;
   const out = {
@@ -186,7 +186,7 @@ export function playtest(game, before = null, until = Infinity) {
       const runs = record.extra[what] ??= [];
       while (moreOf(what, runs)) {
         if (late()) return all;
-        const { place, time } = raceOnce(game, index, { style, seed: 1 + runs.length, car: row.car, steps: row.steps, round: row.round });
+        const { place, time } = raceOnce(game, index, { style, seed: 1 + runs.length, car: row.car, steps: row.steps, round: row.round, wins: row.wins });
         runs.push({ place, time });
       }
     }

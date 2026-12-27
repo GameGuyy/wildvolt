@@ -1,7 +1,7 @@
 // What a player owns in a game with rewards: coins, steps, the goals that were met (each wins its paint), the chosen paint
 // and the results of the second round. Races go by the short key that the page gives them, so that all of it stays when
 // races move. Plain data, and it packs into a short text for the line to copy.
-import { LINES, MOST_MISSES, MOST_STEPS, NO_STEPS, payFor, priceOf } from './rewards.mjs';
+import { LINES, MOST_MISSES, MOST_STEPS, MOST_WINS, NO_STEPS, payFor, priceOf } from './rewards.mjs';
 
 const MOST_COINS = 1e9;
 const MOST_MET = 300;
@@ -10,10 +10,11 @@ const whole = (value, most) => (Number.isFinite(value) ? Math.max(0, Math.min(mo
 
 /**
  * `goals` holds 1, 2 or 3 for a race: its goal was met in the first round, the second one, or both. `again` holds stars
- * and best time of the second round.  `misses` counts finishes without a star, by `key.round`. `duel`: races
- * so far, and how often in a row the player was ahead of the main rival, both for what rivals say. `paint` is the id of a paint, see `paintsOf`, or '' for the car's own.
+ * and best time of the second round.  `misses` counts finishes without a star, by `key.round`, and `wins`
+ * the first places in a row. `duel`: races so far, and how often in a row the player was ahead of the main rival, both for
+ * what rivals say. `paint` is the id of a paint, see `paintsOf`, or '' for the car's own.
  */
-export const newPurse = () => ({ coins: 0, steps: { ...NO_STEPS }, paint: '', goals: {}, again: {}, misses: {}, duel: { met: 0, won: 0 } });
+export const newPurse = () => ({ coins: 0, steps: { ...NO_STEPS }, paint: '', goals: {}, again: {}, misses: {}, wins: 0, duel: { met: 0, won: 0 } });
 
 /** Puts what a finished race pays into the purse, and says what it was. The goal of a race pays once in each round. */
 export function earn(purse, game, key, { met = false, round = 1, ...race }) {
@@ -29,6 +30,9 @@ export function noteMiss(purse, id, star) {
   if (star) delete purse.misses[id];
   else purse.misses[id] = Math.min(MOST_MISSES, (purse.misses[id] ?? 0) + 1);
 }
+
+/** Counts the first places in a row, of all races and rounds together. */
+export function noteWin(purse, first) { purse.wins = first ? Math.min(MOST_WINS, purse.wins + 1) : 0; }
 
 /** After a race: was the player `ahead` of the main rival? null when that one was not there. */
 export function noteDuel({ duel }, ahead) {
@@ -54,9 +58,10 @@ export const paintsOf = (purse, game, keys) => game.paints.map((paint) => ({
 /** Only what makes sense of a stored purse, whatever it was. */
 export function cleanPurse(data, game, keys) {
   const purse = newPurse();
-  const { coins, steps, paint, goals, again, misses, duel } = data && typeof data === 'object' ? data : {};
+  const { coins, steps, paint, goals, again, misses, wins, duel } = data && typeof data === 'object' ? data : {};
   purse.coins = whole(coins, MOST_COINS);
   for (const line of LINES) purse.steps[line] = whole(steps?.[line], MOST_STEPS);
+  purse.wins = whole(wins, MOST_WINS);
   purse.duel = { met: whole(duel?.met, MOST_MET - 1), won: whole(duel?.won, MOST_MET - 1) };
   for (const key of keys) {
     const met = goals && Object.hasOwn(goals, key) ? whole(goals[key], 3) : 0;
@@ -82,7 +87,7 @@ const paidFor = ({ steps }, game) => LINES.reduce((sum, line) => sum + game.rewa
  * else a line from before a purchase would bring the coins back. The chosen paint is that of the second.
  */
 export function joinPurses(mine, found, game) {
-  const purse = { ...newPurse(), paint: found.paint || mine.paint, duel: { ...found.duel } };
+  const purse = { ...newPurse(), paint: found.paint || mine.paint, wins: found.wins, duel: { ...found.duel } };
   for (const line of LINES) purse.steps[line] = Math.max(mine.steps[line], found.steps[line]);
   purse.coins = Math.max(0, ...[mine, found].map((one) => one.coins + paidFor(one, game) - paidFor(purse, game)));
   for (const { goals } of [mine, found]) for (const key of Object.keys(goals)) purse.goals[key] = (purse.goals[key] ?? 0) | goals[key];
@@ -90,8 +95,8 @@ export function joinPurses(mine, found, game) {
   return purse;
 }
 
-/** coins.steps.paint.round.met.won_key.goals.stars.best.misses_... or '' when there is nothing to keep. */
-export function packPurse({ coins, steps, paint, goals, again, misses, duel }) {
+/** coins.steps.paint.round.met.won.wins_key.goals.stars.best.misses_... or '' when there is nothing to keep. */
+export function packPurse({ coins, steps, paint, goals, again, misses, wins, duel }) {
   const missed = Object.keys(misses).map((id) => id.split('.')[0]);
   const races = [...new Set([...Object.keys(goals), ...Object.keys(again), ...missed])].map((key) => {
     const { stars, best } = again[key] ?? { stars: 0, best: 0 };
@@ -99,15 +104,15 @@ export function packPurse({ coins, steps, paint, goals, again, misses, duel }) {
   });
   const bought = LINES.map((line) => steps[line]).join('');
   if (!coins && !races.length && !Number(bought)) return '';
-  return [`${coins.toString(36)}.${bought}.${paint || '0.0'}.${duel.met}.${duel.won}`, ...races].join('_');
+  return [`${coins.toString(36)}.${bought}.${paint || '0.0'}.${duel.met}.${duel.won}.${wins}`, ...races].join('_');
 }
 
 /** What was packed, for `cleanPurse` to look through, or null. */
 export function unpackPurse(text) {
   const [head, ...races] = text.split('_');
-  const [coins, bought, paint, round, met, won] = head.split('.');
+  const [coins, bought, paint, round, met, won, wins] = head.split('.');
   if (!round) return null;
-  const purse = { ...newPurse(), coins: parseInt(coins, 36), steps: Object.fromEntries(LINES.map((line, i) => [line, Number(bought[i])])), paint: `${paint}.${round}`, duel: { met: Number(met), won: Number(won) } };
+  const purse = { ...newPurse(), coins: parseInt(coins, 36), steps: Object.fromEntries(LINES.map((line, i) => [line, Number(bought[i])])), paint: `${paint}.${round}`, duel: { met: Number(met), won: Number(won) }, wins: Number(wins) };
   for (const race of races) {
     const [key, met, stars, best, missed] = race.split('.');
     if (!KEY.test(key) || !best) return null;

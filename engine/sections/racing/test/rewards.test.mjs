@@ -44,17 +44,32 @@ test('rivals have the speed of the race, and never a larger share of what the pl
   assert.deepEqual([200, 307, 400].map((top) => speed(top, 2)), [202, 310, 392]);
 });
 
-test('each finish without a star makes the rivals 3.5 percent slower, three times at most', () => {
+test('finishes without a star make the rivals slower, a little for the first one', () => {
   const race = { pace: [300, 310], share: [1, 1.03] };
   for (const round of [1, 2]) {
     const share = [0, 1, 2, 3, 4, 9].map((misses) => rivalSpeed(race, 300, round, misses) / rivalSpeed(race, 300, round, 0));
-    share.forEach((value, misses) => assert.ok(Math.abs(value - (1 - 0.035 * Math.min(3, misses))) < 0.002, `${share}`));
+    share.forEach((value, misses) => assert.ok(Math.abs(value - (1 - [0, 0.025, 0.06, 0.105][Math.min(3, misses)])) < 0.002, `${share}`));
   }
   const top = (one, misses) => createRace(one, 4, { steps: NO_STEPS, misses }).cars[1].top;
   assert.ok(top(game, 2) < top(game, 0) * 0.96);
   assert.equal(top(game, 2), top(game, 2), 'the same count, the same race');
   const { game: strict } = compile(changed('rewards { on: yes', 'rewards { help: no, on: yes'));
   assert.equal(top(strict, 3), top(strict, 0), 'help: no');
+});
+
+test('first places in a row make the rivals faster, and never those of a race that was lost', () => {
+  const race = { pace: [300, 310], share: [1, 1.03] };
+  for (const round of [1, 2]) {
+    const share = [0, 1, 2, 3, 4, 9].map((wins) => rivalSpeed(race, 300, round, 0, wins) / rivalSpeed(race, 300, round));
+    share.forEach((value, wins) => assert.ok(Math.abs(value - (1 + 0.01 * Math.min(3, wins))) < 0.0001, `${share}`));
+    assert.equal(rivalSpeed(race, 300, round, 1, 3), rivalSpeed(race, 300, round, 1), 'who missed a star here gets the help in full');
+  }
+  const top = (one, wins) => createRace(one, 4, { steps: NO_STEPS, wins }).cars[1].top;
+  assert.ok(Math.abs(top(game, 3) / top(game, 0) - 1.03) < 0.001);
+  const { game: strict } = compile(changed('rewards { on: yes', 'rewards { help: no, on: yes'));
+  assert.equal(top(strict, 3), top(strict, 0), 'help: no');
+  assert.deepEqual(walk(game, 'first').slice(0, 5).map(({ wins }) => wins), [0, 1, 2, 3, 3]);
+  assert.ok(walk(game, 'second').every(({ wins }) => wins === 0));
 });
 
 test('the speed of the rivals rises in a wave, with an easier race after a hard one', () => {
@@ -229,9 +244,9 @@ test('there is always one main rival, who comes back, and everybody has a name a
 });
 
 test('rivals of the author keep what they say, and the rest is filled in', () => {
-  const own = [{ name: 'Rex' }, { name: 'Juno Ray', mood: 'angry', main: true, says: ['Move.'], tag: 'eats nails' }, { name: 'Skye', main: false }];
+  const own = [{ name: 'Rex' }, { name: 'Juno Ray', mood: 'angry', main: true, says: ['Move.'], tag: 'eats nails' }, { name: 'Skye Lark', main: false }];
   const { rivals, lines } = castOf(game, own);
-  assert.deepEqual(rivals.slice(0, 3).map(({ name }) => name), ['Rex', 'Juno Ray', 'Skye']);
+  assert.deepEqual(rivals.slice(0, 3).map(({ name }) => name), ['Rex', 'Juno Ray', 'Skye Lark']);
   assert.equal(new Set(rivals.map(({ name }) => name)).size, 8);
   assert.deepEqual(rivals.filter(({ main }) => main).map(({ name }) => name), ['Juno Ray']);
   assert.deepEqual([rivals[1].says, rivals[1].tag, rivals[1].car, rivals[1].says_won], [['Move.'], 'eats nails', 'Halcyon', undefined]);
