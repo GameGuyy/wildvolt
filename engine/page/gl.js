@@ -240,7 +240,8 @@ export function viewMatrix(out, cam, aspect) {
 }
 
 /** Whether a ball at x, y, z could be on the screen. `m` is a view matrix. */
-export function inSight(m, x, y, z, radius) {
+export function inSight(m, balls, at, lift, radius) {
+  const x = balls[at]; const y = balls[at + 1] + lift; const z = balls[at + 2];
   const w = m[3] * x + m[7] * y + m[11] * z + m[15];
   if (w < -radius) return false;
   const sx = m[0] * x + m[4] * y + m[8] * z + m[12];

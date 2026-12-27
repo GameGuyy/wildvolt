@@ -107,7 +107,8 @@ export class Racers {
       view.nitro += ((car.burst || (car.pad > 0 ? 0.6 : 0)) / 3 - view.nitro) * ease(car.burst ? 14 : 6, dt);
       view.flash = Math.max(0, view.flash - dt * 3);
       view.lamps = lamps;
-      view.far = Math.hypot(view.pos[0] - eye[0], view.pos[1] - eye[1], view.pos[2] - eye[2]);
+      const dx = view.pos[0] - eye[0]; const dy = view.pos[1] - eye[1]; const dz = view.pos[2] - eye[2];
+      view.far = Math.sqrt(dx * dx + dy * dy + dz * dz);
       view.shown = view.far < 900 && (i === 0 || view.far > 3); // not a car right before the eye
     }
   }
@@ -126,6 +127,7 @@ function otherPaint(car, n) {
 // ---- What cars leave behind: shade, light, marks, smoke, flames ----
 
 const spare = [0, 0, 0];
+const any = () => Math.random() - 0.5;
 const wheelAt = (out, view, wheel) => {
   for (let k = 0; k < 3; k++) out[k] = view.pos[k] + view.baseRight[k] * wheel.x + view.baseForward[k] * wheel.z + view.baseUp[k] * 0.035;
   return out;
@@ -178,20 +180,20 @@ export function trailCar(effects, view, car, model, state, dt) {
     view.smoke -= 1;
     wheelAt(spare, view, model.wheels[Math.random() < 0.5 ? 0 : 1]);
     const drag = car.drift ? 0.30 : 0.45;
-    const r = () => (Math.random() - 0.5) * 2;
     const tone = sliding && !(dust && dust.wet) ? SMOKE : dust.tone;
     effects.puff(0, spare[0], spare[1] + 0.25, spare[2],
-      view.velocity[0] * drag + r() * 1.4, 0.8 + Math.random(), view.velocity[2] * drag + r() * 1.4,
+      view.velocity[0] * drag + any() * 2.8, 0.8 + Math.random(), view.velocity[2] * drag + any() * 2.8,
       0.3, sliding ? 1.9 : 1.5, sliding ? 0.8 : 0.6, tone[0], tone[1], tone[2], sliding ? 0.27 : 0.17);
   }
   // Flames grow with the strength of the nitro.
   if (view.nitro > 0.04 && view.far < 90) {
     const strong = car.burst === 3;
-    for (const pipe of model.pipes) {
+    const tone = strong ? VIOLET : BLUE;
+    for (let p = 0; p < model.pipes.length; p++) {
+      const pipe = model.pipes[p];
       for (let k = 0; k < 3; k++) spare[k] = view.pos[k] + view.right[k] * pipe[0] + view.up[k] * pipe[1] + view.forward[k] * pipe[2];
       const long = (0.7 + view.nitro * 2.6) * (0.75 + Math.random() * 0.5);
-      const [r, g, b] = strong ? VIOLET : BLUE;
-      effects.flame(spare[0], spare[1], spare[2], view.forward, long, 0.15 + view.nitro * 0.13, r, g, b);
+      effects.flame(spare[0], spare[1], spare[2], view.forward, long, 0.15 + view.nitro * 0.13, tone[0], tone[1], tone[2]);
       effects.flame(spare[0], spare[1], spare[2], view.forward, long * 0.45, 0.10 + view.nitro * 0.06, 1, 0.85, 0.75);
     }
   }
@@ -204,12 +206,11 @@ const VIOLET = [0.75, 0.22, 1.0];
 /** Sparks flying from a place, away from the car's way. */
 export function sparks(effects, view, side, count, power) {
   for (let i = 0; i < count; i++) {
-    const r = () => Math.random() - 0.5;
     const back = 0.25 + Math.random() * 0.6;
-    for (let k = 0; k < 3; k++) spare[k] = view.pos[k] + view.baseRight[k] * side * 1.02 + view.baseForward[k] * (r() * 3.4);
+    for (let k = 0; k < 3; k++) spare[k] = view.pos[k] + view.baseRight[k] * side * 1.02 + view.baseForward[k] * (any() * 3.4);
     effects.puff(1, spare[0], spare[1] + 0.3 + Math.random() * 0.4, spare[2],
-      view.velocity[0] * back - view.baseRight[0] * side * (2 + Math.random() * 5) + r() * 5,
-      2 + Math.random() * 5 * power, view.velocity[2] * back - view.baseRight[2] * side * (2 + Math.random() * 5) + r() * 5,
+      view.velocity[0] * back - view.baseRight[0] * side * (2 + Math.random() * 5) + any() * 5,
+      2 + Math.random() * 5 * power, view.velocity[2] * back - view.baseRight[2] * side * (2 + Math.random() * 5) + any() * 5,
       0.022, 0, 0.35 + Math.random() * 0.4, 1, 0.62, 0.22, 0);
   }
 }
