@@ -72,10 +72,13 @@ export function walk(game, player) {
 
 // ---- The speed of the rivals ----
 
-/** Percent of the top speed that the player brings who was always second. After each hard race comes an easier one. */
-const shareFor = (level, index) => 94 + 8 * level + (index === 0 ? -0.6 : index === 1 ? 0.6 : index % 2 ? -0.7 : 0.7);
-/** Round two goes from 98 to 103 where round one goes from 95 to 102. The first race of all is never above 97. */
-const ofRound = (share, round, index) => (round === 1 ? clamp(share, 95, index ? 102 : 97) : 98 + clamp(share - 95, 0, 7) * 5 / 7);
+/** After each hard race comes an easier one. */
+const wave = (index) => (index === 0 ? -0.6 : index === 1 ? 0.6 : index % 2 ? -0.7 : 0.7);
+/**
+ * The rivals' speed in percent of what the player brings who was always second: 95 to 101 in round one and 98 to 103 in
+ * round two, by the level. The first race of all is never above 97.
+ */
+const shareFor = (level, index, round) => (round === 1 ? clamp(94 + 6 * level + wave(index), 95, index ? 101 : 97) : clamp(97.3 + 5.7 * level + wave(index), 98, 103));
 /** Rivals never have the last step of tyres or nitro, so a player who bought all nine keeps something ahead of them. */
 const MOST_GEAR = 2;
 
@@ -87,7 +90,7 @@ function setPaces(game) {
   const rows = walk(game, 'second');
   const { races } = game;
   races.forEach((race, index) => {
-    race.share = ROUNDS.map((round) => Math.round(10 * ofRound(shareFor(race.level, index), round, index)) / 1000);
+    race.share = ROUNDS.map((round) => Math.round(10 * shareFor(race.level, index, round)) / 1000);
     race.pace = race.share.map((share, i) => {
       const { car, steps } = rows[i * races.length + index];
       return Math.round(10 * share * topOf(game.cars.find(({ name }) => name === car), steps)) / 10;
@@ -182,16 +185,16 @@ const does = ({ kind, size }, { place, time, perfects, drifts, forks, hits }) =>
 const starred = ({ place }) => place > 0 && starsFor(place) > 0;
 
 /** How often a goal is tried by whoever goes for it, and by the person who does not think of it. */
-const MEANT = 3;
-const BY_CHANCE = 6;
+const MEANT = 5;
+const BY_CHANCE = [6, 10];
 
 /** The person's races. Without rivals, where the place does not matter: that is quicker. */
-const chances = (tries, row, kind) => tries.runs(row, PERSON, BY_CHANCE, () => kind !== 'no_walls');
+const chances = (tries, row, kind) => tries.runs(row, PERSON, BY_CHANCE[kind === 'no_walls' ? 1 : 0], () => kind !== 'no_walls');
 
 /** The goal of this kind with the size that a good driver always reaches in this race, or null when there is none. */
 function goalOf(tries, row, kind) {
-  // A full grid costs five times as much as an empty road, so only one of them has rivals; but a wall is often their work.
-  const runs = tries.runs(row, goalDriver(kind), MEANT, (seed) => seed > 1 && kind !== 'no_walls');
+  // A full grid costs five times as much as an empty road, so only two of them have rivals; but a wall is often their work.
+  const runs = tries.runs(row, goalDriver(kind), MEANT, (seed) => seed > 2 && kind !== 'no_walls');
   if (!runs.every(starred)) return null;
   /** A share of what the good driver does at least, but more than the person does, where there is room between them. */
   const count = (what, share, lowest, most) => {
@@ -210,7 +213,10 @@ function goalOf(tries, row, kind) {
 }
 
 /** The share of a person's races in which a goal is met by itself. */
-const byChance = (tries, row, goal) => chances(tries, row, goal.kind).filter((run) => does(goal, run)).length / BY_CHANCE;
+const byChance = (tries, row, goal) => {
+  const runs = chances(tries, row, goal.kind);
+  return runs.filter((run) => does(goal, run)).length / runs.length;
+};
 
 /** The first two goals of a game are gifts, one for each thing to learn: a perfect nitro and a shortcut. */
 function giftFor(tries, row) {

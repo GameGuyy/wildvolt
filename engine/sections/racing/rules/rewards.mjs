@@ -20,7 +20,7 @@ export const topOf = (car, steps = NO_STEPS) => car.speed * (1 + STEP.top * step
 /** The least share of the player's own speed that rivals have, in each round. */
 const LEAST = [0.95, 0.98];
 /** What the rivals of a race lose for each finish there without a star, and how many of those count. */
-const MERCY = 0.025;
+const MERCY = 0.035;
 export const MOST_MISSES = 3;
 
 /**

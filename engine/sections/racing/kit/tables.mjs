@@ -1,9 +1,13 @@
-// The two tables that `play` prints for a game with rewards: what a player owns, earns and buys who is always second, and
-// one who wins everything. An AI reads them to see at once whether the coins, the cars and the rivals fit together.
+// The three tables that `play` prints for a game with rewards: what a player owns, earns and buys who is always second, one
+// who wins everything, and one who makes mistakes. An AI reads them to see at once whether the coins, the cars and the rivals fit together.
 import { ROUNDS, walk } from '../rules/plan.mjs';
 import { LINES, MOST_STEPS, rivalSpeed, topOf } from '../rules/rewards.mjs';
 import { goalSays } from '../rules/watch.mjs';
+import { middleOf, sumUp } from './person.mjs';
 import { STYLES } from './playtest.mjs';
+
+const some = (n, word) => `${n} ${word}${n === 1 ? '' : (word.endsWith('sh') ? 'es' : 's')}`;
+const owned = (car, steps) => `${JSON.stringify(car)} ${LINES.map((line) => steps[line]).join('-')}`;
 
 const places = (runs) => runs.map(({ place }) => place).join(' ');
 
@@ -20,6 +24,19 @@ function placesIn(record, player, round, own) {
   return told.join(', ');
 }
 
+/** Round one of the person in the middle, finish by finish, and what came of the others. */
+function personTable(people) {
+  const person = middleOf(people);
+  const { finishes, stars, bare, row, stuck } = sumUp(person);
+  const others = people.filter((one) => one !== person).map((one) => (sumUp(one).stuck ? 'stuck' : sumUp(one).finishes)).join(' and ');
+  return [
+    `  A person who makes mistakes and tries a race again until there is a star${others ? ` (the middle one of ${people.length})` : ''}. Each finish without a star makes the rivals of that race slower:`,
+    ...person.rows.map(({ index, car, steps, rivals, place, met, earned, buys, left }, i) => (
+      `    ${i + 1} race ${index + 1} ${owned(car, steps)}, rivals at ${rivals}%: place ${place}${met ? ' and the goal' : ''}, +${earned} coins, then: ${buys.join(', ') || 'nothing'}, ${left} left.`)),
+    `   ${stuck ? 'Stuck after' : 'Round one took'} ${some(finishes, 'finish')}, ${bare} without a star, never more than ${row} in a row. It ends with ${some(stars, 'star')}.${others ? ` The others: ${others} finishes.` : ''}`,
+  ];
+}
+
 export function tables(game, results) {
   const { pay, goal, prices, coins } = game.rewards;
   const row = (player, { round, index, car, steps, earned, buys, left, won }) => {
@@ -27,7 +44,7 @@ export function tables(game, results) {
     const top = topOf(game.cars.find(({ name }) => name === car), steps);
     const came = placesIn(results.races[index], player, round, player === 'second');
     const bought = [...buys, ...won.map((name) => `opens ${JSON.stringify(name)}`)].join(', ') || 'nothing';
-    return `    ${index + 1} ${JSON.stringify(car)} ${LINES.map((line) => steps[line]).join('-')}, rivals at ${Math.round(100 * rivalSpeed(race, top, round) / top)}%, `
+    return `    ${index + 1} ${owned(car, steps)}, rivals at ${Math.round(100 * rivalSpeed(race, top, round) / top)}%, `
       + `goal: ${goalSays(race.goals[round - 1])}. +${earned} coins, then: ${bought}, ${left} left.${came ? ` Places: ${came}` : ''}`;
   };
   const table = (player, title) => {
@@ -41,5 +58,6 @@ export function tables(game, results) {
     `Rewards, coins: ${coins}. A race pays ${pay.join(', ')} by place, a goal ${goal}; a step costs ${prices.join(', ')}. The car, its steps (${LINES.join('-')}), and what each race brings:`,
     ...table('second', 'A player who is always second and meets every other goal:'),
     ...table('first', 'A player who wins everything and meets every goal:'),
+    ...(results.people ? personTable(results.people) : []),
   ];
 }

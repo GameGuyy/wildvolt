@@ -1,6 +1,7 @@
 // Judges a playtest: what stops the game from working (FAIL), and what would make it worse than it could be (WARN).
 // Every finding names the place in the source and a change that helps.
 import { LONGEST, middle, roadOf } from './playtest.mjs';
+import { STUCK, middleOf, sumUp } from './person.mjs';
 import { piecesOf } from './road.mjs';
 
 const SHORT = 40;
@@ -109,6 +110,16 @@ function checkRaces(game, results, find, tell) {
       tell('WARN', `${title}: too easy, even the hurried driver won ${Math.round(wins('hurried') * 100)}% of tries with ${q(car)}`, harder);
     }
   });
+
+  const person = results.people && middleOf(results.people);
+  if (person && sumUp(person).stuck) {
+    const last = person.rows.slice(-STUCK);
+    const { index } = last[0];
+    const { name, level } = game.races[index];
+    const fix = level > 0 ? `lower level from ${level} to about ${Math.max(0, level - 0.2).toFixed(2)} (${at(find.at('race', name, 'level'))})` : `gentler bends or a wider road (${at(find.at('track', game.races[index].track))})`;
+    tell('FAIL', `race ${index + 1} ${q(name)}: a person who makes mistakes is stuck, ${STUCK} finishes one after the other without a star (places ${last.map(({ place }) => place).join(', ')})`,
+      `${fix}${game.rewards.help === false ? ', or take help: no out of the rewards' : ''}`);
+  }
 
   if (game.races.length > 2 && game.races.at(-1).level <= game.races[0].level) {
     const { name } = game.races.at(-1);

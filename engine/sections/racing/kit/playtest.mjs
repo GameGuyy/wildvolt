@@ -1,6 +1,7 @@
 // Races every race of a game with the test drivers, in the same simulation that runs on the phone, and writes down what
 // happened. Nothing here judges; that is for `checks.mjs`.
 import { drive } from '../rules/drivers.mjs';
+import { newPerson, playOn } from './person.mjs';
 import { PLAIN, carBy, starsFor, walk } from '../rules/plan.mjs';
 import { KMH, createRace, stepRace } from '../rules/sim.mjs';
 import { buildTrack, rampAt } from '../rules/track.mjs';
@@ -18,6 +19,9 @@ const LEAST_WAY = 15;
 /** What is raced besides in a game with rewards, this often each, and up to MOST_EXTRA times where the result is in doubt. */
 const EXTRA_ROUNDS = 2;
 const MOST_EXTRA = 8;
+/** So many persons play round one of a game with rewards; of a large game only one, which has races enough. */
+const PEOPLE = 3;
+const LARGE = 12;
 
 const built = new WeakMap();
 /** The built track of a race, with the distance that is raced on it. */
@@ -71,8 +75,8 @@ function moreOf(extra, runs) {
 const count = (counts, key) => { counts[key] = (counts[key] ?? 0) + 1; };
 
 /** One race by one test driver in the player's car. Places are metres along the main road. */
-export function raceOnce(game, raceIndex, { style, seed, car, steps, round, watch }) {
-  const race = createRace(game, raceIndex, { seed, car, steps, round });
+export function raceOnce(game, raceIndex, { style, seed, car, steps, round, misses, watch }) {
+  const race = createRace(game, raceIndex, { seed, car, steps, round, misses });
   const me = race.cars[0];
   const { track } = race;
   const out = {
@@ -153,7 +157,8 @@ function newRecord(game, index, stars) {
  *
  * Gives { done, rounds, races, solo, open }. In a game with rewards a race also holds the `steps` of its player and the
  * `extra` races: see `extrasFor`. `open` is the race that is not raced often enough yet. A race holds the car used, the stars before it, the stars won, `long` (its
- * guessed time when it is too long to race, else 0) and its runs. `solo` holds each car's time on the first race.
+ * guessed time when it is too long to race, else 0) and its runs. `solo` holds each car's time on the first race, and
+ * `people` in a game with rewards some players who make mistakes: see `person.mjs`.
  */
 export function playtest(game, before = null, until = Infinity) {
   const all = before ?? { done: false, rounds: roundsFor(game), races: [], solo: [], open: null };
@@ -192,6 +197,15 @@ export function playtest(game, before = null, until = Infinity) {
   for (let i = all.solo.length; i < game.cars.length && first >= 0; i++) {
     if (late()) return all;
     all.solo.push(raceOnce(game, first, { style: 'careful', seed: 1, car: game.cars[i].name }).time);
+  }
+  if (game.rewards && all.races.every(({ long }) => !long)) {
+    all.people ??= Array.from({ length: game.races.length > LARGE ? 1 : PEOPLE }, (_, i) => newPerson(i + 1));
+    for (const person of all.people) {
+      while (!person.over) {
+        if (late()) return all;
+        playOn(game, person, raceOnce);
+      }
+    }
   }
   all.done = true;
   return all;
