@@ -4,8 +4,9 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "asc board/board.ts --outFile dist/board.wasm --runtime minimal --noAssert -O3",
-    "test": "node --test test/*.test.mjs"
+    "build": "node board/build.mjs",
+    "test": "node --test test/*.test.mjs",
+    "test:browser": "npm run build && node --test test/browser.mjs"
   },
   "devDependencies": {
     "assemblyscript": "^0.28.21",

@@ -2,3 +2,4 @@ node_modules/
 dist/
 *.kiln
 *.kiln.zip
+board.generated.mjs
