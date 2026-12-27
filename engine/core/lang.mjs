@@ -155,6 +155,9 @@ export class Reader {
   /** For a section: the words that start something of its own inside a block. */
   ownWords() { return []; }
 
+  /** For a section: what to say of a word that stands between the blocks, or '' for the usual words. */
+  stray() { return ''; }
+
   startsBlock() {
     return this.now.type === 'word' && Object.hasOwn(this.language.fields, this.now.value) && !isMark(this.after, ':');
   }
@@ -170,7 +173,7 @@ export class Reader {
       }
       const token = this.take();
       if (token.type === 'word') {
-        this.report(token.line, `${quote(token.value)} does not start a block. ${suggest(token.value, Object.keys(this.language.fields))}`);
+        this.report(token.line, this.stray(token.value) || `${quote(token.value)} does not start a block. ${suggest(token.value, Object.keys(this.language.fields))}`);
       } else {
         this.report(token.line, `Expected a block such as ${this.language.example} but found ${shown(token)}.`);
       }

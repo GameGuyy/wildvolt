@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { saysOf } from '../rules/cast.mjs';
 import { compile } from '../rules/lang.mjs';
 import { files, game, problems } from './sample.mjs';
 
@@ -242,7 +243,7 @@ const last = RICH.split('\n').length;
 test('rewards bring prices, goals, paint and rivals into the game, and nothing without them', () => {
   const { game: rich, problems: none } = compileOne(RICH);
   assert.deepEqual(none, []);
-  assert.deepEqual(Object.keys(rich).filter((key) => !Object.hasOwn(compileOne(SMALL).game, key)).sort(), ['paints', 'rewards', 'rivals']);
+  assert.deepEqual(Object.keys(rich).filter((key) => !Object.hasOwn(compileOne(SMALL).game, key)).sort(), ['lines', 'paints', 'rewards', 'rivals']);
   assert.deepEqual([rich.rewards.pay, rich.rewards.prices], [[500, 375, 300, 250], [250, 600, 1200]]);
   assert.equal(rich.races[0].goals.length, 2);
   assert.deepEqual([rich.races[0].goal, rich.races[0].paint], [undefined, undefined], 'only the answers are in the game');
@@ -256,7 +257,7 @@ test('rewards bring prices, goals, paint and rivals into the game, and nothing w
 test('money that cannot be set gets the reason and the word to write', () => {
   const cases = [
     ['coins: 5000', /coins cannot be a number\..*all is bought after one race.*Write coins: many, normal or few/],
-    ['coins: lots', /coins cannot be "lots"\. Write coins: many/], ['coins: little', /Write coins: few/],
+    ['coins: lots', /coins cannot be "lots"\. Write coins: many/], ['coins: "a lot"', /Write coins: many/], ['coins: little', /Write coins: few/],
     ['coins: none', /rewards \{ on: no \}/], ['coins: maney', /Did you mean many\?/],
     ['pay: 900', /"pay" cannot be set in rewards\..*Write coins: many for more/], ['prices: 10', /"prices" cannot be set/],
     ['cheap: yes', /"cheap" cannot be set/],
@@ -273,15 +274,20 @@ test('a rival has a car, a colour, a mood and words, and the words are cut and n
   const rival = (body) => compileOne(`${RICH}\nrival "Rex" { ${body} }`);
   const { game: rich, problems: none } = rival('car: "Comet", colour: #112233, mood: angry, says: "You are too slow."');
   assert.deepEqual(none, []);
-  assert.deepEqual([rich.rivals[0].name, rich.rivals[0].colour, rich.rivals[0].mood, rich.rivals[0].says, rich.rivals[0].main], ['Rex', '#112233', 'angry', 'You are too slow.', true]);
+  assert.deepEqual([rich.rivals[0].name, rich.rivals[0].colour, rich.rivals[0].mood, rich.rivals[0].says, rich.rivals[0].main], ['Rex', '#112233', 'angry', ['You are too slow.'], true]);
   const long = rival('says: "I will race you to the very end of the world and back again."');
   assert.ok(long.game);
-  assert.ok(long.game.rivals[0].says.length <= 40 && long.game.rivals[0].says === 'I will race you to the very end of the');
+  assert.ok(long.game.rivals[0].says[0] === 'I will race you to the very end of the');
   assert.deepEqual(long.problems.map(({ level, line }) => [level, line]), [['warn', last + 1]]);
   assert.match(long.problems[0].text, /says has 60 letters and the screen has room for 40/);
+  assert.deepEqual(rival('says: "One. / Two / Three!"').game.rivals[0].says, ['One.', 'Two', 'Three!'], 'several, in turn');
+  const [smile] = rival(`says: "${'a'.repeat(39)}\u{1F600}\u{1F600}"`).game.rivals[0].says;
+  assert.equal(smile, 'a'.repeat(39), 'no half of a smile');
+  assert.equal(rival('tag: "the fastest postman of the whole valley"').game.rivals[0].tag, 'the fastest postman of');
   for (const [body, text] of [
     ['mood: mad', /mood cannot be "mad"\. Write mood: angry/], ['mood: nice', /Write mood: friendly/], ['mood: angri', /Did you mean angry\?/],
     ['car: "Bike"', /no bikes yet.*body: buggy/i], ['car: "Comit"', /no car called "Comit"/], ['says: 7', /must be words in quotes/],
+    ['says: "You\u202elose"', /says holds letters that cannot be seen/], ['tag: "a\u200bb"', /cannot be seen/],
   ]) {
     const errors = rival(body).problems.filter(({ level }) => level === 'error');
     assert.equal(errors.length, 1, `${body}: ${JSON.stringify(errors)}`);
@@ -301,8 +307,24 @@ test('rivals work in a game without rewards, and two main ones are refused', () 
 });
 
 test('there are no bikes and trucks, and the way out is named', () => {
-  for (const [body, text] of [['bike', /no bikes yet, only cars\. The nearest is body: buggy/], ['motorcycle', /no bikes/], ['truck', /height: high/]]) {
+  for (const [body, text] of [['bike', /no bikes yet, only cars\. The nearest is body: buggy/], ['motorcycle', /no bikes/], ['truck', /height: high/],
+    ['"sports bike"', /no bikes/], ['dirt_bike', /no bikes/], ['monster_truck', /no trucks/], ['"big van"', /no trucks/]]) {
     assert.match(mistake('body: wedge', `body: ${body}`).text, text);
+  }
+});
+
+test('there is no chase yet, and the nearest thing is named', () => {
+  for (const [from, to] of [
+    ['kind: racing', 'kind: racing, mode: chase'], ['kind: racing', 'kind: racing, police: yes'], ['level: 0.3', 'level: 0.3, mode: "police chase"'], ['level: 0.3', 'level: 0.3, cops: 3'],
+  ]) assert.match(mistake(from, to).text, /no chase and no police yet, only races\. The nearest is .*rival "Officer" \{ mood: angry/, to);
+  assert.match(mistake('level: 0.3', 'level: 0.3, mode: drift').text, /"mode" is not known/);
+});
+
+test('rewards written as a line get the block to write', () => {
+  for (const [text, wanted] of [['rewards: yes', 'rewards { on: yes }'], ['coins: many', 'rewards { on: yes, coins: many }'], ['help: no', 'rewards { on: yes, help: no }']]) {
+    const [found, ...more] = errorsOf(`${SMALL}\n${text}`);
+    assert.deepEqual([more.length, found.line], [0, last]);
+    assert.ok(found.text.endsWith(`Write ${wanted}`), found.text);
   }
 });
 
@@ -311,6 +333,8 @@ test('goals and paint of a race are those of the author, and what does not fit i
   assert.equal(race('goal: time').game.races[0].goals[0].kind, 'time');
   assert.deepEqual(race('paint: gold').game.paints[0], { name: 'gold', colour: '#d9a520', race: 0, round: 1 });
   assert.equal(race('paint: #123456').game.paints[0].colour, '#123456');
+  const two = `${SMALL.replace('level: 0.3', 'level: 0.3, paint: gold')}\nrace "Two" { track: "Ring", laps: 1, paint: #D9A520 }\nrewards { on: yes }`;
+  assert.match(errorsOf(two)[0]?.text ?? '', /paint #d9a520 is already won in race "One"/i, 'the same colour under two names');
   assert.match(race('paint: golt').problems[0].text, /Did you mean gold\?.*#d9a520/);
   const wide = race('goal: no_walls', 'rewards { on: yes }');
   assert.equal(wide.game.races[0].goals[0].kind, 'no_walls');
@@ -335,5 +359,5 @@ rewards { on: yes, coins: many }
 rival "Rex" { mood: angry }`);
   assert.deepEqual(none, []);
   assert.deepEqual([made.rewards.coins, made.rivals[0].mood, made.paints[0].name], ['many', 'angry', 'gold']);
-  assert.match(made.rivals[0].says, /!$/, 'hard words of its own');
+  assert.match(saysOf(made, made.rivals[0], 'says'), /!$/, 'hard words of its own');
 });

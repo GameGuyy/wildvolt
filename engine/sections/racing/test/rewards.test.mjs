@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { castFor } from '../rules/cast.mjs';
+import { MOODS, castFor, saysOf } from '../rules/cast.mjs';
 import { drive } from '../rules/drivers.mjs';
 import { compile } from '../rules/lang.mjs';
 import { COINS, GOALS, PAINTS, castOf, rewardsFor, walk } from '../rules/plan.mjs';
@@ -73,6 +73,11 @@ test('the speed of the rivals rises in a wave, with an easier race after a hard 
       assert.ok(share[7] > share[0] + 0.04, `${name}: ${share}`);
     }
   }
+});
+
+test('an own colour is named after its race, so that two can be told apart', () => {
+  const { game: one } = compile(changed(/level: 0\.[23]/g, (level) => `${level}, paint: ${level.endsWith('2') ? '#112233' : '#332211'}`));
+  assert.deepEqual(one.paints.slice(0, 2).map(({ name }) => name), ['First Rain colour', 'Salt Shaker colour']);
 });
 
 test('all that the kit works out is the same each time, and plain data', () => {
@@ -216,15 +221,43 @@ test('there is always one main rival, who comes back, and everybody has a name a
 });
 
 test('rivals of the author keep what they say, and the rest is filled in', () => {
-  const own = [{ name: 'Rex' }, { name: 'Juno', mood: 'angry', main: true, says: 'Move.' }, { name: 'Skye', main: false }];
-  const cast = castOf(game, own);
-  assert.deepEqual(cast.slice(0, 3).map(({ name }) => name), ['Rex', 'Juno', 'Skye']);
-  assert.equal(new Set(cast.map(({ name }) => name)).size, 8);
-  assert.deepEqual(cast.filter(({ main }) => main).map(({ name }) => name), ['Juno']);
-  assert.equal(cast[1].says, 'Move.');
-  assert.ok(cast[1].says_won && cast[1].says_lost && cast[1].car === 'Halcyon');
-  assert.equal(cast[0].says, undefined, 'only the main rival speaks by itself');
-  assert.equal(castOf(game, [{ name: 'A', main: false }]).find(({ main }) => main).name !== 'A', true);
+  const own = [{ name: 'Rex' }, { name: 'Juno Ray', mood: 'angry', main: true, says: ['Move.'], tag: 'eats nails' }, { name: 'Skye', main: false }];
+  const { rivals, lines } = castOf(game, own);
+  assert.deepEqual(rivals.slice(0, 3).map(({ name }) => name), ['Rex', 'Juno Ray', 'Skye']);
+  assert.equal(new Set(rivals.map(({ name }) => name)).size, 8);
+  assert.deepEqual(rivals.filter(({ main }) => main).map(({ name }) => name), ['Juno Ray']);
+  assert.deepEqual([rivals[1].says, rivals[1].tag, rivals[1].car, rivals[1].says_won], [['Move.'], 'eats nails', 'Halcyon', undefined]);
+  assert.ok(rivals.every(({ mood, tag }) => lines[mood] && tag && tag.length <= 24), JSON.stringify(rivals));
+  assert.notEqual(castOf(game, [{ name: 'A', main: false }]).rivals.find(({ main }) => main).name, 'A');
+});
+
+test('every mood has three lines for each moment, and one that knows the last race', () => {
+  const { lines } = castOf(game, Object.keys(MOODS).map((mood) => ({ name: mood, mood })));
+  assert.deepEqual(Object.keys(lines).sort(), Object.keys(MOODS).sort());
+  const all = Object.values(lines).flatMap(({ says, says_won: won, says_lost: lost, says_again: again }) => {
+    assert.deepEqual([says.length, won.length, lost.length, again.length], [3, 3, 3, 1]);
+    return [...says, ...won, ...lost, ...again];
+  });
+  assert.equal(new Set(all).size, 50, 'no line twice');
+  for (const line of all) assert.ok(line.length <= 40, line);
+  assert.deepEqual(game.rivals.slice(0, 5).map(({ name, tag, mood }) => [name, tag, mood]), [
+    ['Vex', 'never lifts', 'proud'], ['Juno Ray', 'waves as she passes', 'friendly'], ['Old Moss', 'never a scratch', 'calm'],
+    ['Pike', 'knows a back road', 'sly'], ['Ember Kroll', 'door-banger', 'angry'],
+  ]);
+});
+
+test('a rival has another line each time, and remembers a lost race', () => {
+  const [vex, juno] = game.rivals;
+  const before = (met, won = 0, who = vex) => saysOf(game, who, 'says', { met, won });
+  assert.deepEqual([0, 1, 2, 3].map((met) => before(met)), ['Front row is mine. You may watch.', 'Still here? Brave. Pointless.', 'I polished my tail lights for you.', 'Front row is mine. You may watch.']);
+  assert.equal(before(1, 1), 'Last time was luck. Watch this.');
+  assert.equal(before(1, 2), before(1), 'said once, not after every loss');
+  assert.equal(before(1, 1, juno), saysOf(game, juno, 'says', { met: 1, won: 0 }), 'only the main rival was in that duel');
+  assert.equal(saysOf(game, vex, 'says_won'), 'As expected. Same time next race?');
+  assert.equal(saysOf(game, vex, 'says_lost', { met: 3, won: 1 }), 'Enjoy it. I will want that back.');
+  const own = { ...vex, says: ['Hm.', 'So.'] };
+  assert.deepEqual([0, 1, 2].map((met) => before(met, 1, own)), ['Hm.', 'So.', 'Hm.'], 'own words are not mixed with those of the kit');
+  assert.equal(before(0, 1, { ...own, says_again: ['Again.'] }), 'Again.');
 });
 
 test('the main rival is seen by the player: the name is on the car, and nitro comes late on the last straight', () => {

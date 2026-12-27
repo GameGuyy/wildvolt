@@ -5,7 +5,7 @@ import {
   readBlocks, scopeOf, shown, suggest, word, yesNo,
 } from '../../../core/lang.mjs';
 import { MOODS } from './cast.mjs';
-import { COINS, GOALS, LONGEST_LINE, PAINTS, SAYS, addRewards, castOf } from './plan.mjs';
+import { COINS, GOALS, LONGEST, PAINTS, SAYS, addRewards, castOf } from './plan.mjs';
 import { roadFor } from './sim.mjs';
 
 const LIMITS = { look: 20, car: 12, track: 16, race: 40, rival: 8, pieces: 200, boosts: 12 };
@@ -38,7 +38,7 @@ const FIELDS = {
   track: { look: name('look'), width: number(8, 30, 14), loop: yesNo(true) },
   race: { track: name('track'), laps: number(1, 10, 1, true), rivals: number(1, 7, 5, true), level: number(0, 1, 0.5), goal: word(GOALS, null), paint },
   rival: {
-    car: name('car', null), colour: colour(null), mood: word(Object.keys(MOODS), null), main: yesNo(null), ...Object.fromEntries(SAYS.map((key) => [key, line])),
+    car: name('car', null), colour: colour(null), mood: word(Object.keys(MOODS), null), main: yesNo(null), ...Object.fromEntries(Object.keys(LONGEST).map((key) => [key, line])),
   },
   rewards: { on: yesNo(true), coins: word(COINS, 'normal'), help: yesNo(true) },
   music: MUSIC,
@@ -65,19 +65,23 @@ const FORK_FIELDS = { width: number(5, 12, 7), scenery: word(SCENERY, null) };
 /** Words that people say for something the game has under another name, or does not have: [what they mean, what to write]. */
 const SAID = {
   body: [
-    [/^(motor|super|dirt|quad)?_?(bi(ke|cycle)|cycle)s?$|^scooter|^moped/i, 'There are no bikes yet, only cars. The nearest is body: buggy, small, open and bouncy.'],
-    [/^(truck|lorry|van|bus|jeep|suv|pickup|tractor|tank)s?$/i, 'There are no trucks yet, only cars. The nearest is body: buggy with height: high.'],
+    [/(^|[ _-]|motor|super|dirt|quad)(bike|bicycle|cycle|scooter|moped)s?$/i, 'There are no bikes yet, only cars. The nearest is body: buggy, small, open and bouncy.'],
+    [/(^|[ _-])(truck|lorry|van|bus|jeep|suv|pickup|tractor|tank)s?$/i, 'There are no trucks yet, only cars. The nearest is body: buggy with height: high.'],
   ],
   mood: [
     [/^(mad|mean|evil|furious|rude|cruel|aggressive|bad|fierce)$/i, 'Write mood: angry.'], [/^(nice|kind|happy|funny|good|cheerful)$/i, 'Write mood: friendly.'],
     [/^(cool|quiet|silent|relaxed)$/i, 'Write mood: calm.'], [/^(arrogant|cocky|vain|smug|boss)$/i, 'Write mood: proud.'],
   ],
   coins: [
-    [/^(lots?|much|more|high|max|huge|rich|plenty|a_lot|unlimited|double)$/i, 'Write coins: many.'], [/^(less|low|little|poor|min)$/i, 'Write coins: few.'],
+    [/^(a[ _-])?(lots?|much|more|high|max|huge|rich|plenty|unlimited|double)$/i, 'Write coins: many.'], [/^(a[ _-])?(less|low|little|poor|min)$/i, 'Write coins: few.'],
     [/^(no|none|off|zero|never)$/i, 'For a game without money write rewards { on: no }.'],
   ],
 };
 const MONEY = /^(pay|prices?|costs?|cheap(er)?|amount|win|prize|start(_coins|_money)?|money|cash|upgrades?|goal|normal|few|many)$/i;
+const CHASE = /^(police|cops?|chase|pursuit|escape|getaway)$/i;
+const NO_CHASE = 'There is no chase and no police yet, only races. The nearest is a race with rivals: 1 against somebody who pushes: rival "Officer" { mood: angry, colour: #2f6bff, main: yes }';
+/** Letters that cannot be seen; two of them are part of ordinary words and faces. */
+const UNSEEN = /[^\P{C}\u200c\u200d]/u;
 const WHY = 'Pay and prices belong together, so the kit sets both. With other numbers all is bought after one race, or nothing ever.';
 
 /** Reads the road pieces of a track, and the boosts on them; and the wishes that people have for money and people. */
@@ -86,9 +90,23 @@ class RaceReader extends Reader {
 
   ownWords(into) { return [...(into.pieces ? Object.keys(PIECES) : []), ...(into.boosts ? ['boost'] : [])]; }
 
+  /** `rewards` is a block, but reads like a line. */
+  stray(word) {
+    const value = isMark(this.now, ':') ? this.after.value : '';
+    if (word === 'rewards') return `rewards is a block. Write rewards { on: ${value === 'no' ? 'no' : 'yes'} }`;
+    return Object.hasOwn(FIELDS.rewards, word) ? `${word} belongs in the block of the rewards. Write rewards { ${word === 'on' ? '' : 'on: yes, '}${word}: ${value} }` : '';
+  }
+
   /** Raw pay and prices are not in the language. A try gives the reason and the word that does what was meant. */
   field(into, fields, title) {
     const { value: key, line: at } = this.now;
+    if (typeof key === 'string' && !Object.hasOwn(fields, key)) {
+      const wish = key === 'mode' && isMark(this.after, ':') ? String(this.tokens[this.at + 2]?.value) : key;
+      if (wish.split(/[ _-]/).some((word) => CHASE.test(word))) {
+        this.report(at, NO_CHASE);
+        return this.skipLine();
+      }
+    }
     if (fields === FIELDS.rewards && typeof key === 'string' && !Object.hasOwn(fields, key) && MONEY.test(key)) {
       this.report(at, `${quote(key)} cannot be set in rewards. ${WHY} Write coins: many for more, or coins: few for less.`);
       return this.skipLine();
@@ -112,6 +130,7 @@ class RaceReader extends Reader {
       if (type !== 'mark' && type !== 'newline' && type !== 'end') return wrong(`paint cannot be ${shown(this.now)}. ${suggest(said, Object.keys(PAINTS))} Or give a colour such as #d9a520.`);
     }
     if (rule.type === 'line') {
+      if (UNSEEN.test(said)) return wrong(`${key} holds letters that cannot be seen. Type it again.`);
       if (said) return this.take().value.trim();
       if (type !== 'mark' && type !== 'newline' && type !== 'end') return wrong(`${key} must be words in quotes, as in ${key}: "See you at the line."`);
     }
@@ -222,11 +241,18 @@ function fillTrack(block, report) {
 /** A rival with its lines cut to what the screen has room for, at the end of a word. */
 function fillRival(block, reportIn) {
   const rival = { name: block.name, ...fill(block, FIELDS.rival, () => {}) };
+  const cutTo = (key, text) => {
+    const most = LONGEST[key];
+    if (text.length <= most) return text;
+    const short = text.slice(0, most + 1).replace(/\s+\S*$/, '').slice(0, most).replace(/[\uD800-\uDBFF]$/, '');
+    reportIn(block.file, block.lines[key], `${key} has ${text.length} letters and the screen has room for ${most}, so the game shows ${quote(short)}. Write a shorter line to choose the words yourself.`, 'warn');
+    return short;
+  };
+  if (rival.tag) rival.tag = cutTo('tag', rival.tag);
   for (const key of SAYS) {
-    const text = rival[key];
-    if (!text || text.length <= LONGEST_LINE) continue;
-    rival[key] = text.slice(0, LONGEST_LINE + 1).replace(/\s+\S*$/, '').slice(0, LONGEST_LINE);
-    reportIn(block.file, block.lines[key], `${key} has ${text.length} letters and the screen has room for ${LONGEST_LINE}, so the game shows ${quote(rival[key])}. Write a shorter line to choose the words yourself.`, 'warn');
+    // Several lines in one, which take turns.
+    if (rival[key]) rival[key] = rival[key].split(' / ').map((text) => cutTo(key, text.trim())).filter(Boolean);
+    if (!rival[key]?.length) rival[key] = null;
   }
   return rival;
 }
@@ -274,8 +300,10 @@ function assemble(blocks, reportIn, fine, kept) {
     if (value.goal === 'shortcuts' && road && !road.block.pieces.some(({ kind }) => kind === 'fork')) {
       reportIn(block.file, block.lines.goal, `The goal of race ${quote(value.name)} is to take every shortcut, but track ${quote(value.track)} has none. Add a piece such as fork left 200 to it, or write goal: no_walls.`, 'error', scopeOf(road.block, block));
     }
-    if (value.paint && won.has(value.paint)) reportIn(block.file, block.lines.paint, `The paint ${value.paint} is already won in race ${quote(won.get(value.paint))}. Choose another, or take this line out.`, 'error', { scope: 'game' });
-    if (value.paint) won.set(value.paint, value.name);
+    // Under its name or as a colour, it is the same paint.
+    const shade = value.paint && (PAINTS[value.paint] || value.paint).toLowerCase();
+    if (won.has(shade)) reportIn(block.file, block.lines.paint, `The paint ${value.paint} is already won in race ${quote(won.get(shade))}. Choose another, or take this line out.`, 'error', { scope: 'game' });
+    if (shade) won.set(shade, value.name);
     const key = ['goal', 'paint'].find((each) => block.lines[each]);
     if (key && !rewards) reportIn(block.file, block.lines[key], `${key} does nothing in a game without rewards. Add this line to a file: rewards { on: yes, coins: normal }`, 'warn', { scope: 'game' });
   }
@@ -318,7 +346,7 @@ function assemble(blocks, reportIn, fine, kept) {
   const whole = startCar && game.races.length && game.races.every((race) => known(game.tracks, race.track))
     && made.rival.every(({ value }) => !value.car || known(cars, value.car));
   if (!fine() || !whole) return game;
-  if (made.rival.length || money.on) game.rivals = castOf(game, made.rival.map(({ value }) => value));
+  if (made.rival.length || money.on) Object.assign(game, castOf(game, made.rival.map(({ value }) => value)));
   if (money.on) {
     game.races = made.race.map(({ value }) => ({ ...value }));
     addRewards(game, money, kept, (index, kind, other) => {

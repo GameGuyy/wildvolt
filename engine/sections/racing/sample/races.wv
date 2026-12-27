@@ -10,4 +10,4 @@ race "Last Light" { track: "Glass Mile", laps: 1, rivals: 7, level: 0.9 }
 // What makes a player come back: coins and upgrades, goals that win paint, and somebody to beat.
 rewards { on: yes, coins: normal }
 
-rival "Vex" { car: "Halcyon", colour: #ff2e63, mood: proud, says: "Try to keep my lights in sight." }
+rival "Vex" { car: "Halcyon", colour: #ff2e63, mood: proud }
