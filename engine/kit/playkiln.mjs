@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import { join, resolve } from 'node:path';
-import { newProject, openProject, plainly, writeProject } from '../../phase0/kit/lib/project.mjs';
+import { newProject, openProject, plainly, replaceFiles, saveProject, slugFor, titleFor, writeProject } from '../../phase0/kit/lib/project.mjs';
 import { describeFiles, keepForUndo, lineCount, readSource, undoWrite, writeSource } from '../../phase0/kit/lib/standin.mjs';
 import guide from './guide.md';
 import { projectIn, withProject } from './lib/carry.mjs';
@@ -21,8 +21,13 @@ const { project, need, common, ship, run } = makeShell(SELF, NEW_EXAMPLE);
 const forHere = (text) => text.replaceAll('node playkiln.mjs', () => SELF);
 
 const q = (text) => JSON.stringify(text);
-/** Milliseconds one command may spend on racing. Chat apps stop a command after about 2 minutes, some sooner. */
-const TEST_TIME = 18_000;
+/** When this command began. Chat apps stop a command after about 2 minutes, so `play` keeps to a time of its own. */
+const START = Date.now() - process.uptime() * 1000;
+/** Milliseconds after which no further test race begins, and after which no further picture does. */
+const RACE_UNTIL = START + 34_000;
+const DRAW_UNTIL = START + 48_000;
+/** Results are kept this often, for a command that is cut off. */
+const KEEP_EVERY = 6000;
 const MOST_LINES = 25;
 
 const WELCOME = `Playkiln ${VERSION}: write, really playtest and ship a small 3D game as one web file.
@@ -83,18 +88,65 @@ function testedBefore(dir, hash) {
   }
 }
 
-/** Tests the game, going on from where an earlier command had to stop. */
+/** Tests the game, going on from where an earlier command had to stop. `now` says whether anything was left to test. */
 function tested(dir, section, { files, game, warnings }) {
   const hash = hashOf(section, files);
-  const before = testedBefore(dir, hash);
-  const results = before?.done ? before : section.test(game, before, Date.now() + TEST_TIME);
-  if (!before?.done) {
+  let results = testedBefore(dir, hash);
+  const now = !results?.done;
+  while (!results?.done) {
+    results = section.test(game, results, Math.min(RACE_UNTIL, Date.now() + KEEP_EVERY));
     plainly(`keep the test results in ${dir}`, () => {
       mkdirSync(join(dir, 'play'), { recursive: true });
-      writeFileSync(resultsPath(dir), JSON.stringify({ hash, results }));
+      replaceFiles([resultsPath(dir)], JSON.stringify({ hash, results }));
     });
+    if (Date.now() > RACE_UNTIL) break;
   }
-  return { results, findings: results.done ? [...section.judge(game, results, files), ...warnings] : null };
+  return { results, now, findings: results.done ? [...section.judge(game, results, files), ...warnings] : null };
+}
+
+/** Draws what has changed since the last time and says each picture as soon as its file is there. Gives whether all are whole. */
+async function draw(dir, jobs, say) {
+  let all = true;
+  const listPath = join(dir, 'play', 'pictures.json');
+  let kept = {};
+  try {
+    kept = JSON.parse(readFileSync(listPath, 'utf8')) ?? {};
+  } catch {
+    // Nothing was drawn yet.
+  }
+  for (const [i, { name, key, draw: make }] of jobs.entries()) {
+    const path = join(dir, 'play', `${name}.png`);
+    const hash = createHash('sha256').update(JSON.stringify([VERSION, key])).digest('hex');
+    if (kept[name]?.hash === hash && existsSync(path)) {
+      await say(`PICTURE ${path} (not changed: ${kept[name].about})`);
+      continue;
+    }
+    // The last picture takes the most, so the others get a part of the time that is left.
+    const now = Date.now();
+    const { png, about, whole } = make(i === jobs.length - 1 ? DRAW_UNTIL : now + (DRAW_UNTIL - now) / 4);
+    plainly(`write the picture in ${dir}`, () => {
+      replaceFiles([path], png);
+      // One that is not whole is drawn again the next time.
+      kept = { ...kept, [name]: whole ? { hash, about } : undefined };
+      replaceFiles([listPath], JSON.stringify(kept));
+    });
+    await say(`PICTURE ${path} (${about})`);
+    all &&= whole;
+  }
+  return all;
+}
+
+/** Names the project after its game, so that the files that are handed over carry one name. */
+function nameAfter(dir, current, title) {
+  const name = titleFor(title);
+  if (name === current.name) return current;
+  const next = { ...current, name };
+  writeProject(dir, next);
+  saveProject(dir);
+  const [old, now] = [slugFor(current.name), slugFor(name)];
+  // The same project under its old name: left there, it would soon be out of date.
+  if (old !== now) for (const end of ['.kiln', '.kiln.zip']) plainly(`clear the old project file in ${dir}`, () => rmSync(join(dir, old + end), { force: true }));
+  return next;
 }
 
 const starterLine = (section, game, title) => {
@@ -211,38 +263,41 @@ const COMMANDS = {
     together(dir, sectionOf(current), say);
   },
 
-  play({ args, dir, say }) {
+  async play({ args, dir, stream }) {
+    // Every line is printed at once: this command works hard, and may be cut off on a slow machine.
+    const say = (text) => stream(`${text}\n`);
     const section = sectionOf(project(dir));
+    await say('Reading the game and playing it. This takes up to a minute.');
     const made = wholeGame(dir, section, 'played');
     const { game, files } = made;
     const parts = section.parts(game);
     const wanted = args.join(' ');
     const part = parts.find((name) => name.toLowerCase() === wanted.toLowerCase());
     if (wanted && !part) throw new Error(`There is nothing called ${q(wanted.slice(0, 40))} to look at. Choose one: ${parts.map(q).join(', ')}.`);
-    const { results, findings } = tested(dir, section, made);
+    const { results, findings, now } = tested(dir, section, made);
     if (!findings) {
-      say(`Not finished yet: ${results.races.length} of ${game.races.length} races are tested, and the results are kept.`);
-      say(`Go on with the rest by running the same command again: ${SELF} play`);
+      await say(`Not finished yet: ${section.sofar(game, results)}. These results are kept.`);
+      await say(`Go on with the rest by running the same command again: ${SELF} play`);
       return;
     }
     if (!part) {
-      say(`PLAYTEST of ${q(game.title)}`);
-      for (const line of section.tell(game, results)) say(line);
-      for (const { level, text } of findings) say(`${level} ${text}`);
+      const fails = findings.filter(({ level }) => level === 'FAIL').length;
+      const reminder = starterLine(section, game, game.title);
+      await say([
+        `PLAYTEST of ${q(game.title)}`,
+        ...section.tell(game, results),
+        ...findings.map(({ level, text }) => `${level} ${text}`),
+        `NOT JUDGED: ${section.unknown}`,
+        ...(reminder ? [reminder] : []),
+        findings.length
+          ? `${findings.length} open: ${fails} FAIL, ${findings.length - fails} WARN. Look at the pictures below, fix these in your own copies, write them and play again.`
+          : `Nothing open. Look at the pictures below, improve what looks dull, then: ${SELF} ship`,
+      ].join('\n'));
     }
-    for (const { name, about, png } of section.pictures(game, results, files, part)) {
-      const path = join(dir, 'play', `${name}.png`);
-      plainly(`write the picture in ${dir}`, () => writeFileSync(path, png));
-      say(`PICTURE ${path} (${about})`);
-    }
-    if (part) return;
-    say(`NOT JUDGED: ${section.unknown}`);
-    const reminder = starterLine(section, game, game.title);
-    if (reminder) say(reminder);
-    const fails = findings.filter(({ level }) => level === 'FAIL').length;
-    say(findings.length
-      ? `${findings.length} open: ${fails} FAIL, ${findings.length - fails} WARN. Look at the pictures, fix these in your own copies, write them and play again.`
-      : `Nothing open. Look at the pictures, improve what looks dull, then: ${SELF} ship`);
+    if (await draw(dir, section.pictures(game, results, files, part), say)) return;
+    // Only advice that gets further: once no racing is left to do, the same command would draw the same again.
+    if (now) await say(`This machine is slow, so there was no time for all pictures. The races are done now: for the rest, run it again: ${SELF} play${part ? ` ${q(part)}` : ''}`);
+    else if (!part) await say(`This machine is too slow for all pictures at once. To look at one track: ${SELF} play ${q(parts[0])}`);
   },
 
   inspect({ args, dir, say }) {
@@ -285,7 +340,7 @@ const COMMANDS = {
       throw several([`Not shipped: ${findings.length} open.`, ...shorten(findings.map(({ level, text }) => `${level} ${text}`)), advice]);
     }
     const reminder = starterLine(section, game, game.title);
-    const now = { ...current, kit: VERSION };
+    const now = { ...nameAfter(dir, current, game.title), kit: VERSION };
     ship({
       dir, current: now, title: game.title, about: section.describe(game), finish,
       makePage: (version) => withProject(section.page(game, { gameId: now.gameId, version }), { ...now, version, finished: true }, files),

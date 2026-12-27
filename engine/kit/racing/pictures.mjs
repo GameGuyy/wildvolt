@@ -70,14 +70,17 @@ function momentsOf(game, index, car) {
   return best;
 }
 
-/** Six moments, from as many tracks as there are. `only` is the name of one track. */
-function chooseMoments(game, carFor, only) {
+/** Six moments, from as many tracks as there are and `until` allows. `only` is the name of one track. */
+function chooseMoments(game, carFor, only, until) {
   const races = [];
   game.races.forEach((race, index) => {
     if ((!only || race.track === only) && !races.some((other) => game.races[other].track === race.track)) races.push(index);
   });
   // Never more than six short drives, however large the game is.
-  const seen = races.slice(0, 6).map((index) => ({ index, moments: momentsOf(game, index, carFor(index)), used: 0 }));
+  const seen = [];
+  for (const index of races.slice(0, 6)) {
+    if (!seen.length || Date.now() < until) seen.push({ index, moments: momentsOf(game, index, carFor(index)), used: 0 });
+  }
   if (!seen.length) return [];
   return KINDS.map((kind, i) => {
     const from = seen.filter(({ moments }) => moments[kind]).sort((a, b) => a.used - b.used)[0]
@@ -93,22 +96,53 @@ const letters = (text) => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').
 /** Text from its left edge. */
 const write = (canvas, text, x, y, block, colour) => canvas.text(letters(text), x + ((text.length * 6 - 1) * block) / 2, y, block, colour);
 
-function paste(canvas, bytes, x, y, width, height) {
+/** Puts a picture on a sheet. One of `scale` 1 has a single point where the sheet has SCALE x SCALE. */
+function paste(canvas, { bytes, scale }, x, y, width, height) {
   const row = width * SCALE * 3;
+  const repeat = SCALE / scale;
+  const wide = Buffer.alloc(row);
   for (let line = 0; line < height * SCALE; line++) {
-    bytes.copy(canvas.pixels, ((y * SCALE + line) * canvas.width + x) * SCALE * 3, line * row, (line + 1) * row);
+    const from = Math.floor(line / repeat) * width * scale * 3;
+    for (let i = 0; i < width * SCALE; i++) bytes.copy(wide, i * 3, from + Math.floor(i / repeat) * 3, from + Math.floor(i / repeat) * 3 + 3);
+    wide.copy(canvas.pixels, ((y * SCALE + line) * canvas.width + x) * SCALE * 3);
   }
 }
 
-/** Six moments of real races: { png, shown }, where `shown` says in words what each picture is. */
-export function drivingSheet(game, carFor, only) {
-  const moments = chooseMoments(game, carFor, only);
-  if (!moments.length) return null;
+/**
+ * Draws as many of `draws` as there is time for, and at least the first: ({ bytes, scale } | undefined)[]. Each takes a
+ * scale: SCALE gives smooth edges, 1 is about four times quicker. A quick one comes first, to see what this machine can do.
+ */
+export function drawInTime(draws, until) {
+  const start = Date.now();
+  const done = [];
+  let quick = 0;
+  draws.forEach((draw, i) => {
+    const now = Date.now();
+    if (i && now + quick > until) return;
+    if (!i) {
+      done[i] = { bytes: draw(1), scale: 1 };
+      quick = Date.now() - start;
+    }
+    // Smooth only if the rest can still be drawn quickly after it.
+    if (Date.now() + quick * (SCALE * SCALE * 1.2 + draws.length - i - 1) < until) done[i] = { bytes: draw(SCALE), scale: SCALE };
+    else done[i] ??= { bytes: draw(1), scale: 1 };
+  });
+  return done;
+}
+
+/**
+ * Six moments of real races: { png, shown, whole }, where `shown` says in words what each picture is. `whole` is false
+ * when there was no time for all of them.
+ */
+export function drivingSheet(game, carFor, only, until = Infinity) {
+  const start = Date.now();
+  // Half of the time at most goes to driving to these moments.
+  const moments = chooseMoments(game, carFor, only, start + (until - start) / 2);
   const rows = Math.ceil(moments.length / 2);
   const canvas = new Canvas(WIDE * 2 + GAP * 3, rows * (HIGH + LABEL + GAP) + GAP);
   canvas.rect(0, 0, canvas.width, canvas.height, PAPER);
   const scenes = new Map();
-  moments.forEach(({ index, name, shot }, i) => {
+  const pictures = drawInTime(moments.map(({ index, shot }) => (scale) => {
     const race = game.races[index];
     const { def, track } = roadOf(game, race);
     if (!scenes.has(def.name)) scenes.set(def.name, new Scene(game, def, track));
@@ -116,13 +150,16 @@ export function drivingSheet(game, carFor, only) {
     const [f, u] = [me.forward, me.up];
     const right = [f[1] * u[2] - f[2] * u[1], f[2] * u[0] - f[0] * u[2], f[0] * u[1] - f[1] * u[0]];
     const camera = chase({ ...me, right, air: me.height > 0 });
-    const bytes = scenes.get(def.name).picture(WIDE * SCALE, HIGH * SCALE, camera, shot.cars);
+    return scenes.get(def.name).picture(WIDE * scale, HIGH * scale, camera, shot.cars);
+  }), until);
+  const drawn = moments.filter((_, i) => pictures[i]);
+  drawn.forEach(({ index, name }, i) => {
     const [x, y] = [GAP + (i % 2) * (WIDE + GAP), GAP + Math.floor(i / 2) * (HIGH + LABEL + GAP)];
     write(canvas, `${i + 1} ${name}`, x + 4, y + LABEL / 2, 2, YELLOW);
-    write(canvas, def.name, x + 170, y + LABEL / 2, 2, INK);
-    paste(canvas, bytes, x, y + LABEL, WIDE, HIGH);
+    write(canvas, game.races[index].track, x + 170, y + LABEL / 2, 2, INK);
+    paste(canvas, pictures[i], x, y + LABEL, WIDE, HIGH);
   });
-  return { png: canvas.png(), shown: moments.map(({ index, name }, i) => `${i + 1} ${name.toLowerCase()} on ${JSON.stringify(game.races[index].track)}`) };
+  return { png: canvas.png(), whole: drawn.length === moments.length, shown: drawn.map(({ index, name }, i) => `${i + 1} ${name.toLowerCase()} on ${JSON.stringify(game.races[index].track)}`) };
 }
 
 const MAP_HIGH = 400;
@@ -233,19 +270,20 @@ export function mapSheet(game, find, only) {
   return { png: canvas.png(), shown: shown.map(({ track }) => track), left: races.slice(MOST_MAPS).map(({ track }) => track) };
 }
 
-/** All cars, side by side. */
-export function carSheet(game) {
+/** All cars, side by side, or as many as there is time for: { png, whole }. */
+export function carSheet(game, until = Infinity) {
   const [wide, high] = [312, 210];
   const columns = Math.min(4, game.cars.length);
   const canvas = new Canvas(columns * (wide + GAP) + GAP, Math.ceil(game.cars.length / columns) * (high + 48 + GAP) + GAP);
   canvas.rect(0, 0, canvas.width, canvas.height, PAPER);
+  const pictures = drawInTime(game.cars.map((car) => (scale) => carPicture(wide * scale, high * scale, car)), until);
   game.cars.forEach((car, i) => {
     const [x, y] = [GAP + (i % columns) * (wide + GAP), GAP + Math.floor(i / columns) * (high + 48 + GAP)];
-    paste(canvas, carPicture(wide * SCALE, high * SCALE, car), x, y, wide, high);
+    if (pictures[i]) paste(canvas, pictures[i], x, y, wide, high);
     write(canvas, car.name.slice(0, 24), x + 4, y + high + 14, 1.8, YELLOW);
     const part = (value) => Math.round(value * 100);
     write(canvas, `${car.speed} KM/H, ${car.stars} STARS`, x + 4, y + high + 29, 1.2, INK);
     write(canvas, `PULL ${part(car.pull)} GRIP ${part(car.grip)} DRIFT ${part(car.drift)} NITRO ${part(car.nitro)}`, x + 4, y + high + 41, 1.1, DIM);
   });
-  return { png: canvas.png() };
+  return { png: canvas.png(), whole: game.cars.every((_, i) => pictures[i]) };
 }

@@ -40,6 +40,9 @@ export function blocksOf(text) {
   return blocks;
 }
 
+/** Loops in one file or game that get advice on closing: finding it takes a moment for each. */
+const MOST_ADVICE = 3;
+
 const FILLER = '(the rest of the game)';
 
 /** The smallest game round some blocks, so that a file can be compiled before the others are written. */
@@ -87,10 +90,11 @@ function closingOf(def, block) {
 export function compileAll(files) {
   const { game, problems } = compile(files);
   if (!game) return { game, problems };
+  let advised = 0;
   return {
     game,
     problems: problems.map((problem) => {
-      if (!/ to close the loop/.test(problem.text)) return problem;
+      if (!/ to close the loop/.test(problem.text) || advised++ >= MOST_ADVICE) return problem;
       const text = files.find(({ name }) => name === problem.file)?.text ?? '';
       const block = blocksOf(text).findLast(({ type, line }) => type === 'track' && line <= problem.line);
       const def = game.tracks.find(({ name }) => name === block?.name);
@@ -115,7 +119,8 @@ function closingFor(text, line) {
 /** The mistakes that are in this file itself, whatever the other files hold: { line, text }[]. */
 export function mistakesIn({ name, text }) {
   const mistakes = alone(name, text).problems.filter(({ file, level }) => file === name && level === 'error');
-  return mistakes.map(({ line, text: said }) => ({ line, text: /close the loop|cannot be closed/.test(said) ? said + closingFor(text, line) : said }));
+  let advised = 0;
+  return mistakes.map(({ line, text: said }) => ({ line, text: /close the loop|cannot be closed/.test(said) && advised++ < MOST_ADVICE ? said + closingFor(text, line) : said }));
 }
 
 /** Finds blocks and pieces by name in all files: at('car', 'Comet', 'speed') gives { file, line }. */

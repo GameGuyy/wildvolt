@@ -230,4 +230,5 @@ The races are real: the same rules and physics as in the finished game, driven b
 - This section makes racing games only, and `ship` makes a web file only: no app store file.
 - You cannot add rules, controls, screens, models, pictures or sounds of your own yet. If the person asks for one, say so.
 - No online play, no money, no advertising. Progress is saved in the browser that plays the game.
-- At most 40 files, 12 cars, 16 tracks, 20 looks, 40 races, and 200 pieces a track. A race over 300 seconds is not tested, and `play` fails it.
+- At most 40 files of 200 KB, 12 cars, 16 tracks, 20 looks, 40 races. A name has at most 40 letters.
+- A track has at most 200 pieces and 12 km. A piece has at most 12 boosts. The smallest radius of a bend is half the width of the road and 8 m more: 16 on a road of 16. A race over 300 seconds is not tested, and `play` fails it.

@@ -51,14 +51,17 @@ class Pieces {
     const { track } = this;
     const lively = (s) => Math.abs(track.curve[Math.floor(s / track.step) % track.count]) > 1 / 400
       || [...track.ramps, ...track.forks].some(({ from, to }) => s >= from && s <= to);
-    let best = { long: 0, from: 0 };
-    let from = 0;
     const goal = track.loop ? track.length : track.finish;
-    for (let s = 0; s <= goal; s += 5) {
-      if (lively(s)) from = s;
+    // A loop is measured from its first bend, once round, so that road on both sides of the start line counts as one.
+    let first = 0;
+    while (track.loop && first < goal && !lively(first)) first += 5;
+    let best = { long: 0, from: first };
+    let from = first;
+    for (let s = first; s <= first + goal; s += 5) { // `first` is 0 on a sprint
+      if (lively(s % track.length)) from = s;
       else if (s - from > best.long) best = { long: s - from, from };
     }
-    return { long: best.long, index: this.at(best.from + 5).index };
+    return { long: best.long, index: this.at((best.from + 5) % track.length).index };
   }
 
   /** The bends of the whole road at the same number of places, however long it is. */

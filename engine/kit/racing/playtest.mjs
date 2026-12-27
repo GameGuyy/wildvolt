@@ -48,7 +48,8 @@ export function raceOnce(game, raceIndex, { style, seed, car, watch }) {
   const out = {
     style, seed, finished: false, time: 0, place: 0, lead: 0, stuck: null,
     crashes: [], walls: [], drifts: 0, bursts: 0, perfect: 0, near: 0, knockouts: 0, knocked: 0, changes: 0,
-    // By number, for all cars together: jumps and tricks of each ramp, cars on each pad and in each shortcut.
+    // By number, for all cars together: jumps and tricks of each ramp, cars on each pad and in each shortcut. Pad 1 of
+    // shortcut 0 is 'fork 0.1'.
     jumps: {}, tricks: {}, pads: {}, forks: {},
   };
   const ramps = race.cars.map(() => -1);
@@ -60,7 +61,7 @@ export function raceOnce(game, raceIndex, { style, seed, car, watch }) {
       const driver = race.cars[who];
       if (kind === 'jump') count(out.jumps, ramps[who]);
       else if (kind === 'trick') count(out.tricks, ramps[who]);
-      else if (kind === 'boost') count(out.pads, driver.fork < 0 ? padAt(track, driver.s) : `fork ${driver.fork}`);
+      else if (kind === 'boost') count(out.pads, driver.fork < 0 ? nearest(track.boosts, driver.s) : `fork ${driver.fork}.${nearest(track.forks[driver.fork].path.boosts, driver.along)}`);
       if (who !== 0) continue;
       if (kind === 'crash') out.crashes.push(Math.round(me.s));
       else if (kind === 'wall' && power > 0.2) out.walls.push(Math.round(me.s));
@@ -94,9 +95,10 @@ export function raceOnce(game, raceIndex, { style, seed, car, watch }) {
   return out;
 }
 
-function padAt(track, s) {
+/** The number of the pad nearest to `s`. */
+function nearest(pads, s) {
   let best = 0;
-  track.boosts.forEach((pad, i) => { if (Math.abs(pad.s - s) < Math.abs(track.boosts[best].s - s)) best = i; });
+  pads.forEach((pad, i) => { if (Math.abs(pad.s - s) < Math.abs(pads[best].s - s)) best = i; });
   return best;
 }
 
@@ -112,34 +114,42 @@ function carFor(game, stars) {
   return game.cars.reduce((best, car) => (car.stars <= stars && car.speed > best.speed ? car : best), start);
 }
 
+function newRecord(game, index, stars) {
+  const car = carFor(game, stars);
+  const guess = guessTime(game, game.races[index], car);
+  return { car: car.name, stars, won: 0, long: guess > LONGEST ? Math.round(guess) : 0, runs: [] };
+}
+
 /**
  * Races the whole game in order, as a person would: each race in the quickest car that the average driver's stars have
- * opened by then. `before` holds what was raced already, and `until` is the time (Date.now) at which to stop.
+ * opened by then. `before` holds what was raced already, and `until` is the time (Date.now) at which to stop. At least one
+ * race is driven in any case, so that it ends some day on every machine.
  *
- * Gives { done, rounds, races, solo }. A race holds the car used, the stars before it, the stars won, `long` (its
+ * Gives { done, rounds, races, solo, open }. `open` is the race that is not raced often enough yet. A race holds the car used, the stars before it, the stars won, `long` (its
  * guessed time when it is too long to race, else 0) and its runs. `solo` holds each car's time on the first race.
  */
 export function playtest(game, before = null, until = Infinity) {
-  const all = before ?? { done: false, rounds: roundsFor(game), races: [], solo: [] };
+  const all = before ?? { done: false, rounds: roundsFor(game), races: [], solo: [], open: null };
+  let driven = 0;
+  const late = () => driven++ > 0 && Date.now() > until;
   let stars = all.races.reduce((sum, race) => sum + race.won, 0);
   for (let index = all.races.length; index < game.races.length; index++) {
-    const car = carFor(game, stars);
-    const guess = guessTime(game, game.races[index], car);
-    const record = { car: car.name, stars, won: 0, long: guess > LONGEST ? Math.round(guess) : 0, runs: [] };
-    for (let seed = 1; seed <= all.rounds && !record.long; seed++) {
-      for (const style of STYLES) {
-        if (Date.now() > until) return all;
-        record.runs.push(raceOnce(game, index, { style, seed, car: car.name }));
-      }
+    all.open ??= newRecord(game, index, stars);
+    const record = all.open;
+    while (!record.long && record.runs.length < all.rounds * STYLES.length) {
+      if (late()) return all;
+      const next = record.runs.length;
+      record.runs.push(raceOnce(game, index, { style: STYLES[next % STYLES.length], seed: 1 + Math.floor(next / STYLES.length), car: record.car }));
     }
     const places = record.runs.filter(({ style }) => style === 'average').map(({ place }) => place);
     if (places.length) record.won = starsFor(Math.round(middle(places)));
     stars += record.won;
     all.races.push(record);
+    all.open = null;
   }
   const first = all.races.findIndex(({ long }) => !long);
   for (let i = all.solo.length; i < game.cars.length && first >= 0; i++) {
-    if (Date.now() > until) return all;
+    if (late()) return all;
     all.solo.push(raceOnce(game, first, { style: 'careful', seed: 1, car: game.cars[i].name }).time);
   }
   all.done = true;

@@ -46,29 +46,39 @@ function checkRaces(game, results, find, tell) {
     const race = game.races[i];
     const title = `race ${i + 1} ${q(race.name)}`;
     const line = (key) => at(find.at('race', race.name, key));
+    const { def, track } = roadOf(game, race);
+    // Laps can only be changed on a loop, and one lap is the least.
+    const own = at(find.at('track', def.name));
+    const shorter = track.loop && race.laps > 1 ? `fewer laps (${line('laps')})` : `a shorter track (${own})`;
+    const longer = track.loop && race.laps < 10 ? `more laps (${line('laps')})` : `a longer track (${own})`;
     if (long) {
-      tell('FAIL', `${title}: not raced, it would take about ${Math.round(long / 60)} minutes`, `fewer laps, or a shorter track (${line('laps')})`);
+      tell('FAIL', `${title}: not raced, it would take about ${Math.round(long / 60)} minutes`, shorter);
       return;
     }
-    const { def } = roadOf(game, race);
     const pieces = piecesOf(game, race);
     const place = (s) => at(find.piece(def.name, pieces.at(s).index));
     const out = runs.filter(({ finished }) => !finished);
-    if (out.length) {
-      tell('FAIL', `${title}: ${out.length} of ${runs.length} test races were not finished in ${LONGEST} s`, `fewer laps or a shorter track (${line('laps')})`);
-      return;
-    }
+    // A stuck car is the reason, an unfinished race only what follows from it.
     const stuck = runs.find((run) => run.stuck !== null);
-    if (stuck) tell('FAIL', `${title}: a car stood still at ${stuck.stuck} m`, `widen or straighten the road there (${place(stuck.stuck)})`);
+    if (stuck) {
+      const unfinished = out.length ? `, and ${out.length} of ${runs.length} test races were not finished` : '';
+      tell('FAIL', `${title}: a car stood still at ${stuck.stuck} m${unfinished}`, `widen or straighten the road there (${place(stuck.stuck)})`);
+    } else if (out.length) tell('FAIL', `${title}: ${out.length} of ${runs.length} test races were not finished in ${LONGEST} s`, shorter);
+    if (out.length) return;
 
     const time = middle(by(runs, 'average').map((run) => run.time));
-    if (time > LONG) tell('WARN', `${title}: takes ${Math.round(time)} s, long for a phone game`, `fewer laps (${line('laps')}); 60 to 150 s works best`);
-    if (time < SHORT) tell('WARN', `${title}: over in ${Math.round(time)} s`, `more laps (${line('laps')}) or a longer track; 60 to 150 s works best`);
+    if (time > LONG) tell('WARN', `${title}: takes ${Math.round(time)} s, long for a phone game`, `${shorter}; 60 to 150 s works best`);
+    if (time < SHORT) tell('WARN', `${title}: over in ${Math.round(time)} s`, `${longer}; 60 to 150 s works best`);
 
     const wins = (style) => by(runs, style).filter((run) => run.place === 1).length / by(runs, style).length;
     const top = (style) => by(runs, style).filter((run) => run.place <= 3).length / by(runs, style).length;
-    const { level } = race;
-    const lower = `lower level from ${level} to about ${Math.max(0, level - 0.2).toFixed(2)} (${line('level')})`;
+    const { level, rivals } = race;
+    const lower = level > 0 ? `lower level from ${level} to about ${Math.max(0, level - 0.2).toFixed(2)} (${line('level')})` : `gentler bends or a wider road (${own})`;
+    // The level alone changes little: rivals follow the speed of the player's car.
+    const harder = [
+      ...(level < 0.85 ? [`raise level from ${level} to about ${Math.min(1, level + 0.25).toFixed(2)} (${line('level')})`] : []),
+      ...(rivals < 7 ? [`${level < 0.85 ? '' : 'raise '}rivals from ${rivals} to ${Math.min(7, rivals + 2)} (${line('rivals')})`] : []),
+    ].join(' and ') || `tighter bends in its track (${own})`;
     if (top('careful') === 0) {
       tell('FAIL', `${title}: too hard, not even the careful driver came in the first three with ${q(car)}`, `${lower}, or let a quicker car open earlier`);
     } else if (wins('careful') === 0) {
@@ -78,8 +88,7 @@ function checkRaces(game, results, find, tell) {
     } else if (i === 0 && top('average') < 0.5) {
       tell('WARN', `${title}: hard for a first race, the average driver came in the first three in ${Math.round(top('average') * 100)}% of tries`, lower);
     } else if (i >= Math.max(1, game.races.length / 2) && wins('hurried') >= 0.7) {
-      tell('WARN', `${title}: too easy, even the hurried driver won ${Math.round(wins('hurried') * 100)}% of tries with ${q(car)}`,
-        level < 0.85 ? `raise level from ${level} to about ${Math.min(1, level + 0.25).toFixed(2)} (${line('level')})` : `more rivals or a track with tighter bends (${line('rivals')})`);
+      tell('WARN', `${title}: too easy, even the hurried driver won ${Math.round(wins('hurried') * 100)}% of tries with ${q(car)}`, harder);
     }
   });
 
@@ -131,6 +140,11 @@ function checkTracks(game, results, find, tell) {
     });
     track.forks.forEach((fork, n) => {
       const index = def.pieces.flatMap((piece, i) => (piece.kind === 'fork' ? [i] : []))[n];
+      const pads = fork.path.boosts;
+      const unused = pads.filter((_, i) => !total('pads', `fork ${n}.${i}`)).length;
+      if (total('forks', n) && unused) {
+        tell('WARN', `${title}: nobody drove over ${pads.length === 1 ? 'the boost' : `${unused} of the ${pads.length} boosts`} in ${pieces.name(index)}`, `put boosts nearer to the middle of the shortcut (${where(index)})`);
+      }
       if (!total('forks', n)) tell('WARN', `${title}: no car ever got into the shortcut ${pieces.name(index)}`, `a straight before it, or a wider shortcut (${where(index)})`);
     });
     const missed = track.boosts.flatMap((pad, n) => (total('pads', n) ? [] : [pad]));

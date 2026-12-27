@@ -3,14 +3,15 @@
 import test, { after, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { readZip, writeZip } from '../../phase0/kit/lib/zip.mjs';
 import { projectIn } from '../kit/lib/carry.mjs';
 import { judge } from '../kit/racing/checks.mjs';
 import { playtest } from '../kit/racing/playtest.mjs';
+import { piecesOf } from '../kit/racing/road.mjs';
 import { compileAll, makeFinder, mistakesIn } from '../kit/racing/source.mjs';
 import { starter } from '../kit/racing/starter.mjs';
 
@@ -40,19 +41,29 @@ after(() => {
 
 const workspace = () => mkdtempSync(join(tmp, 'work here '));
 
+/** Preloaded, it makes the clock of a command run this many times too fast, as if the machine were that much slower. */
+const slowClock = (times) => {
+  const path = join(tmp, `slow ${times}.mjs`);
+  writeFileSync(path, `const now = Date.now.bind(Date); const start = now();\nDate.now = () => start + (now() - start) * ${times};\n`);
+  return pathToFileURL(path).href;
+};
+
 /** Runs one command from `cwd`, with the network blocked. */
-function kit(cwd, ...args) {
+const kit = (cwd, ...args) => kitWith([], cwd, ...args);
+function kitWith(preload, cwd, ...args) {
   return new Promise((done) => {
     const start = Date.now();
-    const child = spawn(process.execPath, ['--import', OFFLINE, KIT, ...args], { cwd, env: { ...process.env, PLAYKILN_NET_ATTEMPTS: NET } });
+    let first = 0;
+    const flags = [OFFLINE, ...preload].flatMap((url) => ['--import', url]);
+    const child = spawn(process.execPath, [...flags, KIT, ...args], { cwd, env: { ...process.env, PLAYKILN_NET_ATTEMPTS: NET } });
     let [out, err] = ['', ''];
-    child.stdout.on('data', (data) => { out += data; });
+    child.stdout.on('data', (data) => { first ||= Date.now() - start; out += data; });
     child.stderr.on('data', (data) => { err += data; });
     child.on('close', (status) => {
       const ms = Date.now() - start;
       assert.equal(err, '');
       assert.ok(ms < SLOWEST, `${args[0]} took ${ms} ms`);
-      done({ out, status, file: out.match(/^Web file: (.*)$/m)?.[1] });
+      done({ out, status, ms, first, file: out.match(/^Web file: (.*)$/m)?.[1] });
     });
   });
 }
@@ -194,6 +205,74 @@ describe('what play finds', () => {
   });
 });
 
+/** GAME as it was raced, with the results of its first race changed by `change`, and what is said about them. */
+function judged(more, change) {
+  const files = asFiles({ ...GAME, ...more });
+  const { game, problems } = compileAll(files);
+  assert.ok(game, JSON.stringify(problems));
+  const results = playtest(game, null, Date.now() + 30_000);
+  change(results);
+  return judge(game, results, makeFinder(files)).map(({ level, text }) => `${level} ${text}`);
+}
+const SPRINT = {
+  'tracks.kl': 'track "Pan" {\n  look: salt, width: 16, loop: no\n  straight 400 { boost at 200, scenery: palms }\n  turn right 90 radius 90\n  fork left 200 { boost at 90 }\n  straight 400\n}\n',
+  'races.kl': 'race "Dusk Run" { track: "Pan", laps: 1, rivals: 3, level: 0.3 }\n',
+};
+
+describe('review fixes', () => {
+  test('a playtest that gets almost no time still ends, with the same results', () => {
+    const { game } = compileAll(asFiles({ ...GAME, 'races.kl': `${GAME['races.kl']}race "Late Run" { track: "Pan", laps: 1, rivals: 7, level: 0.6 }\n` }));
+    const whole = JSON.parse(JSON.stringify(playtest(game)));
+    let results = null;
+    let calls = 0;
+    // Each call is a command of its own on a machine so slow that its time is over before the first race.
+    while (!results?.done && calls++ < 200) results = JSON.parse(JSON.stringify(playtest(game, results, 0)));
+    assert.ok(results.done, `${results.races.length} races after ${calls} calls`);
+    assert.deepEqual(results.races, whole.races);
+    assert.deepEqual(results.solo, whole.solo);
+  });
+
+  test('a car that is stuck for good is called stuck, not slow', () => {
+    const [first] = judged({}, ({ races: [{ runs }] }) => Object.assign(runs[0], { finished: false, stuck: 100, time: 300 }));
+    assert.match(first, /^FAIL race 1 "Dusk Run": a car stood still at 100 m.* -> .*"tracks\.kl" line 3/);
+    assert.doesNotMatch(first, /laps/);
+  });
+
+  test('laps are advised only where they can be changed', () => {
+    const slow = ({ races: [{ runs }] }) => { for (const run of runs) run.time = 260; };
+    const fast = ({ races: [{ runs }] }) => { for (const run of runs) run.time = 20; };
+    const never = ({ races: [{ runs }] }) => { for (const run of runs) run.finished = false; };
+    const long = ({ races: [race] }) => { race.long = 400; };
+    const once = { 'races.kl': 'race "Dusk Run" { track: "Pan", laps: 1, rivals: 3, level: 0.3 }\n' };
+    for (const [more, change] of [[SPRINT, slow], [SPRINT, fast], [SPRINT, never], [SPRINT, long], [once, slow], [once, never], [once, long]]) {
+      const [line] = judged(more, change).filter((text) => /race 1/.test(text));
+      assert.doesNotMatch(line, /laps/);
+      assert.match(line, /(shorter|longer) track \("tracks\.kl" line 1\)/);
+    }
+    has(judged({}, slow), /race 1.* -> fewer laps \("races\.kl" line 1\)/);
+    has(judged(once, fast), /race 1.* -> more laps \("races\.kl" line 1\)/);
+  });
+
+  test('a boost in a shortcut that nobody touches is found', () => {
+    const list = judged(SPRINT, ({ races: [{ runs }] }) => { for (const run of runs) Object.assign(run, { forks: { 0: 1 }, pads: { 0: 1 } }); });
+    has(list, /^WARN track "Pan": nobody drove over the boost in fork left 200 -> .*"tracks\.kl" line 5/);
+  });
+
+  test('a race that is too easy asks for level and rivals', () => {
+    const more = { 'races.kl': `${GAME['races.kl']}race "Late Run" { track: "Pan", laps: 2, rivals: 3, level: 0.6 }\n` };
+    has(judged(more, ({ races }) => { for (const run of races[1].runs) run.place = 1; }), /too easy.* -> raise level from 0\.6 to about 0\.85 .*and rivals from 3 to 5/);
+  });
+
+  test('plain road is measured across the start line of a loop', () => {
+    const text = 'track "Pan" {\n  look: salt, width: 16\n  straight 600\n  turn right 180 radius 90\n  straight 400\n  ramp 20 height 2\n  straight 380\n  turn right 180 radius 90\n  straight 150\n}\n';
+    const { game, problems } = compileAll(asFiles({ ...GAME, 'tracks.kl': text }));
+    assert.ok(game, JSON.stringify(problems));
+    // 600 m after the start line, and about 200 m before it.
+    const { long } = piecesOf(game, game.races[0]).dullest();
+    assert.ok(long > 720 && long < 900, `${long}`);
+  });
+});
+
 describe('what play says about cars that get stuck and roads that nobody uses', () => {
   test('each names the piece of road', () => {
     const files = asFiles({ ...GAME, 'tracks.kl': GAME['tracks.kl'].replace('straight 400 { scenery: stands }', 'straight 140\n  ramp 16 height 2 spin flat\n  straight 244 { scenery: stands }') });
@@ -243,6 +322,62 @@ describe('the program', { concurrency: 4 }, () => {
       assert.match((await good(other, 'open', file)).out, /Shipped as version 1\./);
       assert.match((await good(other, 'ship', '--keep-warnings')).out, /SHIPPED version 2 of "Salt Lamps"/);
     }));
+  });
+
+  test('on a machine 5 times slower play speaks at once and ends by itself within a minute', async () => {
+    const cwd = workspace();
+    await good(cwd, 'new', 'Monsoon', '--kind', 'racing');
+    const sample = Object.fromEntries(['game', 'cars', 'tracks', 'races'].map((name) => [`${name}.kl`, lf(`sample/${name}.kl`)]));
+    await give(cwd, sample);
+    const slow = slowClock(5);
+    let r;
+    for (let i = 0; i < 4 && !/^PICTURE/m.test(r?.out ?? ''); i++) {
+      r = await kitWith([slow], cwd, 'play');
+      assert.equal(r.status, 0, r.out);
+      assert.ok(r.first * 5 < 10_000, `the first line came after ${r.first * 5} ms`);
+      assert.ok(r.ms * 5 < 60_000, `play took ${r.ms * 5} ms`);
+    }
+    // The report comes before the pictures, so that it is there even if the command is cut off.
+    assert.ok(r.out.indexOf('NOT JUDGED') < r.out.indexOf('PICTURE'), r.out);
+    assert.match(r.out, /PICTURE .*drive\.png/);
+  });
+
+  test('a machine too slow for all pictures is not sent round in circles', async () => {
+    const cwd = workspace();
+    await good(cwd, 'new', 'Salt Lamps', '--kind', 'racing');
+    await give(cwd, GAME);
+    await good(cwd, 'play');
+    rmSync(join(cwd, 'game', 'play', 'pictures.json'));
+    // Time enough for nothing but the least that a command does.
+    const again = (await kitWith([slowClock(200)], cwd, 'play')).out;
+    assert.match(again, /PICTURE .*drive\.png \(.*no time for more/);
+    assert.match(again, /too slow for all pictures at once\. To look at one track: .* play "Pan"/);
+    assert.doesNotMatch(again, /run it again/);
+  });
+
+  test('pictures of what has not changed are kept', async () => {
+    const cwd = workspace();
+    await good(cwd, 'new', 'Salt Lamps', '--kind', 'racing');
+    await give(cwd, GAME);
+    await good(cwd, 'play');
+    const times = () => ['drive', 'maps', 'cars'].map((name) => statSync(join(cwd, 'game', 'play', `${name}.png`)).mtimeMs);
+    const before = times();
+    assert.equal([...(await good(cwd, 'play')).out.matchAll(/^PICTURE .*not changed/gm)].length, 3);
+    assert.deepEqual(times(), before);
+    await give(cwd, { 'cars.kl': GAME['cars.kl'].replace('#21d0c3', '#d02133') });
+    await good(cwd, 'play');
+    const later = times();
+    assert.deepEqual(later.map((time, i) => time !== before[i]), [true, false, true]);
+  });
+
+  test('the web file and the project file carry the title of the game', async () => {
+    const cwd = workspace();
+    await good(cwd, 'new', 'First Idea', '--kind', 'racing');
+    await give(cwd, GAME);
+    const { out } = await good(cwd, 'ship', '--keep-warnings');
+    assert.match(out, /^Web file: .*salt-lamps-v1\.html$/m);
+    assert.match(out, /^Project file: .*salt-lamps\.kiln\.zip$/m);
+    assert.deepEqual(readdirSync(join(cwd, 'game')).filter((name) => /kiln|html/.test(name)).sort(), ['kiln.json', 'salt-lamps-v1.html', 'salt-lamps.kiln', 'salt-lamps.kiln.zip']);
   });
 
   test('a section that is not ready is refused plainly', async () => {

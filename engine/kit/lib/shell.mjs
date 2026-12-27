@@ -221,11 +221,11 @@ export function makeShell(self, newExample = 'new "Name"') {
   });
 
   /**
-   * Writes the web file and the project file, or neither. `makePage` gives the page of a version, `title` names the
-   * web file, and `about` is what to say of it.
+   * Writes the web file and the project file, or neither. `makePage` gives the page of a version. Both files are
+   * named after the project; `title` and `about` are what to say of the game.
    */
   function ship({ dir, current, title, about, makePage, say, finish }) {
-    const webFile = (version) => join(dir, `${slugFor(title)}-v${version}.html`);
+    const webFile = (version) => join(dir, `${slugFor(current.name)}-v${version}.html`);
     // An older project file may be open in a folder that already holds later builds: leave those be.
     let version = current.version + 1;
     while (fs.lstatSync(webFile(version), { throwIfNoEntry: false })) version++;
@@ -274,7 +274,8 @@ export function makeShell(self, newExample = 'new "Name"') {
     const thisCall = () => ({ cmd: command || 'welcome', ms: Date.now() - start, inChars, outChars: outChars + out.length });
     const stream = (text) => {
       outChars += text.length;
-      process.stdout.write(text);
+      // Settles when it is printed: a command that goes on to work hard has to wait for that, or nothing shows.
+      return new Promise((done) => process.stdout.write(text, done));
     };
     try {
       const parsed = splitArgs(argv);
