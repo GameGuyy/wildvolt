@@ -16,6 +16,7 @@ import { earn } from '../rules/purse.mjs';
 import { homeFacts } from '../ui/home.mjs';
 import { outline } from '../ui/outline.mjs';
 import { payFacts } from '../ui/payday.mjs';
+import { shelfOf, shelfScreen } from '../ui/shelf.mjs';
 import { countWord, finishScreen, menuFacts, menuScreen, playingScreen, saidWord } from '../ui/screens.mjs';
 import { roadOf } from './playtest.mjs';
 import { Scene } from './scene.mjs';
@@ -41,6 +42,13 @@ const rewardsOf = (game, car, race) => {
   const { progress, keys } = richPlayer(game);
   return homeFacts(game, keys, progress, { car, race });
 };
+
+/** The card of the paints or of the shop, with one thing picked, as [name of the screen, how it is built]. */
+const shelfWith = (game, kind, picked) => {
+  const { progress, keys } = richPlayer(game);
+  return ['menu', (about) => shelfScreen(about, shelfOf(game, keys, progress, 0, kind, picked), game.screens.menu.places)];
+};
+const shelves = (game) => (game.rewards ? [...(game.rewards.shop ? ['flame.1', 'smoke.3', 'rival.3'].map((id) => shelfWith(game, 'shop', id)) : []), ...['', `${keyOf(game.races.at(-1).name)}.1`].map((id) => shelfWith(game, 'paint', id))] : []);
 
 /** The finish as the page would show it, with what the race pays in a game with rewards. */
 const endOf = (game, about, end, race = 0, car = 0) => {
@@ -121,6 +129,7 @@ export function wordScreens(game) {
     ...['spin', 'roll', 'flip', 'trick'].flatMap((key) => ['double', 'triple'].map((times) => flash(saidWord, `${words[times]} ${words[key]}!`))),
     ...['go', 'win', 'finish'].map((key) => flash(countWord, words[key])),
     ...[1, 2, 3, 4].map((place) => ['finish', (about) => endOf(game, about, { place, seconds: 80, stars: 4 - place, news: [written(words.new_car, { car: game.cars[0].name })], podium: [{ place, me: true }], hasNext: place > 1 })]),
+    ...shelves(game),
   ];
 }
 

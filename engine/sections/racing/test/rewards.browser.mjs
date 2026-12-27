@@ -96,6 +96,61 @@ describe('rewards', { concurrency: 4 }, () => {
     assert.equal((await purse(page)).steps.engine, 1);
   });
 
+  /** The car in the garage as it is drawn. */
+  const seen = (page) => page.evaluate(() => { const [{ flame, smokes, paint, nitro }] = window.wvr.hooks.run.scene.views; return { flame: Boolean(flame), smokes: Boolean(smokes), paint: paint && [...paint], burns: nitro > 0.5 }; });
+
+  test('in the shop a first touch shows a thing on the car, a second one buys it, and what is too dear says what is missing', async (t) => {
+    const page = await open(t, { name: 'shop', start: false });
+    await have(page, `progress.purse.coins = 700; for (const key of window.wvr.hooks.keys) progress.races[key] = { stars: 1, best: 90 };`);
+    await page.tap('#start');
+    await at(page, 'menu');
+    const { flame } = await seen(page);
+    assert.equal(flame, false);
+    await page.tap('#shop');
+    await layout(page, 'shop');
+    await page.waitForFunction(() => { const [{ flame: one, nitro }] = window.wvr.hooks.run.scene.views; return one && nitro > 0.5; });
+    assert.equal((await purse(page)).coins, 700, 'only to be seen');
+    await page.tap('[id="pick-smoke.2"]');
+    assert.deepEqual(await seen(page).then(({ flame: f, smokes }) => [f, smokes]), [false, true]);
+    await page.tap('[id="pick-flame.2"]');
+    await page.tap('[id="pick-flame.2"]');
+    const { coins, goods, flame: worn } = await purse(page);
+    assert.deepEqual([goods, worn], [2, 2]);
+    assert.ok(coins < 700);
+    assert.equal(await text(page, 'pickNote'), 'Owned');
+    // A paint that costs more than is left.
+    const dear = await page.evaluate(() => [...document.querySelectorAll('[id^="pick-"]')].at(-1).id);
+    await have(page, 'progress.purse.coins = 10;');
+    await page.tap(`[id="${dear}"]`);
+    await page.tap(`[id="${dear}"]`);
+    assert.match(await text(page, 'pickNote'), /^\d+ to go$/);
+    assert.equal((await purse(page)).coins, 10);
+    // What was only looked at is not on the car any more.
+    await page.tap('#cards [data-press=done]');
+    assert.deepEqual(await seen(page).then(({ flame: f, smokes, paint }) => [f, smokes, paint]), [true, false, null]);
+    await page.waitForFunction(() => window.wvr.hooks.run.scene.views[0].nitro < 0.1);
+    assert.equal(await page.evaluate(() => document.getElementById('menu').hidden), false);
+  });
+
+  test('a paint that was won is worn at the first touch, another one says how to win it, and Back leaves the card', async (t) => {
+    const page = await open(t, { name: 'paint', start: false });
+    await have(page, 'progress.purse.goals[window.wvr.hooks.keys[0]] = 1;');
+    await page.tap('#start');
+    await at(page, 'menu');
+    const key = await page.evaluate(() => window.wvr.hooks.keys[0]);
+    await page.tap('#paints');
+    await layout(page, 'paint');
+    await page.tap(`[id="pick-${key}.1"]`);
+    assert.equal((await purse(page)).paint, `${key}.1`);
+    const { paint } = await seen(page);
+    await page.evaluate(() => [...document.querySelectorAll('[id^="pick-"]')].at(-2).click());
+    assert.match(await text(page, 'pickNote'), /: /);
+    assert.equal((await purse(page)).paint, `${key}.1`);
+    await page.keyboard.press('Escape');
+    assert.deepEqual((await seen(page)).paint, paint);
+    assert.equal(await page.evaluate(() => document.getElementById('cards').hidden), true);
+  });
+
   for (const base of Object.keys(STYLES)) {
     test(`home of ${base} is clear on every phone, also left-handed, with a notice and in round two`, async (t) => {
       const page = await open(t, { name: `home-${base}`, of: styled(base), size: { width: 800, height: 360 } });

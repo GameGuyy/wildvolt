@@ -3,6 +3,7 @@
 import { build, transform } from 'esbuild';
 import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { shortInShaders, tightShaders } from './shaders.mjs';
 
 export const ENGINE = new URL('../../', import.meta.url);
 export const DIST = new URL('dist/', ENGINE);
@@ -17,23 +18,10 @@ export const guidesAsText = {
   setup: (plugin) => plugin.onLoad({ filter: /\.md$/ }, async ({ path }) => ({ contents: await read(pathToFileURL(path)), loader: 'text' })),
 };
 
-/** Shaders, and parts of them, are long texts that begin like this: drops their comments and needless spaces. */
-const SHADER = /`(#version|\$\{[A-Z_]+\}|\n(uniform|layout))[^`]*`/g;
 const shortShaders = {
   name: 'shaders',
-  setup: (plugin) => plugin.onLoad({ filter: /[\\/]page[\\/]\w+\.js$/ }, async ({ path }) => (
-    { contents: (await read(pathToFileURL(path))).replace(SHADER, (text) => (/void main|\bvec\d/.test(text) ? shorten(text) : text)), loader: 'js' }
-  )),
+  setup: (plugin) => plugin.onLoad({ filter: /[\\/]page[\\/]\w+\.js$/ }, async ({ path }) => ({ contents: tightShaders(await read(pathToFileURL(path))), loader: 'js' })),
 };
-function shorten(shader) {
-  let out = '';
-  for (const line of shader.split('\n')) {
-    if (/^`?#/.test(line)) { out += `${out && !out.endsWith('\n') ? '\n' : ''}${line}\n`; continue; } // these need a line of their own
-    const code = line.replace(/\/\/.*$/, '').trim().replace(/ ?([=*/<>(){},;?:&|]) ?/g, '$1').replace(/([\w.)\]]) ([+-]) (?=[\w.(])/g, '$1$2');
-    out += /[;{},(]$/.test(code) || !code ? code : `${code}\n`;
-  }
-  return out;
-}
 
 /** The kinds that have a folder beside `engine/sections/index.mjs`, whether the kit lists them or not. */
 export async function sectionFolders() {
@@ -53,10 +41,10 @@ async function joinPage(folder) {
   // The only comments that stay are the marks of onlyUsed in core/fill.mjs. What stands after `KIT:` is for authors, not for players.
   const { outputFiles } = await build({
     entryPoints: [fileURLToPath(new URL('main.js', own))],
-    bundle: true, write: false, format: 'iife', minify: true, target: 'es2020', legalComments: 'inline', dropLabels: ['KIT'], mangleProps: await shortNames(own), plugins: [shortShaders],
+    bundle: true, write: false, format: 'iife', minify: true, target: 'es2022', legalComments: 'inline', dropLabels: ['KIT'], mangleProps: await shortNames(own), plugins: [shortShaders],
   });
   const { code: css } = await transform(await read(new URL('page.css', core)) + await read(new URL('page.css', own)), { loader: 'css', minify: true });
-  const script = outputFiles[0].text.trim().replaceAll('</script', '<\\/script');
+  const script = shortInShaders(outputFiles[0].text.trim()).replaceAll('</script', '<\\/script');
   const [html, screens] = [await read(new URL('index.html', core)), await read(new URL('screens.html', own))];
   return html.replace('<!--SCREENS-->\n', () => screens)
     .replace('/*CSS*/', () => css.trim()).replace('/*SCRIPT*/', () => script);

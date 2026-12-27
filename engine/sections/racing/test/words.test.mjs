@@ -89,7 +89,7 @@ test('words that this game never shows are told in a note', () => {
 
 test('no screen writes a word of its own', () => {
   const strange = { ...sample, words: Object.fromEntries(Object.keys(ALL).map((key) => [key, `§${key}`])) };
-  const names = new Set([sample.title, ...sample.cars.map(({ name }) => name), ...sample.races.map(({ name }) => name), ...sample.tracks.map(({ name }) => name),
+  const names = new Set([sample.title, ...sample.cars.map(({ name }) => name), ...sample.races.map(({ name }) => name), ...sample.tracks.map(({ name }) => name), ...sample.paints.map(({ name }) => name),
     ...[...sample.rivals, ...Object.values(sample.lines)].flatMap((one) => Object.values(one).flat()), 'S', 'M', 'L']);
   for (const base of Object.keys(STYLES)) {
     const { game } = made(`style { base: ${base} }`);
@@ -97,7 +97,7 @@ test('no screen writes a word of its own', () => {
       for (const [name, build] of everything({ ...strange, style: game.style, screens: game.screens }, longest)) {
         for (const { text } of textsOf(placeScreen({ ...strange, style: game.style, screens: game.screens }, name, build, [800, 360]))) {
           const left = String(text).split(/\u00a0| /).filter((one) => /\p{L}{2}/u.test(one) && !one.includes('§')).join(' ');
-          assert.ok(!left || names.has(String(text)) || String(text).startsWith('§') || names.has(left), `${base} ${name}: ${text}`);
+          assert.ok(!left || names.has(String(text)) || String(text).startsWith('§') || names.has(left.replace(/:$/, '')), `${base} ${name}: ${text}`);
         }
       }
     }

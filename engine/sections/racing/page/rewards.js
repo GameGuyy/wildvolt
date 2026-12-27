@@ -8,10 +8,12 @@ import { written } from '../../../core/ui/texts.mjs';
 import { Duel, gainOf, nextStep, secondOpen } from '../rules/next.mjs';
 import { buy, earn, noteDuel, paintsOf } from '../rules/purse.mjs';
 import { priceOf } from '../rules/rewards.mjs';
+import { buyGood } from '../rules/shop.mjs';
 import { Watch } from '../rules/watch.mjs';
 import { homeFacts, placesOf, rivalOf } from '../ui/home.mjs';
 import { leadOf, paceOf, payFacts } from '../ui/payday.mjs';
 import { gainText } from '../ui/reward-texts.mjs';
+import { shelfOf, shelfScreen } from '../ui/shelf.mjs';
 import { vivid } from './cars.js';
 import { missesOf, winsOf } from './save.js';
 
@@ -46,7 +48,9 @@ export class Rewards {
     this.felt = null; // what the last upgrade changed, while the garage says it
     this.fresh = ''; // the same in one line, for the start of the next race
     this.revving = 0;
-    this.press = { step: (line) => this.step(line) };
+    this.shelf = null; // the open card of paints or of the shop: { kind, picked }
+    this.tried = null; // what the car wears only to be seen, as fields of the purse
+    this.press = { step: (line) => this.step(line), paints: () => this.lay('paint'), shop: () => this.lay('shop') };
   }
 
   get purse() { return this.progress.purse; }
@@ -61,9 +65,10 @@ export class Rewards {
   look(car) {
     const { game, purse, stage, sound } = this;
     sound.deep = purse.steps.engine;
-    const { finish, colour } = paintsOf(purse, game, this.keys).find(({ id }) => id === purse.paint) ?? {};
+    const worn = { ...purse, ...this.tried };
+    const { finish, colour } = paintsOf(purse, game, this.keys).find(({ id }) => id === worn.paint) ?? {};
     const { flames = [], smokes = [] } = game.rewards.shop ?? {};
-    const [flame, smoke] = [flames[purse.flame - 1], smokes[purse.smoke - 1]];
+    const [flame, smoke] = [flames[worn.flame - 1], smokes[worn.smoke - 1]];
     return {
       car: stage.grown(car, purse.steps), paint: finish === 'chrome' ? STEEL : colour ? vivid(light(colour)) : null,
       finish: [Number(finish === 'matt'), Number(finish === 'chrome')], flame: flame ? light(flame) : null, smokes: smoke ? light(smoke) : null,
@@ -205,6 +210,71 @@ export class Rewards {
     this.refit();
   }
 
+  // ---- Paint and shop ----
+
+  goods() { return shelfOf(this.game, this.keys, this.progress, this.menu.car, this.shelf.kind, this.shelf.picked); }
+
+  /** Opens the card of the paints or of the shop beside the car. */
+  lay(kind) {
+    const { menu, game, sound } = this;
+    const { app } = menu;
+    sound.play('click');
+    if (app.cards.isOpen) app.toMenu();
+    this.quiet();
+    this.shelf = { kind };
+    $('menu').hidden = true;
+    const done = () => {
+      sound.play('back');
+      this.shelf = this.tried = null;
+      app.cards.close();
+      $('menu').hidden = false;
+      menu.write(false);
+      this.refit();
+    };
+    app.cards.open((about) => shelfScreen(about, this.goods(), game.screens.menu.places), { name: 'menu', label: game.words[kind], back: done, press: { done, pick: (id) => this.pick(id) } });
+    this.wear();
+  }
+
+  /** The car wears what was picked, also what is not bought yet. */
+  wear() {
+    const { id, kind } = this.goods().now;
+    const own = kind === 'flame' || kind === 'smoke';
+    this.tried = own ? { [kind]: Number(id.split('.')[1]) } : { paint: id };
+    this.refit();
+  }
+
+  /** The first touch shows a thing on the car. What is the player's is worn from then on, and taken off by another; what is not is bought by another. */
+  pick(id) {
+    const { game, keys, progress, purse, sound, menu, shelf } = this;
+    const again = this.goods().picked === id;
+    shelf.picked = id;
+    const { has, can, kind, worn } = this.goods().now;
+    const had = purse.coins;
+    if (has) {
+      if (kind === 'flame' || kind === 'smoke') purse[kind] = worn && again ? 0 : Number(id.split('.')[1]);
+      else purse.paint = id;
+      this.save();
+    } else if (again && can) {
+      buyGood(game, keys, progress, id);
+      this.save();
+      this.buzz([20, 30, 40]);
+    }
+    const bought = purse.coins < had;
+    sound.play(bought ? 'buy' : again && !has ? 'down' : kind === 'flame' ? 'nitro' : 'pick', kind === 'flame' ? 0.5 : 1);
+    menu.app.cards.again();
+    if (bought) countTo('coinCount', had, purse.coins, progress.settings.calm ? 0 : 500);
+    if (again) this.beat(bought ? `pick-${id}` : 'pickNote');
+    this.wear();
+  }
+
+  /** Every frame in the garage: a flame or a smoke that is looked at burns, though the car stands. */
+  pose(me) {
+    const kind = this.shelf && this.goods().now.kind;
+    me.burst = kind === 'flame' ? 3 : 0;
+    me.drift = kind === 'smoke' ? 1 : 0;
+    this.behind = Boolean(me.burst || me.drift);
+  }
+
   /** A part jumps a little under what just happened to it. */
   beat(id) {
     const { calm } = this.progress.settings;
@@ -221,6 +291,11 @@ export class Rewards {
   /** Every frame in the garage: there is less room than in others, so the eye stands further back, and glides when something comes or goes. */
   stand(camera, view, angle, dt, tall, x, y) {
     const at = this.seat ??= [x, y];
+    // Flames and smoke are seen from behind.
+    const to = this.behind ? 0.42 : angle;
+    this.facing ??= to;
+    const way = to - this.facing;
+    angle = this.facing += Math.atan2(Math.sin(way), Math.cos(way)) * ease(4, dt);
     [x, y].forEach((to, i) => { at[i] += (to - at[i]) * ease(5, dt); });
     camera.circle(view, angle, tall ? 7.4 : 8.8, tall ? 2 : 1.45, tall ? 0.86 : 0.36, dt, tall ? 12.5 * (at[1] - 0.5) + 0.5 : 6 * (at[1] - 0.5) + 0.2, tall ? 0 : 1 - at[0] * 2);
   }

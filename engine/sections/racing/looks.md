@@ -110,7 +110,7 @@ screen menu { arrange: big_car }
 
 - `screen playing` has the parts place, lap, clock, map, speed, nitro_bar, pause, steering and buttons. Each takes a place: top_left, top, top_right, left, right, bottom_left, bottom, bottom_right, or `under`, `over` or `beside` another part. After it, or alone, a size: S, M, L. `off` takes a part away.
 - `arrange`: start has poster, sign, badge; menu has sides, stack, big_car; pause has side, note, band; finish has side, report, podium.
-- With `rewards`, menu also has coins, upgrades, goal, rival, why, paint and shop, playing has goal and rival, finish has coins, goal and rival: `screen menu { rival: off, goal: top L }`.
+- With `rewards`, menu also has coins, upgrades, goal, rival, why, paint, shop and shelf (their card), playing goal and rival, finish coins, goal, pay and rival: `screen menu { rival: off, goal: top L }`.
 - `play` says when parts lie on each other or on the car, and names the line.
 
 ## Words

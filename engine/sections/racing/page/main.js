@@ -2,7 +2,7 @@
 
 import { RaceStage } from './stage.js';
 import { Chase } from './chase.js';
-import { Racers, groundCar } from './racers.js';
+import { Racers, groundCar, trailCar } from './racers.js';
 import { Quality } from '../../../core/page/quality.js';
 import { RaceSound } from './engines.js';
 import { Input } from './input.js';
@@ -40,7 +40,7 @@ function tune() {
 camera.feel = screens.now.feel;
 input.sharp = screens.now.sharp;
 
-const rewards = game.rewards ? new Rewards({ game, progress, sound, stage, buzz: page.buzz, save: () => life.save(), refit: () => { if (state.at === 'menu') show(menu.car); else Object.assign(racers.shown[0], rewards.look(progress.car)); racers.shown[0].flash = progress.settings.calm ? 0.2 : 0.7; } }) : null;
+const rewards = game.rewards ? new Rewards({ game, progress, sound, stage, buzz: page.buzz, save: () => life.save(), refit: () => Object.assign(racers.shown[0], rewards.look(state.at === 'menu' ? menu.car : progress.car), { flash: progress.settings.calm ? 0.2 : 0.7 }) }) : null;
 
 const app = {
   ...page, sound, rewards,
@@ -192,16 +192,18 @@ function garage(dt) {
   const tall = innerHeight > innerWidth;
   angle += dt * (progress.settings.calm ? 0.05 : 0.2);
   run.time += dt;
+  rewards?.pose(race.cars[0]);
   racers.blend(race, 1, dt, camera.eye, stage.world.parts.tile, stage.air.night > 0.2 ? 1 : 0);
   const view = racers.shown[0];
   rewards?.rev(dt);
   // In the middle of what the panels leave free.
-  const [x, y] = screens.middle($('menu').hidden ? 'title' : 'menu');
+  const [x, y] = screens.middle($('menu').hidden ? (rewards?.shelf ? 'cards' : 'title') : 'menu');
   if (state.tuning) camera.follow(view, TUNING, dt, tall, progress.settings.calm);
   else if (rewards) rewards.stand(camera, view, angle, dt, tall, x, y);
   else camera.circle(view, angle, tall ? 7 : 7.4, tall ? 2 : 1.35, tall ? 0.86 : 0.36, dt, (tall ? 3.4 : 2.4) * (y - 0.5) - 0.15, 1 - x * 2);
   stage.effects.begin();
   groundCar(stage.effects, view, 0, stage.air);
+  if (rewards?.shelf) trailCar(stage.effects, view, race.cars[0], stage.garage[view.car], run.effectState, dt);
   stage.effects.update(dt);
   const { scene } = run;
   scene.time = run.time; scene.dt = dt; scene.blur = 0; scene.rush = 0; scene.floor = view.pos[1]; scene.velocity.fill(0);

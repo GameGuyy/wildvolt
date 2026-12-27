@@ -1,11 +1,14 @@
-airTime airWhole align2 along ambient applySize aside aspect axles backed baseForward baseRight baseUp behindTitle
-brakeSpent braking breakAt breakUp breathe buffers burstTime cabin ceiling chords chunks circle coast
-direct drawGround driftFill driftHold driftMix driftPush driftRest driftTime driftTop effectState endHigh engines
-farTone fillScreen fireAt flake forks fresh giveUp hasNext hazeSun heightAt hitAt hitRest inBend indices isOpen
-knockedAt lampGap lamps lapText lookAt louvres minds moveProgress nearRest nextMark nextRace nitroHeld noises noseLamp
-padLine pathJoin pathSplit paved pipes prepare prepareLoops props puffs ramps reach react recent refuse remake resized
-resultLine resumed revving roadAt roadStarts roads scales scoop setCar setMode setMusic shifting shine showCar
-showRace shrunk slipSide slips spokes spots startAgain startRace startSong strength sunAt sunColour sweep tailLamp
-tails takeFork takeLine tapAt telling thirst toMenu toSay travel trees trickSide tumble tumbleTo tunes unkept velocity
-wallLeft wallRest wallRight wallSide wallStarts wasNear wheels whenFinished widthOf willDrift wobble world writeClock
-writeFill writeLap writeLow writeNow writePlace writeRing writeSpeed writeTiming
+airTime airWhole align2 along ambient applySize aside aspect attr axles backed bake baseForward baseRight baseUp bass
+behindTitle brakeSpent braking breakAt breakUp breathe buffers burstTime cabin ceiling celebrate chooseCar
+chooseRace chords chunks circle coast copies deck direct disc dome drawAir drawGround drawMap driftFill driftHold
+driftMix driftPush driftRest driftTime driftTop drops effectState endHigh engines facing farTone fillScreen fireAt
+flake forget forks fresh gaps giveUp grow guard happen hasNext hazeSun heightAt hintUntil hitAt hitRest inBend indices
+isOpen justify kerb knockedAt lampGap lamps lapText lettered lookAt lookFor looped louvres lowest makeWay mesh minds
+moveProgress nearRest nextMark nextRace nitroHeld noises nose noseLamp padLine pathJoin pathSplit paved picked pipes
+placedAt prepare prepareLoops props puffs pump ramps reach react recent refit refuse remake resized resultLine resumed
+revving rise roadAt roadStarts roads scales scoop scrape setCar setDust setMode setMusic settingsChanged settle shapes
+shifting shine showCar showRace showShake shrunk sink slip slipSide slips spokes spots startAgain startRace startSong
+stayOnRoad strength sunAt sunColour sweep tailLamp tails takeFork takeLine tapAt telling tested thick thirst toMenu
+toSay trails travel trees tremble trickSide tumble tumbleTo tunes unkept uvs vao velocity wallLeft wallRest wallRight
+wallSide wallStarts wasNear wave wheel wheels whenFinished widthOf willDrift wind wobble world writeClock writeFill
+writeLap writeLow writeNow writePlace writeRing writeSpeed writeTiming yaw

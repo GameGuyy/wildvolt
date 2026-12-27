@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { page } from '../../../dist/racing.page.mjs';
+import { shortInShaders } from '../../../core/build/shaders.mjs';
 import * as control from '../../../core/page/quality.js';
 import { Racers } from '../page/racers.js';
 import * as saves from '../page/save.js';
@@ -144,4 +145,11 @@ test('names that only the page uses are short in the game, and none of them is o
   assert.deepEqual(short.filter((name) => words.has(name)), []);
   const script = page.slice(page.lastIndexOf('<script>'));
   assert.deepEqual(short.filter((name) => new RegExp(`[."'\`]${name}\\b`).test(script)), []);
+});
+
+test('names inside shaders are short, and those that the page asks for by name stay', () => {
+  for (const name of ['outColor', 'vHaze', 'vWorld', 'glint']) assert.ok(!page.includes(name), name);
+  const script = 'const a=`#version 300 es\nuniform vec3 uSun;in vec3 vHere;void main(){vec3 long=vHere.xyz*uSun;gl_Position=vec4(long,${b},1.);}`,c=d.uSun';
+  assert.match(shortInShaders(script), /uniform vec3 uSun;in vec3 (\w{1,2});void main\(\)\{vec3 (\w{1,2})=\1\.xyz\*uSun;gl_Position=vec4\(\2,\$\{b\},1\.\);\}/);
+  assert.match(shortInShaders(`${script},e='vHere'`), /in vec3 vHere;/);
 });
