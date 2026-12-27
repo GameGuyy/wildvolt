@@ -7,8 +7,8 @@
     "build": "node board/build.mjs",
     "kit": "npm run build && node kit/build.mjs",
     "test": "npm run kit && node --test test/*.test.mjs",
-    "test:browser": "npm run build && node --test test/browser.mjs",
-    "test:android": "npm run build && node --test test/android.mjs"
+    "test:browser": "npm run build && node --test test/browser.mjs && node --test test/android-dry.mjs",
+    "test:android": "npm run build && node test/android.mjs"
   },
   "devDependencies": {
     "assemblyscript": "^0.28.21",

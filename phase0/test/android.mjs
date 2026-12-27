@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { execFile, execFileSync, spawn, spawnSync } from 'node:child_process';
 import { once } from 'node:events';
 import { existsSync } from 'node:fs';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { homedir } from 'node:os';
 import { delimiter, join } from 'node:path';
@@ -17,12 +17,30 @@ import { buildWebFile } from '../kit/lib/pack.mjs';
 
 const AVD = 'Medium_Phone_API_36.0';
 const CHROME = 'com.android.chrome';
-const FILE = 'playkiln-android-test.html';
-const ON_PHONE = `/sdcard/Download/${FILE}`;
+// Every file the test puts on the phone starts like this, followed by a code made new each run.
+const STEM = 'playkiln-android-test';
+const DOWNLOAD = '/sdcard/Download/';
+// Shortened, and pictures sent elsewhere, only by the dry run in android-dry.mjs.
+const BOARD_WAIT_MS = Number(process.env.PLAYKILN_BOARD_WAIT_MS) || 45_000;
 const LINE = /^PK0 v1 fps=\d+ p95=\d+ art=\d+\.\ds sound=\d+\.\ds saves=(kept|new|blocked) opens=\d+ gl=(ok|no) wasm=(ok|no) audio=(ok|no)$/;
 const dist = new URL('../dist/', import.meta.url);
 const inDist = (name) => fileURLToPath(new URL(name, dist));
+const inPictures = (name) => (process.env.PLAYKILN_PICTURES ? join(process.env.PLAYKILN_PICTURES, name) : inDist(name));
 const run = promisify(execFile);
+
+// ---- Ctrl+C: stop what is being done, then clean up as usual ----
+
+const halt = new AbortController();
+let cleaning = false; // cleaning up is never cut short
+const stopSignal = () => (cleaning ? undefined : halt.signal);
+const pause = (ms) => sleep(ms, null, { signal: stopSignal() });
+
+function catchInterrupts() {
+  for (const name of ['SIGINT', 'SIGTERM', 'SIGHUP', 'SIGBREAK']) {
+    process.removeAllListeners(name); // the test runner's own would exit before the cleaning up
+    process.on(name, () => halt.abort(new Error('Interrupted.')));
+  }
+}
 
 // ---- Finding the Android tools ----
 
@@ -44,7 +62,7 @@ function findTool(name, folder) {
 function adbFor(adb, serial) {
   const env = serial ? { ...process.env, ANDROID_SERIAL: serial } : process.env;
   return async (args, options = {}) => (await run(adb, args, {
-    env, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, timeout: 60_000, ...options,
+    env, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, timeout: 60_000, signal: stopSignal(), ...options,
   })).stdout;
 }
 
@@ -52,10 +70,11 @@ function adbFor(adb, serial) {
 async function until(what, look, ms = 30_000) {
   const end = Date.now() + ms;
   for (;;) {
+    stopSignal()?.throwIfAborted();
     const found = await look().catch(() => null);
     if (found) return found;
     if (Date.now() > end) throw new Error(`Gave up waiting for ${what}.`);
-    await sleep(500);
+    await pause(500);
   }
 }
 
@@ -107,6 +126,7 @@ async function findDevice(t) {
   };
   process.once('exit', kill);
   const stop = async () => {
+    cleaning = true;
     if (!running()) return;
     const gone = once(child, 'exit');
     await adb(['emu', 'kill']).catch(() => {});
@@ -121,7 +141,7 @@ async function findDevice(t) {
     if (!running()) throw new Error('The emulator closed while starting.');
     await adb(['shell', 'input', 'keyevent', 'KEYCODE_WAKEUP']);
     await adb(['shell', 'wm', 'dismiss-keyguard']);
-    await sleep(5000); // the home screen is still settling
+    await pause(5000); // the home screen is still settling
   } catch (error) {
     await stop();
     throw error;
@@ -152,17 +172,19 @@ async function passFirstRun(adb) {
   for (let i = 0; i < 4; i++) {
     const tapped = await tapLabel(adb, /^(Use without an account|Accept & continue|No,? thanks|Got it|Continue)$/i).catch(() => false);
     if (!tapped) return;
-    await sleep(2000);
+    await pause(2000);
   }
 }
 
 // ---- The page, through Chrome's debugging port ----
 
-/** Only tabs with our title are ever looked into or closed. */
-async function ourTabs(port, title) {
+async function allTabs(port) {
   const all = await (await fetch(`http://127.0.0.1:${port}/json/list`, { signal: AbortSignal.timeout(5000) })).json();
-  return all.filter((tab) => tab.type === 'page' && tab.title === title);
+  return all.filter((tab) => tab.type === 'page');
 }
+
+/** Only tabs with our title are ever looked into. */
+const ourTabs = async (port, title) => (await allTabs(port)).filter((tab) => tab.title === title);
 
 async function attach(tab) {
   const socket = new WebSocket(tab.webSocketDebuggerUrl);
@@ -186,6 +208,7 @@ async function attach(tab) {
     socket.send(JSON.stringify({ id: number, method, params }));
   });
   const evaluate = async (expression) => {
+    stopSignal()?.throwIfAborted();
     const { result, exceptionDetails } = await send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true });
     if (exceptionDetails) throw new Error(exceptionDetails.exception?.description ?? exceptionDetails.text);
     return result.value;
@@ -195,43 +218,51 @@ async function attach(tab) {
 
 // ---- Ways of opening the file, most like a person first ----
 
-async function viaFilesApp({ adb }) {
+async function viaFilesApp({ adb, file }) {
   await adb(['shell', 'am', 'start', '-a', 'android.intent.action.VIEW_DOWNLOADS']);
-  await sleep(3000);
-  await until('the file in the Files app', () => tapLabel(adb, new RegExp(`^${FILE}$`)), 15_000);
-  await sleep(2000);
+  await pause(3000);
+  await until('the file in the Files app', () => tapLabel(adb, new RegExp(`^${file.replaceAll('.', '\\.')}$`)), 15_000);
+  await pause(2000);
   // Android may ask which app should open it. "Just once" sets no default.
   if (await tapLabel(adb, /^Chrome$/)) {
-    await sleep(1000);
+    await pause(1000);
     await tapLabel(adb, /^Just once$/i);
   }
 }
 
-const view = (adb, address, ...more) => adb(['shell', 'am', 'start', '-a', 'android.intent.action.VIEW',
-  '-d', address, '-t', 'text/html', ...more, '-p', CHROME]);
-
-async function viaContent({ adb }) {
-  const found = await adb(['shell', `content query --uri content://media/external/file --projection _id --where "_data='/storage/emulated/0/Download/${FILE}'"`]);
-  const row = found.match(/_id=(\d+)/)?.[1];
-  if (!row) throw new Error('Android has not listed the file.');
-  await view(adb, `content://media/external/file/${row}`, '--grant-read-uri-permission');
+/** Asks Chrome to show an address, and remembers it so that its tab can be closed later. */
+async function view(device, address, ...more) {
+  device.addresses.add(address);
+  await device.adb(['shell', 'am', 'start', '-a', 'android.intent.action.VIEW',
+    '-d', address, '-t', 'text/html', ...more, '-p', CHROME]);
 }
 
-const viaFile = ({ adb }) => view(adb, `file://${ON_PHONE}`);
+async function viaContent(device) {
+  const found = await device.adb(['shell', `content query --uri content://media/external/file --projection _id --where "_data='/storage/emulated/0/Download/${device.file}'"`]);
+  const row = found.match(/_id=(\d+)/)?.[1];
+  if (!row) throw new Error('Android has not listed the file.');
+  await view(device, `content://media/external/file/${row}`, '--grant-read-uri-permission');
+}
 
+const viaFile = (device) => view(device, `file://${DOWNLOAD}${device.file}`);
+
+// Called again to reopen: the same server and port, or the page would be on a new origin with no save.
 async function viaHttp(device) {
-  const { adb } = device;
-  const page = await readFile(inDist(`android/${FILE}`));
-  device.server = createServer((request, response) => {
-    response.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
-    response.end(page);
-  });
-  device.server.listen(0, '127.0.0.1');
-  await once(device.server, 'listening');
+  if (!device.server) {
+    const page = await readFile(inDist(`android/${device.file}`));
+    device.server = createServer((request, response) => {
+      response.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
+      response.end(page);
+    });
+    device.server.listen(0, '127.0.0.1');
+    await once(device.server, 'listening');
+  }
   const { port } = device.server.address();
-  await adb(['reverse', `tcp:${port}`, `tcp:${port}`]);
-  device.reversed = port;
-  await view(adb, `http://127.0.0.1:${port}/${FILE}`);
+  if (!device.reversed) {
+    await device.adb(['reverse', `tcp:${port}`, `tcp:${port}`]);
+    device.reversed = port;
+  }
+  await view(device, `http://127.0.0.1:${port}/${device.file}`);
 }
 
 const ROUTES = [
@@ -248,11 +279,82 @@ async function openWith(route, device, port, title) {
   return until('the board', async () => {
     for (const tab of await ourTabs(port, title)) {
       const page = await attach(tab);
-      if (await page.evaluate('Boolean(window.pk0?.ready)')) return { ...page, id: tab.id };
-      page.close();
+      let ready = false;
+      try {
+        ready = await page.evaluate('Boolean(window.pk0?.ready)');
+      } finally {
+        if (!ready) page.close();
+      }
+      if (ready) return { ...page, id: tab.id };
     }
     return null;
-  }, 45_000);
+  }, BOARD_WAIT_MS);
+}
+
+/** The names of this test's files in Download. */
+const downloads = async (adb) => (await adb(['shell', 'ls', '-1', DOWNLOAD]))
+  .split('\n').map((name) => name.trim()).filter((name) => name.startsWith(STEM));
+
+/**
+ * Removes what this run made, and only that. Returns what could not be removed.
+ * `made` holds what is known to have been made: the port, the tabs and files seen beforehand, and so on.
+ */
+async function tidy(device, made) {
+  cleaning = true;
+  const { adb } = device;
+  const { port, title, gameId, route, tabsBefore, filesBefore } = made;
+  let { page } = made;
+  const left = [];
+  const attempt = async (what, work) => {
+    try {
+      await work();
+    } catch {
+      left.push(what);
+    }
+  };
+
+  // The saved progress first: only a page from the same place can remove it.
+  if (made.saved) {
+    await attempt(`the entry pk0.${gameId} in Chrome's site storage`, async () => {
+      if (!page) {
+        const [tab] = await ourTabs(port, title);
+        if (tab) page = await attach(tab);
+        else if (!halt.signal.aborted) page = await openWith(route, device, port, title);
+      }
+      await page.evaluate(`localStorage.removeItem('pk0.${gameId}')`);
+    });
+  }
+  page?.close();
+
+  if (port) {
+    await attempt('test tabs in Chrome', async () => {
+      let unknown = 0;
+      for (const tab of await allTabs(port)) {
+        if (tabsBefore?.has(tab.id)) continue;
+        const ours = tab.title === title || tab.url.includes(device.file.replace('.html', '')) || device.addresses.has(tab.url);
+        if (ours) await fetch(`http://127.0.0.1:${port}/json/close/${tab.id}`, { signal: AbortSignal.timeout(5000) });
+        else if (tabsBefore) unknown++;
+      }
+      if (unknown) left.push(`${unknown} new Chrome tab(s) that may or may not be the test's`);
+    });
+    await attempt('the adb port forward', () => adb(['forward', '--remove', `tcp:${port}`]));
+  }
+  if (device.reversed) await attempt('the adb reverse mapping', () => adb(['reverse', '--remove', `tcp:${device.reversed}`]));
+  device.server?.close();
+  device.server?.closeAllConnections();
+
+  if (filesBefore) {
+    await attempt(`new files named ${STEM}* in Download`, async () => {
+      const added = async () => (await downloads(adb)).filter((name) => !filesBefore.includes(name));
+      for (const name of await added()) {
+        await adb(['shell', `rm -f '${DOWNLOAD}${name.replaceAll("'", "'\\''")}'`]);
+      }
+      const still = await added();
+      if (still.length) left.push(`${still.join(', ')} in Download`);
+    });
+  }
+  await rm(inDist(`android/${device.file}`), { force: true });
+  return left;
 }
 
 // ---- Touching the page ----
@@ -302,7 +404,7 @@ async function picture(adb, page, screen, name) {
     return { lit: lit / count, gold: gold / count,
       png: cut(left, top, innerWidth * scale, innerHeight * scale).toDataURL().split(',')[1] };
   })()`);
-  await writeFile(inDist(name), Buffer.from(found.png, 'base64'));
+  await writeFile(inPictures(name), Buffer.from(found.png, 'base64'));
   return found;
 }
 
@@ -310,6 +412,7 @@ async function picture(adb, page, screen, name) {
 
 test('the web file plays in Chrome on Android', async (t) => {
   if (!globalThis.WebSocket) return t.skip('This test needs Node 22 or later.');
+  catchInterrupts();
   const device = await findDevice(t);
   if (device.skip) return t.skip(device.skip);
   const { adb, phone } = device;
@@ -327,45 +430,38 @@ test('the web file plays in Chrome on Android', async (t) => {
   const mark = Math.random().toString(36).slice(2, 8);
   const title = `Playkiln check ${mark}`;
   const gameId = `test-android-${mark}`;
+  Object.assign(device, { file: `${STEM}-${mark}.html`, addresses: new Set() });
   await mkdir(new URL('android/', dist), { recursive: true });
-  await writeFile(inDist(`android/${FILE}`), buildWebFile({ title, gameId, version: 1 }));
+  await writeFile(inDist(`android/${device.file}`), buildWebFile({ title, gameId, version: 1 }));
 
-  let page;
-  let port;
-  // Runs before the emulator is stopped: leave the phone as it was found.
-  const tidy = async () => {
-    if (page) await page.evaluate(`localStorage.removeItem('pk0.${gameId}')`).catch(() => {});
-    page?.close();
-    if (port) {
-      for (const tab of await ourTabs(port, title).catch(() => [])) {
-        await fetch(`http://127.0.0.1:${port}/json/close/${tab.id}`).catch(() => {});
-      }
-      await adb(['forward', '--remove', `tcp:${port}`]).catch(() => {});
-    }
-    if (device.reversed) await adb(['reverse', '--remove', `tcp:${device.reversed}`]).catch(() => {});
-    device.server?.close();
-    device.server?.closeAllConnections();
-    await adb(['shell', 'rm', '-f', ON_PHONE]).catch(() => {});
-  };
-
+  const made = { title, gameId };
   try {
-    await adb(['push', inDist(`android/${FILE}`), ON_PHONE]);
-    port = Number((await adb(['forward', 'tcp:0', 'localabstract:chrome_devtools_remote'])).trim());
+    made.filesBefore = await downloads(adb);
+    if (made.filesBefore.length) note(`Left alone, from before this run: ${made.filesBefore.join(', ')} in Download.`);
+    await adb(['push', inDist(`android/${device.file}`), `${DOWNLOAD}${device.file}`]);
+    const port = Number((await adb(['forward', 'tcp:0', 'localabstract:chrome_devtools_remote'])).trim());
+    made.port = port;
+    // Unknown if Chrome is not running yet; then only tabs that are plainly the test's get closed.
+    made.tabsBefore = await allTabs(port).then((tabs) => new Set(tabs.map((tab) => tab.id)), () => null);
 
-    let route;
     for (const next of ROUTES.filter((r) => !(phone && r.emulatorOnly))) {
       try {
-        page = await openWith(next, device, port, title);
-        route = next;
+        made.page = await openWith(next, device, port, title);
+        made.route = next;
         break;
       } catch (error) {
+        halt.signal.throwIfAborted();
         note(`Did not work: ${next.name} (${error.message.split('\n')[0]})`);
+        if (phone && next.go === viaFile) note('Chrome may be asking for permission on the phone. If it is, say no.');
       }
     }
+    const { route } = made;
     assert.ok(route, 'The file could not be opened in Chrome by any route.');
+    made.saved = true;
+    let { page } = made;
     note(`Opened by: ${route.name}`);
     note(`Address kind: ${await page.evaluate('location.protocol')}`);
-    await sleep(2000);
+    await pause(2000);
 
     const screen = await measureScreen(adb, page);
     const first = await picture(adb, page, screen, 'android-open.png');
@@ -379,23 +475,23 @@ test('the web file plays in Chrome on Android', async (t) => {
     const cells = await until('the piece to land', () => page.evaluate('/[1-9]/.test(pk0.hooks.cells()) && pk0.hooks.cells()'), 10_000);
     assert.equal((await page.evaluate('pk0.hooks.tray()'))[0], -1);
     note('A piece dragged with a touch landed on the board.');
-    await sleep(1000);
+    await pause(1000);
     await picture(adb, page, screen, 'android-placed.png');
 
     // Close the tab. On an emulator, also close Chrome itself, a moment later as a person would.
-    await sleep(5000);
+    await pause(5000);
     page.close();
+    made.page = null;
     await fetch(`http://127.0.0.1:${port}/json/close/${page.id}`);
-    page = null;
     if (!phone) await adb(['shell', 'am', 'force-stop', CHROME]);
-    await sleep(2000);
-    page = await openWith(route, device, port, title);
+    await pause(2000);
+    page = made.page = await openWith(route, device, port, title);
     const again = await page.evaluate('({ ...pk0.result(), cells: pk0.hooks.cells() })');
     note(`After closing ${phone ? 'the tab' : 'the tab and Chrome'} and opening again: opens ${opens} -> ${again.opens}, `
       + `saves=${again.saves}, board ${again.cells === cells ? 'KEPT' : 'NOT KEPT'}.`);
 
     // Test my phone, started with a touch like the rest.
-    await sleep(2000);
+    await pause(2000);
     const button = await page.evaluate("(({ x, y, width, height }) => ({ x: x + width / 2, y: y + height / 2 }))(document.getElementById('test').getBoundingClientRect())");
     await swipe(adb, screen.at(button), screen.at(button), 80);
     const line = await until('the result line', () => page.evaluate("document.querySelector('#card textarea')?.value"), 180_000);
@@ -405,6 +501,7 @@ test('the web file plays in Chrome on Android', async (t) => {
     if (!phone) note('This is an emulator: its speed says nothing about a real phone.');
     note('Pictures: dist/android-open.png, android-placed.png, android-result.png');
   } finally {
-    await tidy();
+    const left = await tidy(device, made);
+    if (left.length) note(`Could not clean up: ${left.join('; ')}.`);
   }
 });

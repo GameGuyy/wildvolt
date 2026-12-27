@@ -10,7 +10,8 @@
 
 - All of this is a test. It is not the finished game maker.
 - The game the AI says it made is not really played. The web file always shows the same demo board.
-- Do **Part 1** and **Part 2** in the Claude app. Then do them again in ChatGPT.
+- Do one app at a time. Do **Part 1** and **Part 2** in the Claude app, and send back its files. Then start ChatGPT.
+- Both apps give files with the same names, so keep them apart. See **Before the next app**.
 - If something fails, write down what you saw and carry on with the next step.
 - If a message about a limit appears, take a screenshot of it.
 
@@ -66,8 +67,9 @@ Give me the project file now.
 
 2. Download the project file.
 3. Take a screenshot of any limit message.
-4. Go to **Chat 2**.
-5. If you got no project file at all, write that down. Stop this app and try the next one.
+4. If a limit stopped you, wait until the app lets you chat again.
+5. Go to **Chat 2**.
+6. If you got no project file at all, write that down. Then go to **Part 2** with any web file you have.
 
 ### Chat 2
 
@@ -97,31 +99,56 @@ Run `ship` again and give me the new web file.
 
 "Old file" means the web file with the smaller number. "New file" is the one with the bigger number.
 
-1. Open your Downloads (on iPhone: the Files app).
-2. Tap the old file. Open it in your browser if the phone asks.
-3. Wait until you see the board. If you do not see it, take a screenshot and write it down.
-4. Drag a piece from the bottom onto the board. Do this three times.
-5. Take a screenshot.
-6. Close the page: close the tab, then close the app.
-7. Open the old file again. Are your pieces still there? Write yes or no.
-8. Restart your phone.
-9. Open the old file again. Are your pieces still there? Write yes or no.
-10. Tap **Test my phone**.
-11. Wait until a result appears. Keep the page open while it counts down.
-12. Take a screenshot of the result.
-13. Tap **Copy** under the result line. Paste it into your notes.
-14. Tap **Close**.
-15. Tap **Copy my progress**. Then tap **Close**.
-16. Open the new file.
-17. Tap **Bring back progress**.
-18. Paste your code into the box. Tap **Bring it back**.
-19. Is the board the same as in the old file? Write yes or no.
+- **Only one web file?** Use it as the old file. Skip steps 13 to 20, and write down that you had only one.
+- **No web file?** Skip Part 2. Write that down.
 
-### On an iPhone only
+### Open the file first
 
-1. Try to open the web file from the Files app. Write down if the board works there.
-2. Then try to open it in Safari. Write down if it works there.
+**iPhone**
+
+1. Open the Files app and tap the old file.
+2. If you see the board and can drag a piece, carry on there with step 1 below.
+3. If not, try to open the file in Safari. Look for a Share button, then Safari or "Open in Safari". It may not be offered.
+4. Carry on with step 1 in whichever one shows the board and lets you drag.
+5. If neither does, write that down and stop Part 2 here.
+
+**Android**
+
+1. Open your Downloads and tap the old file. Pick your browser if the phone asks.
+2. If you see no board, go back. Press and hold the file, look for **Open with** (it may be in a menu), then tap **Chrome**.
+3. If you still see no board, write that down and stop Part 2 here.
+
+Write down what you used to open it.
+
+### The test
+
+1. Look at the board. Take a screenshot if anything looks wrong.
+2. Drag a piece from the bottom onto the board. Do this three times.
+3. Take a screenshot.
+4. Close the page. In a browser, close the tab, then close the app. In a file viewer, go back, then close the app.
+5. Open the old file again, the same way. Are your pieces still there? Write yes or no.
+6. Restart your phone.
+7. Open the old file again, the same way. Are your pieces still there? Write yes or no.
+8. Tap **Test my phone**.
+9. Wait until a result appears. Keep the page open while it counts down.
+10. Take a screenshot of the result.
+11. Tap **Copy** under the result line. Wait for "Copied." Paste it into your notes.
+12. Tap **Close**.
+13. Tap **Copy my progress**.
+14. Wait for "Copied." If the card says to hold the text, press and hold the code and copy it yourself.
+15. Tap **Close**.
+16. Paste the code into your notes, so you do not lose it.
+17. Open the new file, the same way you opened the old one.
+18. Tap **Bring back progress**.
+19. Paste your code into the box. Tap **Bring it back**.
+20. Is the board the same as in the old file? Write yes or no.
+
+## Before the next app
+
+1. Send back everything in **What to send back** for this app.
+2. Then delete this app's web files and project files from your phone, or move them into a folder named after the app.
+3. Only then start the next app at **Part 1**.
 
 ## The end
 
-Send back everything in **What to send back**.
+Check that you sent back everything in **What to send back**, for each app.
