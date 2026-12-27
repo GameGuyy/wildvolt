@@ -2,36 +2,49 @@
 // the line that carries them to another phone.
 
 import { SETTINGS, keyOf, openLine, packSettings, sealLine, takeSettings, unpackSettings, whole } from '../../../core/page/store.js';
+import { cleanPurse, joinPurses, newPurse, packPurse, unpackPurse } from '../rules/purse.mjs';
 
 const STEERING = ['buttons', 'drag', 'tilt'];
 const DEFAULTS = { ...SETTINGS, steering: 'buttons' };
 
 export function emptyProgress(game) {
-  return { opens: 0, car: Math.max(0, game.cars.findIndex((car) => car.name === game.startCar)), races: {}, settings: { ...DEFAULTS } };
+  const progress = { opens: 0, car: Math.max(0, game.cars.findIndex((car) => car.name === game.startCar)), races: {}, settings: { ...DEFAULTS } };
+  if (game.rewards) progress.purse = newPurse();
+  return progress;
 }
 
-export const starsOf = (progress, race) => progress.races[keyOf(race.name)]?.stars ?? 0;
-export const bestOf = (progress, race) => progress.races[keyOf(race.name)]?.best ?? 0;
+/** The results of a round. Those of the second one are kept in the purse, so that cars still open by the first. */
+const resultsOf = (progress, round) => (round > 1 ? progress.purse.again : progress.races);
+export const starsOf = (progress, race, round = 1) => resultsOf(progress, round)[keyOf(race.name)]?.stars ?? 0;
+export const bestOf = (progress, race, round = 1) => resultsOf(progress, round)[keyOf(race.name)]?.best ?? 0;
 export const allStars = (progress, game) => game.races.reduce((sum, race) => sum + starsOf(progress, race), 0);
 
 /** Notes a finished race. Gives what was better than before. */
-export function noteRace(progress, race, stars, seconds) {
+export function noteRace(progress, race, stars, seconds, round = 1) {
   const key = keyOf(race.name);
-  const old = progress.races[key] ?? { stars: 0, best: 0 };
+  const results = resultsOf(progress, round);
+  const old = results[key] ?? { stars: 0, best: 0 };
   const faster = seconds > 0 && (!old.best || seconds < old.best);
-  progress.races[key] = { stars: Math.max(old.stars, stars), best: faster ? seconds : old.best };
+  results[key] = { stars: Math.max(old.stars, stars), best: faster ? seconds : old.best };
   return { moreStars: Math.max(0, stars - old.stars), faster: faster && old.best > 0 };
 }
 
-/** Progress brought from another phone, with the better of the two results in every race. */
-export function better(mine, found) {
-  const races = { ...mine.races };
-  for (const [key, theirs] of Object.entries(found.races)) {
+/** The better of two results in every race. */
+function mostOf(mine, found) {
+  const races = { ...mine };
+  for (const [key, theirs] of Object.entries(found)) {
     const old = races[key] ?? { stars: 0, best: 0 };
     const times = [old.best, theirs.best].filter((time) => time > 0);
     races[key] = { stars: Math.max(old.stars, theirs.stars), best: times.length ? Math.min(...times) : 0 };
   }
-  return { opens: Math.max(mine.opens, found.opens), car: found.car, races };
+  return races;
+}
+
+/** Progress brought from another phone, with the better of the two in everything. */
+export function better(mine, found) {
+  const both = { opens: Math.max(mine.opens, found.opens), car: found.car, races: mostOf(mine.races, found.races) };
+  if (mine.purse && found.purse) both.purse = { ...joinPurses(mine.purse, found.purse), again: mostOf(mine.purse.again, found.purse.again) };
+  return both;
 }
 
 /** Only what makes sense, whatever was stored. */
@@ -52,20 +65,28 @@ export function clean(data, game) {
     takeSettings(progress.settings, settings);
     if (STEERING.includes(settings.steering)) progress.settings.steering = settings.steering;
   }
+  if (game.rewards) progress.purse = cleanPurse(data.purse, game, game.races.map((race) => keyOf(race.name)));
   // A car that is still locked cannot be the chosen one.
   if (game.cars[progress.car].stars > allStars(progress, game)) progress.car = emptyProgress(game).car;
   return progress;
 }
 
-/** The line to copy: WVR-opens-car-settings-races-check. */
+/** The purse with a check of its own, that also holds the line before it. */
+const purseSeal = (gameId, line) => `${gameId}|${line}`;
+
+/** The line to copy: WVR-opens-car-settings-races-check, and after it -purse-check when there is a purse with something in it. */
 export function toLine(progress, gameId) {
   const flags = packSettings(progress.settings) + STEERING.indexOf(progress.settings.steering) * 16;
   const races = Object.entries(progress.races).map(([key, { stars, best }]) => `${key}.${stars}.${Math.round(best * 1000).toString(36)}`).join('_') || '0';
-  return sealLine([progress.opens.toString(36), progress.car.toString(36), flags.toString(36), races], gameId);
+  const line = sealLine([progress.opens.toString(36), progress.car.toString(36), flags.toString(36), races], gameId);
+  const purse = progress.purse ? packPurse(progress.purse) : '';
+  return purse ? line + sealLine([purse], purseSeal(gameId, line)).slice(3) : line;
 }
 
-/** Reads a line back, or gives null when any of it is wrong. */
-export function fromLine(line, gameId, game) {
+/** Reads a line back, or gives null when any of it is wrong. Only a purse that is wrong is left out, and the rest is read. */
+export function fromLine(text, gameId, game) {
+  const [, line, more] = /^(WVR(?:-[^-]*){5})(-.*)?$/.exec(String(text).replace(/\s+/g, '')) ?? [];
+  const purse = more && openLine(`WVR${more}`, purseSeal(gameId, line), '([0-9a-z._]{1,4000})');
   const parts = openLine(line, gameId, '([0-9a-z]{1,6})-([0-9a-z]{1,2})-([0-9a-z]{1,2})-([0-9a-z._]{1,2000})');
   if (!parts) return null;
   const [opens, car, flags] = parts.slice(0, 3).map((part) => parseInt(part, 36));
@@ -77,5 +98,5 @@ export function fromLine(line, gameId, game) {
       races[key] = { stars: Number(stars), best: parseInt(best, 36) / 1000 };
     }
   }
-  return clean({ opens, car, races, settings: { ...unpackSettings(flags), steering: STEERING[flags >> 4] } }, game);
+  return clean({ opens, car, races, purse: purse && unpackPurse(purse[0]), settings: { ...unpackSettings(flags), steering: STEERING[flags >> 4] } }, game);
 }

@@ -152,8 +152,12 @@ function goalOf(game, index, row, kind) {
   const drift = Math.min(best.drift, again().drift);
   return drift >= 1.2 ? { kind, size: Math.floor(drift * (hard ? 1 : 0.95) * 10) / 10 } : null;
 }
-/** How often of two times the average driver, who knows nothing of a goal, meets it by chance. */
-const byChance = (game, index, row, goal) => [1, 2].filter((seed) => meets(goal, tryRace(game, index, row, 'average', seed))).length;
+/** Does the average driver, who knows nothing of a goal, meet it by chance? 0 never, 1 the second time, 2 at once. */
+function byChance(game, index, row, goal) {
+  const lucky = (seed) => meets(goal, tryRace(game, index, row, 'average', seed));
+  if (lucky(1)) return 2;
+  return lucky(2) ? 1 : 0;
+}
 
 /** Gives every race a goal for each round. A goal that the author named and that cannot be met is told by `tell(index, text)`. */
 function setGoals(game, rows, tell) {
@@ -174,6 +178,8 @@ function setGoals(game, rows, tell) {
       // Nobody should meet a goal by chance. Where every kind is met so, the one that is met least has to do.
       let least = 3;
       for (const kind of goal ? [] : kinds) {
+        // These two have no size, so luck can be asked first, which saves a drive.
+        if (least < 3 && ['no_walls', 'shortcuts'].includes(kind) && byChance(game, index, row, { kind }) >= least) continue;
         const one = goalOf(game, index, row, kind);
         const luck = one ? byChance(game, index, row, one) : 3;
         if (luck < least) [goal, least] = [one, luck];
