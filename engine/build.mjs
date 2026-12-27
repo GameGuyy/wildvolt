@@ -8,6 +8,8 @@ import { compile } from './src/lang.mjs';
 
 const MOST = 400 * 1024;
 const at = (name) => new URL(name, import.meta.url);
+/** Without the line ends of Windows, so that every copy of the code builds the same file. */
+const read = async (path) => (await readFile(path, 'utf8')).replaceAll('\r\n', '\n');
 
 const { outputFiles } = await build({
   entryPoints: [fileURLToPath(at('page/main.js'))], bundle: true, write: false, format: 'iife', minify: true, target: 'es2020', legalComments: 'none',
@@ -16,7 +18,7 @@ const { outputFiles } = await build({
     name: 'shaders',
     setup({ onLoad }) {
       onLoad({ filter: /[\\/]page[\\/]\w+\.js$/ }, async ({ path }) => {
-        const text = await readFile(path, 'utf8');
+        const text = await read(path);
         return { contents: text.replace(/`(#version|\$\{FRAME\}|\nuniform)[^`]*`/g, shorten), loader: 'js' };
       });
     },
@@ -26,15 +28,15 @@ function shorten(shader) {
   return shader.split('\n').map((line) => (line.startsWith('`#') || line.startsWith('#') ? line : line.replace(/\/\/.*$/, '').trim())).filter(Boolean).join('\n');
 }
 
-const css = (await transform(await readFile(at('page/page.css'), 'utf8'), { loader: 'css', minify: true })).code;
-const html = await readFile(at('page/index.html'), 'utf8');
+const css = (await transform(await read(at('page/page.css')), { loader: 'css', minify: true })).code;
+const html = await read(at('page/index.html'));
 const script = outputFiles[0].text.trim().replaceAll('</script', '<\\/script');
 const page = html.replace('/*CSS*/', () => css.trim()).replace('/*SCRIPT*/', () => script);
 await mkdir(at('dist/'), { recursive: true });
 await writeFile(at('dist/page.generated.mjs'), `// Made by build.mjs.\nexport const page = ${JSON.stringify(page)};\n`);
 
 const files = [];
-for (const name of (await readdir(at('sample/'))).filter((n) => n.endsWith('.wv'))) files.push({ name, text: await readFile(at(`sample/${name}`), 'utf8') });
+for (const name of (await readdir(at('sample/'))).filter((n) => n.endsWith('.wv'))) files.push({ name, text: await read(at(`sample/${name}`)) });
 const { game, problems } = compile(files);
 if (!game) throw new Error(problems.map((p) => `${p.file}:${p.line} ${p.text}`).join('\n'));
 const { buildGame } = await import('./src/page.mjs');
