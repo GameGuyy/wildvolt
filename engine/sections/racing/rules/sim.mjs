@@ -91,6 +91,29 @@ function makeCar(car, index, top, start, { engine, tyres, nitro } = NO_STEPS) {
   };
 }
 
+/**
+ * What a car can do with these steps, in numbers for people: [{ of, value }]. top, burst and push in km/h of the dial;
+ * seconds_to a speed `to`, on a straight road; lasts, the seconds of the best nitro from a full bar; fill, the percent of
+ * the bar that a second of drifting gives.
+ */
+export function dialsOf(model, steps) {
+  const car = makeCar(model, 0, model.speed / KMH, { s: 0, x: 0 }, steps);
+  const kmh = (speed) => Math.round(speed * KMH);
+  const one = (value) => Math.round(value * 100) / 100;
+  const to = car.top * KMH > 215 ? 200 : 150;
+  const road = { phase: 'racing', track: { loop: true } };
+  let steady = 0;
+  while (car.speed * KMH < to) {
+    speedUp(road, car, false, 0);
+    steady += DT;
+  }
+  return [
+    { of: 'top', value: kmh(car.top) }, { of: 'seconds_to', value: one(steady), to },
+    { of: 'push', value: one(car.driftPush * KMH) }, { of: 'fill', value: one(car.driftFill * 100) },
+    { of: 'burst', value: kmh(car.top * BURST_TOP[3] * car.strength) }, { of: 'lasts', value: one(1 / (BURST_COST[3] * car.thirst)) },
+  ];
+}
+
 /** The line that wins time: wide before a bend, close to its inside, wide after it. */
 function racingLine(road) {
   const { count, loop, curve } = road;
