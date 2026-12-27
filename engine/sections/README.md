@@ -8,7 +8,7 @@ anything from a section. A test checks both.
 
 ## Adding one
 
-1. Make the folder `engine/sections/<kind>`. `npm run build` finds it by itself and makes `dist/<kind>.html`, its sample.
+1. Make the folder `engine/sections/<kind>`, its name one word of small letters and digits. `npm run build` finds it by itself and makes `dist/<kind>.html`, its sample.
 2. When it is ready, name it in `index.mjs` (`READY`) and take it out of `COMING`. From then on it is in the kit, and its guide in `wildvolt.zip`.
 3. Say so where people and AIs read it: `core/kit/SKILL.md` (the description and steps 2, 4 and 5), and the table in the main `README.md`.
 
@@ -77,7 +77,7 @@ then a playtest would not be the game on the phone. Chance comes from `randomFro
 | Name | What it does |
 |---|---|
 | `raster(width, height, camera)` | An empty picture, seen by a `Camera` of the page |
-| `drawShape(raster, kind, place, tint)` | One thing, as `drawShape` of the page draws it |
+| `drawShape(raster, kind, place, tint, floor)` | One thing, as `drawShape` of the page draws it |
 | `drawCopies(raster, kinds, packed)` | Many things, as `drawCopies` of the page draws them |
 | `drawShade(raster, things, wide, long)` | The soft shadow under each of `{ pos, forward, up, height }` |
 | `shade(...)` | How a surface is painted. Extend it for layers of your own, end with `paint(...)`, and leave the rest to `super.shade(...)` |
@@ -139,12 +139,16 @@ the buttons, not round them, with `touch-action: none`. A finger stays with its 
 | A touch or a swipe | In `up(touch, ms)`: a short time, and `at` near `from` or far from it |
 | Tilting | `feelTilt(true)`, from a touch, as some phones ask first; then `this.tilt` from -1 to 1. `onNoTilt()` says that the phone feels nothing |
 
-Call `clear()` in `quiet()` and `resumed()`, or a finger that was down goes on pressing.
+Call `clear()` in `quiet()` and `resumed()`, or a finger that was down goes on pressing. Do not call it in `resized()`, which also comes when only the
+drawing quality changes: `Controls` itself lets go of the fingers when the phone is turned.
 
 ### Shapes
 
 In a `Shape`, x is right, y up and **z ahead**, and corners go anticlockwise as seen from outside. In the world **ahead is -z**: a thing with heading 0
 looks along -z, and its heading turns it to the right. `standing(to, place, heading, sizes)` makes the matrix for `drawShape`.
+
+Things are darker near the ground and carry snow above it. `drawShape` takes the 0 of the shape for the ground; for a thing in the air, or a part such as a
+leg that hangs from a hip, give it the height of the ground as its last argument. `drawShape` of the `Studio` takes it too.
 
 A look is what a triangle is made of. `skin(colour, { layer, shine, tint, moves })` gives one for the shared light. For a shader of your own it is
 four numbers from 0 to 1 and, if you like, a whole one up to 127. `finish()` makes 28 bytes for each corner:
@@ -181,7 +185,7 @@ own that starts with `FRAME` and reads, besides the four above:
 | `uWalls` | The stack from `paintStack`, a `sampler2DArray`. The light of `lit.js` needs it, with at least `[LAYER.plain, plain]` |
 | `uReflect`, `uSkyArt`, `uFar` | What wet and shiny things mirror, the sky, and the horizon |
 
-Layers 0 to 6 of the stack are in `LAYER`; a section's own are 7 to 31. A painter is `(g, rnd, words, accent) => (x, y) => shine`: it draws on `g`, and
+Layers 0 to 6 of the stack are in `LAYER`; a section's own are 7 to 23, as the pictures of the kit use 24 for shadows. A painter is `(g, rnd, words, accent) => (x, y) => shine`: it draws on `g`, and
 gives how much each place shines by itself, from 0 to 1.
 
 ### The air: `airOf(look)`

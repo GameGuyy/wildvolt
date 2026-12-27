@@ -205,6 +205,18 @@ describe('a section', () => {
     await assert.rejects(buildKit({ dist: pathToFileURL(`${join(tmp, 'none')}/`), list }), /takes its own guide\.md in\. Sections: mute\. Guides: \./);
   });
 
+  test('whose folder is not one plain word does not build', async () => {
+    for (const name of ['end-less', 'Endless', 'end_less']) {
+      const dir = join(tmp, 'sections', name);
+      mkdirSync(dir, { recursive: true });
+      writeFileSync(join(dir, 'guide.md'), '# Endless\n');
+      writeFileSync(join(dir, 'index.mjs'), "import guide from './guide.md';\nexport default { kind: 'endless', words: {}, guide };\n");
+      const list = join(tmp, 'named.mjs');
+      writeFileSync(list, `import one from ${JSON.stringify(join(dir, 'index.mjs'))};\nexport const READY = [one];\nexport const COMING = [];\n`);
+      await assert.rejects(buildKit({ dist: pathToFileURL(`${join(tmp, 'none')}/`), list }), new RegExp(`"${name}" cannot be the name of a section.*small letters`));
+    }
+  });
+
   test('that is only an example is not in the real kit', () => {
     const real = readZip(readFileSync(join(ENGINE, 'dist', 'wildvolt.zip')));
     assert.deepEqual([...real.keys()].filter((name) => /example/.test(name)), []);
