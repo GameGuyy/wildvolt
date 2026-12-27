@@ -92,7 +92,8 @@ export class Screens {
 
   /**
    * Draws a screen into the section of the page `into`. `build(about)` gives { shade, parts }; `press` is
-   * { name: what to do }. Elements whose place in the tree stays the same are kept. `quiet`: it does not come in.
+   * { name: what to do }. A box with an id keeps its element for as long as the screen is shown, others for as long as
+   * their place in the tree is the same. `quiet`: it does not come in.
    */
   draw(name, build, { press = {}, into = name, quiet = false } = {}) {
     const el = $(into);
@@ -246,7 +247,8 @@ export class Screens {
     if (drawn.ring) kids.push(this.ring(one, wanted, `${key}/r`, drawn.ring, w, h));
     // Boxes that only hold others together need no element.
     const inside = (list, path, around) => list.forEach((kid, i) => {
-      const at = `${path}.${i}`;
+      // What has a name keeps its element wherever it stands: other code may hold on to it.
+      const at = kid.id ? `#${kid.id}` : `${path}.${i}`;
       const needed = kid.skin || kid.id || kid.tag || kid.kind || kid.text !== undefined || kid.tilt || kid.cls || kid.line || kid.hide !== undefined;
       if (!needed) { inside(kid.kids ?? [], at, around); return; }
       const child = this.element(one, wanted, at, kid.kind === 'canvas' ? 'canvas' : kid.kind === 'field' ? 'textarea' : kid.tag ?? (kid.text !== undefined ? 'span' : 'div'));
@@ -286,11 +288,13 @@ export class Screens {
     el.setAttribute('aria-hidden', 'true');
   }
 
+  /** How full something is, as a ring: `run`, whose dashes the section sets, and `mark`. Both stay the same elements. */
   ring(one, wanted, key, { r, width, full, mark }, w, h) {
-    const circles = (name, colour) => `<circle class="${name}" cx="${w / 2}" cy="${h / 2}" r="${r}" pathLength="100" stroke="${colour}" stroke-width="${width}"/>`;
     const el = this.svg(one, wanted, key, [], 'ring');
-    const text = `${w} ${r} ${full} ${mark}`;
-    if (el.made !== text) { el.made = text; el.innerHTML = circles('mark', mark) + circles('run', full); el.again?.(el); }
+    if (!el.firstChild) el.innerHTML = '<circle class="mark" pathLength="100"/><circle class="run" pathLength="100"/>';
+    [mark, full].forEach((stroke, i) => {
+      for (const [name, value] of Object.entries({ cx: w / 2, cy: h / 2, r, stroke, 'stroke-width': width })) el.children[i].setAttribute(name, value);
+    });
     return el;
   }
 }

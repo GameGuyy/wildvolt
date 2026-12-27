@@ -741,6 +741,69 @@ describe('racing page', { concurrency: 4 }, () => {
     });
   }
 
+  for (const base of [null, ...Object.keys(STYLES)]) {
+    test(`after the phone is turned, every button still does what stands on it, ${base ?? 'without a style'}`, async (t) => {
+      const { game: styled } = base ? compile([...files, { name: 'style.wv', text: `style { base: ${base} }` }]) : { game };
+      const ways = [{ width: 360, height: 800 }, { width: 800, height: 360 }];
+      for (const [first, then] of [ways, [...ways].reverse()]) {
+        const way = `${base}, opened ${first.width}x${first.height}`;
+        const page = await open(t, { of: styled, name: `turn-${base}`, size: first });
+        const turn = async (size) => { await page.setViewportSize(size); await page.waitForTimeout(300); };
+        const pressed = async (when) => {
+          const session = await page.context().newCDPSession(page);
+          const seen = {};
+          for (const id of ['left', 'right', 'drift', 'nitro']) {
+            // What a finger finds is the word or the arrow on the button, not what the page calls it.
+            const [x, y] = await page.evaluate((name) => {
+              const words = { drift: 'Drift', nitro: 'Nitro' }[name];
+              const el = words ? [...document.querySelectorAll('#hud .pad span')].find((one) => one.textContent === words) : document.getElementById(name);
+              const r = el.getBoundingClientRect();
+              return [r.x + r.width / 2, r.y + r.height / 2];
+            }, id);
+            await session.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+            seen[id] = await page.evaluate(() => { const { steer, brake, nitro } = window.wvr.hooks.input.now; return [steer, brake, nitro, [...document.querySelectorAll('#hud .pad.on')].map((el) => el.textContent || el.id).join()]; });
+            await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+          }
+          assert.deepEqual(seen, { left: [-1, false, false, 'left'], right: [1, false, false, 'right'], drift: [0, true, false, 'Drift'], nitro: [0, false, true, 'Nitro'] }, `${way}, ${when}`);
+          const full = await page.evaluate(() => {
+            const { hud, race } = window.wvr.hooks.run;
+            Object.assign(race.cars[0], { nitro: 0.7, burst: 0 });
+            hud.update(race, 1);
+            const pad = [...document.querySelectorAll('#hud .pad')].find((el) => el.textContent === 'Nitro');
+            return pad.querySelector('.run').style.strokeDasharray;
+          });
+          assert.match(full, /^70/, `the ring round Nitro, ${way}, ${when}`);
+        };
+        await turn(then);
+        const names = () => page.evaluate(() => ['carName', 'raceName'].map((id) => document.getElementById(id).textContent.toLowerCase()));
+        const was = await names();
+        await page.tap('#carNext');
+        const [car] = await names();
+        assert.notEqual(car, was[0], way);
+        await page.tap('#carBack');
+        await page.tap('#raceNext');
+        const [same, other] = await names();
+        assert.ok(same === was[0] && other !== was[1], way);
+        await page.tap('#raceBack');
+        assert.deepEqual(await names(), was, way);
+        await race(page);
+        await toGo(page);
+        await driver(page, null);
+        await pressed('turned in the garage');
+        await turn(first);
+        await pressed('turned back in the race');
+        await turn(then);
+        await pressed('turned again');
+        await page.tap('#pause');
+        await at(page, 'paused');
+        await turn(first);
+        await page.tap('#cards [data-press=resume]');
+        await at(page, 'race');
+        await pressed('turned on pause');
+      }
+    });
+  }
+
   test('the file is small', async () => {
     const size = Buffer.byteLength(buildGame(game, { gameId: 'sample', version: 1 }));
     assert.ok(size < 400 * 1024, `${size} bytes`);

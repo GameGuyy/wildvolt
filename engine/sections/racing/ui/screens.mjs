@@ -185,7 +185,7 @@ export function playingScreen(ctx, now, places = {}) {
   const buttons = () => {
     const drift = pad('drift', [word('Drift')], less, less, { round: true });
     const nitro = pad('nitro', [{ kind: 'ring', w: big, h: big, value: now.nitro }, word('Nitro')], big, big, { round: true });
-    return tall ? { dir: 'over', w: 110, h: 172, kids: [{ ...nitro, at: [1, 0] }, { ...drift, at: [0.2, 1] }] } : { dir: 'over', w: big + less + 12, h: big + 12, kids: [{ ...drift, at: [0, 1] }, { ...nitro, at: [1, 0] }] };
+    return tall ? { dir: 'over', w: 110, h: 172, kids: [{ ...drift, at: [0.2, 1] }, { ...nitro, at: [1, 0] }] } : { dir: 'over', w: big + less + 12, h: big + 12, kids: [{ ...drift, at: [0, 1] }, { ...nitro, at: [1, 0] }] };
   };
   const all = [
     { name: 'steering', held: 'steer', make: steering }, { name: 'buttons', held: 'act', make: buttons },
