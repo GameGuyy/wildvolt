@@ -8,6 +8,8 @@ import * as control from '../../../core/page/quality.js';
 import { Racers } from '../page/racers.js';
 import * as saves from '../page/save.js';
 import { compile } from '../rules/lang.mjs';
+import { files as oldFiles } from './old/old.mjs';
+import { game as sample } from './sample.mjs';
 import { createRace } from '../rules/sim.mjs';
 
 const { LEVELS, Quality } = control;
@@ -129,4 +131,17 @@ test('what only an author reads about a road stays in the kit, and is not in the
   const text = readFileSync(new URL('../rules/track.mjs', import.meta.url), 'utf8');
   const said = ['The road runs into itself', 'Leave a straight of', 'The loop cannot be closed', 'which is too steep', 'Start with a straight'];
   for (const some of said) { assert.ok(text.includes(some), some); assert.ok(!page.includes(some), some); }
+});
+
+test('names that only the page uses are short in the game, and none of them is one that anything else reads', () => {
+  const from = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
+  const short = from('../page/short.txt').trim().split(/\s+/);
+  assert.equal(new Set(short).size, short.length);
+  // What a game file and a save hold, what the words of the game are called, and what the tests of the page ask for.
+  const others = [JSON.stringify([sample, compile(oldFiles).game]), ...['../rules/lang.mjs', '../page/save.js', '../rules/purse.mjs', '../../../core/page/store.js', '../ui/steers.mjs', './browser-tools.mjs',
+    './browser.mjs', './rewards.browser.mjs', '../../../core/test/phone.mjs', '../../../core/test/browser.mjs'].map(from)].join('\n');
+  const words = new Set(others.match(/[A-Za-z_]\w*/g));
+  assert.deepEqual(short.filter((name) => words.has(name)), []);
+  const script = page.slice(page.lastIndexOf('<script>'));
+  assert.deepEqual(short.filter((name) => new RegExp(`[."'\`]${name}\\b`).test(script)), []);
 });
