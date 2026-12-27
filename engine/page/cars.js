@@ -154,6 +154,7 @@ void main() {
   vec3 v = normalize(vToEye);
   vec3 lit = vLight + uSunCol.rgb * max(dot(n, uSun.xyz), 0.);
   float r = length(vFace.xy);
+  float soft = fwidth(r) + .012;
   // The tyre: a raised ring on its side.
   vec3 c = vec3(.011 + .016 * smoothstep(.03, .0, abs(r - .86))) * lit;
   if (vLook.x > .5) {
@@ -161,7 +162,6 @@ void main() {
     float part = 6.2832 / vFace.z;
     float a = abs(mod(atan(vFace.y, vFace.x), part) - part * .5) * r;
     float wide = .045 + .035 * r;
-    float soft = fwidth(r) + .012;
     float fork = abs(a - max(r - .25, 0.) * .16);
     float spoke = smoothstep(wide + soft, wide - soft, fork);
     float round = 1. - fork / wide * .55;
