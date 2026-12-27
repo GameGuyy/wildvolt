@@ -4,7 +4,7 @@ import { findLines } from '../../../core/lang.mjs';
 import { blocksIn, compile } from '../rules/lang.mjs';
 import { findClosing } from './closing.mjs';
 
-const BLOCKS = ['game', 'look', 'car', 'track', 'race', 'music'];
+const BLOCKS = ['game', 'look', 'car', 'track', 'race', 'music', 'rival', 'rewards'];
 const PIECES = ['straight', 'turn', 'ramp', 'fork'];
 const WORDS = /\/\/[^\n]*|"([^"\n]*)"?|(\n)|([A-Za-z_]\w*)|[{}:]|[^\s\w"{}:/]+|\/|\d+/g;
 
@@ -27,7 +27,7 @@ function blocksOf(text) {
     const isKey = next?.text === ':' && !next.string;
     if (!now.word) continue;
     if (BLOCKS.includes(now.text) && !isKey) {
-      const named = now.text !== 'music' && (next?.word || next?.string);
+      const named = !['music', 'rewards'].includes(now.text) && (next?.word || next?.string);
       block = { type: now.text, name: named ? next.text.trim() : '', line: now.line, lines: {}, pieces: [] };
       blocks.push(block);
       if (named) i++;

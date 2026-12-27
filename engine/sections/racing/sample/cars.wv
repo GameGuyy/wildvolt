@@ -6,20 +6,20 @@ car "Comet" {
 
 car "Drumlin" {
   body: rally, paint: #f4b41a, trim: #20303f, stripe: #ffffff, height: high
-  speed: 296, pull: 0.75, grip: 0.8, drift: 0.7, nitro: 0.45, stars: 3
+  speed: 296, pull: 0.75, grip: 0.8, drift: 0.7, nitro: 0.45, stars: 2
 }
 
 car "Old Thunder" {
   body: muscle, paint: #1f4fd8, trim: #0d0f16, stripe: #f2f2f2, spoiler: lip
-  speed: 315, pull: 0.7, grip: 0.4, drift: 0.9, nitro: 0.6, stars: 7
+  speed: 315, pull: 0.7, grip: 0.4, drift: 0.9, nitro: 0.6, stars: 6
 }
 
 car "Sand Hopper" {
   body: buggy, paint: #2fbf71, trim: #2a2a2a, height: high, spoiler: wing
-  speed: 305, pull: 0.95, grip: 0.65, drift: 0.8, nitro: 0.7, stars: 11
+  speed: 322, pull: 0.95, grip: 0.65, drift: 0.8, nitro: 0.7, stars: 10
 }
 
 car "Halcyon" {
   body: hyper, paint: #e8ecf5, trim: #101018, stripe: #35e0ff, spoiler: wing, height: low
-  speed: 350, pull: 0.85, grip: 0.8, drift: 0.65, nitro: 0.9, stars: 16
+  speed: 350, pull: 0.85, grip: 0.8, drift: 0.65, nitro: 0.9, stars: 14
 }

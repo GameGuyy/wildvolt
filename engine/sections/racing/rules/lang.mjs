@@ -4,15 +4,22 @@ import {
   LOOK, MUSIC, Reader, colour, compileWith, fill, fillOrUsual, isMark, name, named, namedBlocks, number, onlyBlock, quote,
   readBlocks, scopeOf, shown, suggest, word, yesNo,
 } from '../../../core/lang.mjs';
-import { buildTrack } from './track.mjs';
+import { MOODS } from './cast.mjs';
+import { COINS, GOALS, LONGEST_LINE, PAINTS, SAYS, addRewards, castOf } from './plan.mjs';
+import { roadFor } from './sim.mjs';
 
-const LIMITS = { look: 20, car: 12, track: 16, race: 40, pieces: 200, boosts: 12 };
+const LIMITS = { look: 20, car: 12, track: 16, race: 40, rival: 8, pieces: 200, boosts: 12 };
 
 const SCENERY = [
   'none', 'palms', 'pines', 'towers', 'neon', 'rocks', 'stands', 'cranes', 'arches', 'tunnel', 'bridge', 'fields',
 ];
 /** Scenery that belongs to its own piece of road. The other kinds carry on until the next one is named. */
 const ONE_PIECE_SCENERY = ['tunnel', 'bridge', 'arches'];
+
+/** A line that a rival says. A long one is shortened with a remark, not refused. */
+const line = { type: 'line', usual: null };
+/** A paint of the kit by its name, or any colour. */
+const paint = { type: 'paint', usual: null };
 
 /** `usual` is the value when the line is left out; without one the line is needed. */
 const { glow, fog, ...air } = LOOK;
@@ -29,10 +36,14 @@ const FIELDS = {
     nitro: number(0, 1, 0.5), stars: number(0, 120, 0, true),
   },
   track: { look: name('look'), width: number(8, 30, 14), loop: yesNo(true) },
-  race: { track: name('track'), laps: number(1, 10, 1, true), rivals: number(1, 7, 5, true), level: number(0, 1, 0.5) },
+  race: { track: name('track'), laps: number(1, 10, 1, true), rivals: number(1, 7, 5, true), level: number(0, 1, 0.5), goal: word(GOALS, null), paint },
+  rival: {
+    car: name('car', null), colour: colour(null), mood: word(Object.keys(MOODS), null), main: yesNo(null), ...Object.fromEntries(SAYS.map((key) => [key, line])),
+  },
+  rewards: { on: yesNo(true), coins: word(COINS, 'normal') },
   music: MUSIC,
 };
-const LANGUAGE = { fields: FIELDS, nameless: ['music'], example: 'car "Comet" { ... }' };
+const LANGUAGE = { fields: FIELDS, nameless: ['music', 'rewards'], example: 'car "Comet" { ... }' };
 const PLURAL = { look: 'looks', car: 'cars', track: 'tracks', race: 'races' };
 
 const climb = number(-80, 80, 0);
@@ -51,11 +62,61 @@ const PIECES = {
 const PIECE_FIELDS = { width: number(8, 30, null), scenery: word(SCENERY, null) };
 const FORK_FIELDS = { width: number(5, 12, 7), scenery: word(SCENERY, null) };
 
-/** Reads the road pieces of a track, and the boosts on them. */
+/** Words that people say for something the game has under another name, or does not have: [what they mean, what to write]. */
+const SAID = {
+  body: [
+    [/^(motor|super|dirt|quad)?_?(bi(ke|cycle)|cycle)s?$|^scooter|^moped/i, 'There are no bikes yet, only cars. The nearest is body: buggy, small, open and bouncy.'],
+    [/^(truck|lorry|van|bus|jeep|suv|pickup|tractor|tank)s?$/i, 'There are no trucks yet, only cars. The nearest is body: buggy with height: high.'],
+  ],
+  mood: [
+    [/^(mad|mean|evil|furious|rude|cruel|aggressive|bad|fierce)$/i, 'Write mood: angry.'], [/^(nice|kind|happy|funny|good|cheerful)$/i, 'Write mood: friendly.'],
+    [/^(cool|quiet|silent|relaxed)$/i, 'Write mood: calm.'], [/^(arrogant|cocky|vain|smug|boss)$/i, 'Write mood: proud.'],
+  ],
+  coins: [
+    [/^(lots?|much|more|high|max|huge|rich|plenty|a_lot|unlimited|double)$/i, 'Write coins: many.'], [/^(less|low|little|poor|min)$/i, 'Write coins: few.'],
+    [/^(no|none|off|zero|never)$/i, 'For a game without money write rewards { on: no }.'],
+  ],
+};
+const MONEY = /^(pay|prices?|costs?|cheap(er)?|amount|win|prize|start(_coins|_money)?|money|cash|upgrades?|goal|normal|few|many)$/i;
+const WHY = 'Pay and prices belong together, so the kit sets both. With other numbers all is bought after one race, or nothing ever.';
+
+/** Reads the road pieces of a track, and the boosts on them; and the wishes that people have for money and people. */
 class RaceReader extends Reader {
   extras(type) { return type === 'track' ? { pieces: [] } : {}; }
 
   ownWords(into) { return [...(into.pieces ? Object.keys(PIECES) : []), ...(into.boosts ? ['boost'] : [])]; }
+
+  /** Raw pay and prices are not in the language. A try gives the reason and the word that does what was meant. */
+  field(into, fields, title) {
+    const { value: key, line: at } = this.now;
+    if (fields === FIELDS.rewards && typeof key === 'string' && !Object.hasOwn(fields, key) && MONEY.test(key)) {
+      this.report(at, `${quote(key)} cannot be set in rewards. ${WHY} Write coins: many for more, or coins: few for less.`);
+      return this.skipLine();
+    }
+    return super.field(into, fields, title);
+  }
+
+  value(rule, key, at) {
+    const { type, value } = this.now;
+    const said = type === 'word' || type === 'string' ? String(value) : '';
+    const wrong = (text) => {
+      this.report(this.take().line, text);
+      return undefined;
+    };
+    const known = Object.hasOwn(SAID, key) && rule.type === 'word' && !rule.words.includes(said) && SAID[key].find(([words]) => words.test(said));
+    if (known) return wrong(`${key} cannot be ${shown(this.now)}. ${known[1]}`);
+    if (rule === FIELDS.rewards.coins && type === 'number') return wrong(`coins cannot be a number. ${WHY} Write coins: many, normal or few.`);
+    if (rule.type === 'paint') {
+      if (type === 'colour') return this.take().value;
+      if (said && Object.hasOwn(PAINTS, said)) return this.take().value;
+      if (type !== 'mark' && type !== 'newline' && type !== 'end') return wrong(`paint cannot be ${shown(this.now)}. ${suggest(said, Object.keys(PAINTS))} Or give a colour such as #d9a520.`);
+    }
+    if (rule.type === 'line') {
+      if (said) return this.take().value.trim();
+      if (type !== 'mark' && type !== 'newline' && type !== 'end') return wrong(`${key} must be words in quotes, as in ${key}: "See you at the line."`);
+    }
+    return super.value(rule, key, at);
+  }
 
   own(into) {
     if (!this.ownWords(into).includes(this.now.value)) return false;
@@ -158,6 +219,18 @@ function fillTrack(block, report) {
   return { name: block.name, look, width, loop, pieces };
 }
 
+/** A rival with its lines cut to what the screen has room for, at the end of a word. */
+function fillRival(block, reportIn) {
+  const rival = { name: block.name, ...fill(block, FIELDS.rival, () => {}) };
+  for (const key of SAYS) {
+    const text = rival[key];
+    if (!text || text.length <= LONGEST_LINE) continue;
+    rival[key] = text.slice(0, LONGEST_LINE + 1).replace(/\s+\S*$/, '').slice(0, LONGEST_LINE);
+    reportIn(block.file, block.lines[key], `${key} has ${text.length} letters and the screen has room for ${LONGEST_LINE}, so the game shows ${quote(rival[key])}. Write a shorter line to choose the words yourself.`, 'warn');
+  }
+  return rival;
+}
+
 /** Checks what one block says about another, and gives the finished game. */
 function assemble(blocks, reportIn, fine) {
   const missing = (text) => reportIn(blocks[0]?.file ?? 'the game', 1, text, 'error', { scope: 'game' });
@@ -174,6 +247,19 @@ function assemble(blocks, reportIn, fine) {
   const find = (type, wanted, block, key) => named(made[type], type, wanted, block, key, reportIn);
 
   const used = new Set();
+  const rewards = onlyBlock(blocks, 'rewards', reportIn);
+  const money = rewards ? fill(rewards, FIELDS.rewards, () => {}) : { on: false };
+  made.rival = blocks.some(({ type }) => type === 'rival')
+    ? namedBlocks(blocks, 'rival', { plural: 'rivals', most: LIMITS.rival, make: (block) => fillRival(block, reportIn) }, reportIn) : [];
+  for (const { block, value } of made.rival) {
+    if (!value.car) continue;
+    const [, bikes] = SAID.body.find(([words]) => words.test(value.car)) ?? [];
+    if (bikes && !made.car.some((car) => car.value.name.toLowerCase() === value.car.toLowerCase())) reportIn(block.file, block.lines.car, `car cannot be ${quote(value.car)}. ${bikes}`);
+    else find('car', value.car, block, 'car');
+  }
+  const [boss, second] = made.rival.filter(({ value }) => value.main);
+  if (second) reportIn(second.block.file, second.block.lines.main, `Only one rival can be the main one, and that is ${quote(boss.value.name)} already. Take main: yes out of one of them.`, 'error', scopeOf(boss.block, second.block));
+
   for (const { block, value } of made.track) used.add(find('look', value.look, block, 'look'));
   for (const { block, value } of made.race) {
     const track = find('track', value.track, block, 'track');
@@ -181,6 +267,17 @@ function assemble(blocks, reportIn, fine) {
     if (track && !track.value.loop && value.laps > 1) {
       reportIn(block.file, block.lines.laps, `track ${quote(value.track)} is not a loop, so the race can have only 1 lap. Use laps: 1, or loop: yes in the track.`, 'error', scopeOf(track.block, block));
     }
+  }
+  const won = new Map();
+  for (const { block, value } of made.race) {
+    const road = made.track.find((track) => track.value.name === value.track);
+    if (value.goal === 'shortcuts' && road && !road.block.pieces.some(({ kind }) => kind === 'fork')) {
+      reportIn(block.file, block.lines.goal, `The goal of race ${quote(value.name)} is to take every shortcut, but track ${quote(value.track)} has none. Add a piece such as fork left 200 to it, or write goal: no_walls.`, 'error', scopeOf(road.block, block));
+    }
+    if (value.paint && won.has(value.paint)) reportIn(block.file, block.lines.paint, `The paint ${value.paint} is already won in race ${quote(won.get(value.paint))}. Choose another, or take this line out.`, 'error', { scope: 'game' });
+    if (value.paint) won.set(value.paint, value.name);
+    const key = ['goal', 'paint'].find((each) => block.lines[each]);
+    if (key && !rewards) reportIn(block.file, block.lines[key], `${key} does nothing in a game without rewards. Add this line to a file: rewards { on: yes, coins: normal }`, 'warn', { scope: 'game' });
   }
   for (const type of ['look', 'track']) {
     for (const item of made[type]) {
@@ -208,13 +305,22 @@ function assemble(blocks, reportIn, fine) {
     looks: Object.fromEntries(made.look.map(({ value }) => [value.name, value])),
     cars,
     tracks: made.track.map(({ value }) => value),
-    races: made.race.map(({ value }) => value),
+    races: made.race.map(({ value: { goal, paint: _, ...value } }) => value),
     music: fillOrUsual(musicBlock, FIELDS.music, (line, text) => reportIn(musicBlock.file, line, text)),
   };
   if (fine()) {
     for (const { block, value } of made.track) {
-      for (const { piece, level, text, ...more } of buildTrack(value).faults) reportIn(block.file, block.pieces[piece].line, text, level, more);
+      for (const { piece, level, text, ...more } of roadFor(value).faults) reportIn(block.file, block.pieces[piece].line, text, level, more);
     }
+  }
+  if (!fine()) return game;
+  if (made.rival.length || money.on) game.rivals = castOf(game, made.rival.map(({ value }) => value));
+  if (money.on) {
+    game.races = made.race.map(({ value }) => ({ ...value }));
+    addRewards(game, money.coins, (index, kind) => {
+      const { block, value } = made.race[index];
+      reportIn(block.file, block.lines.goal, `The goal ${kind} does not fit race ${quote(value.name)}: the careful driver cannot meet it. The kit chose another. Write goal: no_walls, or leave the line out.`, 'warn', { scope: 'game' });
+    });
   }
   return game;
 }

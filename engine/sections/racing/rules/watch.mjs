@@ -50,7 +50,8 @@ export class Watch {
       this.at = me.finishedAt || race.time;
       this.met = over && this.at <= size;
       this.lost = this.at > size;
-    } else {
+    } else if (!race.track.forks.length) this.lost = true;
+    else {
       // Shortcuts, one after the other. One that is behind the car and was not taken is lost.
       const { forks, length } = race.track;
       const next = this.at % forks.length;
