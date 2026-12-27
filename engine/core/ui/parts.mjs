@@ -19,7 +19,7 @@ export const iconButton = (press, name, label, { size = 46, skin = 'icon', ...mo
 /** Where the author of a game wants the parts, over where the style has them. `given` is { part: { place, size } }. */
 export const placedAs = (parts, given = {}) => parts.map((part) => {
   const own = given[part.name];
-  return own ? { ...part, home: part.place, place: own.place ?? part.place, size: own.size ?? part.size, asked: true } : part;
+  return own ? { ...part, home: part.place, place: own.place ?? part.place, size: own.size ?? part.size, asked: true, wants: own.size } : part;
 });
 
 /** A darkening of the game behind a screen: { way, stops: [[where, how much], ...] }, from the top or from the left. */
@@ -37,7 +37,7 @@ export const tiltOf = (style, much) => (style.surface === 'paper' ? much : 0);
 /** `ready`: loaded, and waiting for a touch. */
 export function startScreen({ style, tall, h, unit, arrange = 'poster' }, { title, touch = 'Touch to start', ready = true }) {
   const long = title.length > 18;
-  const words = (more) => say(title, 'title', { tag: 'h1', lines: tall || long ? 4 : 2, tight: true, scale: long ? 0.62 : 1, least: 0.4, ...more });
+  const words = (more) => say(title, 'title', { tag: 'h1', from: 'game', lines: tall || long ? 4 : 2, tight: true, scale: long ? 0.62 : 1, least: 0.4, ...more });
   const wait = { kind: 'bar', id: 'progress', w: 220, h: 7, value: 0.6, cls: 'load', hide: ready, attr: { role: 'progressbar', 'aria-label': 'Getting ready', 'aria-valuemin': 0, 'aria-valuemax': 100 } };
   const go = (node) => ({ ...node, hide: !ready });
   // A game's file holds only the arrangements that it uses: see onlyUsed in core/fill.mjs.

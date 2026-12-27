@@ -88,6 +88,18 @@ export function leaning(font, much = 0.19) {
 
 // ---- Measuring ----
 
+/** How thick an upright line of a font is, in thousandths of its size: that of a small l, half way up. */
+export function stemOf(font) {
+  const half = font.cap / 2;
+  const at = [];
+  for (const line of font.signs.get(0x6c).lines) {
+    line.forEach(([x, y], i) => {
+      const [ex, ey] = line[(i + 1) % line.length];
+      if (y > half !== ey > half) at.push(x + ((ex - x) * (half - y)) / (ey - y));
+    });
+  }
+  return Math.max(...at) - Math.min(...at);
+}
 /** How wide a text is in units of its size. A sign that is not in the font counts as `missing`. */
 export function widthOf(font, text, missing = 0.6) {
   let sum = 0;

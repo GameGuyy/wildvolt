@@ -1,6 +1,7 @@
 // The garage, where a car and a race are chosen, and the screen after a race.
 
 import { Menus } from '../../../core/page/menus.js';
+import { BUILD } from '../ui/finish.mjs';
 import { finishScreen, menuFacts, menuScreen, placeText } from '../ui/screens.mjs';
 import { allStars, bestOf, starsOf } from './save.js';
 
@@ -85,6 +86,6 @@ export class Menu extends Menus {
       again: () => { app.sound.play('go2'); app.again(); },
       next: () => { app.sound.play('go2'); app.nextRace(); },
     } });
-    for (let i = 0; i < stars; i++) setTimeout(() => app.sound.play('star', 0.8, 1 + i * 0.12), 380 + i * 280);
+    for (let i = 0; i < stars; i++) setTimeout(() => app.sound.play('star', 0.8, 1 + i * 0.12), (BUILD.star + i * BUILD.each) * 1000 + 60);
   }
 }

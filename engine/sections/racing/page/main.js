@@ -206,10 +206,10 @@ function whenFinished(place, seconds) {
     clearInterval(wait);
     life.ended();
     $('flash').hidden = true;
-    const podium = [...which.cars].sort((a, b) => a.place - b.place).slice(0, 3).map((car, i, all) => {
+    const podium = [...which.cars].sort((a, b) => a.place - b.place).filter((car, i) => i < 3 || car === which.cars[0]).map((car, i, all) => {
       // Two rivals may drive the same car.
       const twin = all.slice(0, i).some((other) => other !== which.cars[0] && other.car.name === car.car.name);
-      return { name: car.car.name + (twin ? ' 2' : ''), me: car === which.cars[0] };
+      return { name: car.car.name + (twin ? ' 2' : ''), place: car.place, me: car === which.cars[0] };
     });
     menu.finish({ podium, place, seconds, stars, better, unlocked, race, hasNext: state.raceIndex + 1 < game.races.length });
   }, 100);

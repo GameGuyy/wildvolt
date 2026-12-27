@@ -14,7 +14,17 @@ export class Callouts {
   clear() {
     this.was = {};
     this.said = 0;
-    for (const el of Object.values(this.words)) el?.getAnimations?.().forEach((a) => a.cancel());
+    this.over = false;
+    for (const name of Object.keys(this.words)) this.still(name);
+  }
+
+  /** Takes a word away at once. */
+  still(name) { this.words[name]?.getAnimations?.().forEach((a) => a.cancel()); }
+
+  /** Writes a word into its element. A section may set it on a plate. */
+  put(el, text, colour) {
+    el.textContent = text;
+    if (colour) el.style.setProperty('--said', colour);
   }
 
   /** Writes a value only when it is not the one that stands there: the page is slow to change. */
@@ -27,23 +37,32 @@ export class Callouts {
   /** A short word about what just happened. A weaker one never covers a stronger one. */
   say(text, colour = '#fff', weight = 1) {
     const time = performance.now();
+    if (this.over) return;
     if (weight < this.weight && time < this.said) return;
     this.weight = weight;
     this.said = time + 900;
     const { say } = this.words;
-    say.textContent = text;
-    say.style.setProperty('--said', colour);
+    this.still('say');
+    this.put(say, text, colour);
     flash(say, this.motion);
   }
 
   /** One big word in the middle, such as a number that counts down. */
   count(text) {
     const { big } = this.words;
-    big.textContent = text;
+    this.put(big, text);
     countDown(big, this.motion);
   }
 
-  /** A line of help that stays for `ms`. */
+  /** The big word that ends a game. From now on no other word lies on it. */
+  last(text) {
+    this.over = true;
+    this.still('say');
+    this.still('hint');
+    this.count(text);
+  }
+
+  /** A line of help that stays for `ms`, or with Infinity until `still('hint')`. */
   hint(text, ms = 4200) {
     const { hint } = this.words;
     hint.textContent = text;

@@ -4,8 +4,8 @@
 import { isTall, Layout, openMiddle, placeParts, reachOf, unitFor } from '../ui/layout.mjs';
 import { dialMiddle, iconOf, inkOf, needleAngle, shapesOf } from '../ui/paint.mjs';
 import { startScreen } from '../ui/parts.mjs';
-import { marks } from '../ui/skin.mjs';
-import { paletteOf, PLAIN, typeOf } from '../ui/style.mjs';
+import { marks, poly } from '../ui/lines.mjs';
+import { paletteOf, PLAIN } from '../ui/style.mjs';
 import { comeIn } from './motion.js';
 
 const $ = (id) => document.getElementById(id);
@@ -78,10 +78,18 @@ export class Screens {
     return { style: this.style, p: this.p, w, h, tall: isTall(w, h), unit: unitFor(w, h), arrange: this.asked[name]?.arrange, places: this.asked[name]?.usual ?? {} };
   }
 
-  /** Gives `el`, which is no part of a screen, the letters of a kind of text, of at least so many px. */
-  letter(el, type, least = 0) {
-    const { px, face, track, caps } = typeOf(this.style, type);
-    Object.assign(el.style, { font: `${Math.max(least, px * unitFor(innerWidth, innerHeight)).toFixed(1)}px/1 ${FAMILY[face]}`, letterSpacing: `${track}em`, textTransform: caps ? 'uppercase' : '' });
+  /** Draws one tree into `el`, which is no part of a screen, in the middle and `top(w, h, about)` points from the top. */
+  sign(el, build, top) {
+    const about = this.about('');
+    const node = { ...build(about), cls: 'part' };
+    const layout = new Layout(this.style, about.unit, measure);
+    const [w, h] = layout.size(node, about.w - 28);
+    layout.put(node, Math.round((about.w - w) / 2), Math.round(top(w, h, about)), w, h);
+    const one = el.sign ??= { kept: new Map() };
+    one.about = about;
+    const wanted = new Set();
+    this.node(one, wanted, node, el, 'sign', 0, 0, []);
+    for (const [key, kid] of one.kept) if (!wanted.has(key)) { kid.remove(); one.kept.delete(key); }
   }
 
   /** What a phone keeps for its camera: [top, right, bottom, left]. */
@@ -119,7 +127,7 @@ export class Screens {
 
   comeIn(into) {
     const { placed } = this.shown.get(into);
-    comeIn(this.style.motion, placed.parts.filter(({ el, node }) => el && !node.hide).map(({ el, box, node, held }) => ({ el, box, held, tilt: node.tilt })), innerWidth, innerHeight);
+    comeIn(this.style.motion, placed.parts.filter(({ el, node }) => el && !node.hide).map(({ el, box, node, held, after }) => ({ el, box, held, after, tilt: node.tilt })), innerWidth, innerHeight);
   }
 
   /** The start, before and after everything is loaded. */
@@ -136,9 +144,9 @@ export class Screens {
   write(into) {
     const one = this.shown.get(into);
     const about = this.about(one.name);
-    const { shade, parts } = one.build(about);
+    const { shade, parts, keep } = one.build(about);
     const layout = new Layout(this.style, about.unit, measure);
-    one.placed = placeParts(layout, parts, { w: about.w, h: about.h, safe: this.notch() });
+    one.placed = placeParts(layout, parts, { w: about.w, h: about.h, safe: this.notch(), keep });
     one.middle = null;
     one.about = about;
     const wanted = new Set();
@@ -216,6 +224,7 @@ export class Screens {
     if (el.named !== name) el.className = el.named = name;
     el.hidden = Boolean(node.hide);
     if (el.tilt !== node.tilt) { el.tilt = node.tilt; el.style.transform = node.tilt ? `rotate(${node.tilt}deg)` : ''; }
+    if (node.after !== undefined) el.style.animationDelay = `${node.after}s`;
     if (node.press) el.dataset.press = node.press;
     if (el.localName === 'button') el.disabled = Boolean(node.off);
     for (const [k, v] of Object.entries(node.attr ?? {})) if (el.getAttribute(k) !== v) el.setAttribute(k, v);
@@ -229,12 +238,14 @@ export class Screens {
     if (drawn.lit) kids.push(this.svg(one, wanted, `${key}/l`, drawn.lit, 'lit'));
     if (drawn.icon) {
       const { colour } = inkOf(node, own, about);
-      kids.push(this.svg(one, wanted, `${key}/i`, [iconOf(node, about.style, colour)]));
+      const pad = own.at(-1)?.skin === 'pad';
+      kids.push(this.svg(one, wanted, `${key}/i`, [iconOf(node, about.style, colour)], pad ? 'idle' : ''));
+      if (pad) kids.push(this.svg(one, wanted, `${key}/j`, [iconOf(node, about.style, about.p.onAccent)], 'lit'));
     }
     drawn.stars?.forEach((shapes, i) => {
       const star = this.svg(one, wanted, `${key}/s${i}`, shapes, i < node.won ? 'won' : '');
       star.style.transformOrigin = `${((i + 0.5) * w) / node.all}px ${h / 2}px`;
-      star.style.animationDelay = `${0.35 + i * 0.28}s`;
+      star.style.animationDelay = `${(node.after ?? 0) + i * (node.each ?? 0)}s`;
       kids.push(star);
     });
     if (drawn.front) { kids.push(this.svg(one, wanted, `${key}/f`, drawn.front)); }
@@ -244,7 +255,7 @@ export class Screens {
       el.dataset.half = node.half ? '1' : '';
       kids.push(needle);
     }
-    if (drawn.ring) kids.push(this.ring(one, wanted, `${key}/r`, drawn.ring, w, h));
+    if (drawn.ring) kids.push(this.ring(one, wanted, `${key}/r`, drawn.ring));
     // Boxes that only hold others together need no element.
     const inside = (list, path, around) => list.forEach((kid, i) => {
       // What has a name keeps its element wherever it stands: other code may hold on to it.
@@ -265,7 +276,7 @@ export class Screens {
     const { colour, halo } = inkOf(node, skins, about);
     const { look, px, high, said, align = 'start', cls } = node;
     const css = `font:${px.toFixed(2)}px/${high}px ${FAMILY[look.face]};letter-spacing:${look.track}em;color:${colour};text-align:${align}`;
-    if (el.css !== css) { el.css = css; const { left, top, width, height, transform } = el.style; el.style.cssText = css; Object.assign(el.style, { left, top, width, height, transform }); }
+    if (el.css !== css) { el.css = css; const { left, top, width, height, transform, animationDelay } = el.style; el.style.cssText = css; Object.assign(el.style, { left, top, width, height, transform, animationDelay }); }
     if (cls || halo) el.classList.toggle('halo', Boolean(halo));
     const words = said.join('\n');
     if (node.cut) el.setAttribute('aria-label', node.text); else if (!node.attr?.['aria-label']) el.removeAttribute('aria-label');
@@ -289,11 +300,11 @@ export class Screens {
   }
 
   /** How full something is, as a ring: `run`, whose dashes the section sets, and `mark`. Both stay the same elements. */
-  ring(one, wanted, key, { r, width, full, mark }, w, h) {
+  ring(one, wanted, key, { line, width, full, mark }) {
     const el = this.svg(one, wanted, key, [], 'ring');
-    if (!el.firstChild) el.innerHTML = '<circle class="mark" pathLength="100"/><circle class="run" pathLength="100"/>';
+    if (!el.firstChild) el.innerHTML = '<path class="mark" pathLength="100"/><path class="run" pathLength="100"/>';
     [mark, full].forEach((stroke, i) => {
-      for (const [name, value] of Object.entries({ cx: w / 2, cy: h / 2, r, stroke, 'stroke-width': width })) el.children[i].setAttribute(name, value);
+      for (const [name, value] of Object.entries({ d: marks(poly(line, true)), stroke, 'stroke-width': width })) el.children[i].setAttribute(name, value);
     });
     return el;
   }

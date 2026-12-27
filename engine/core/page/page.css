@@ -31,10 +31,16 @@ button:disabled { cursor: default; }
 #start::before { content: ''; position: fixed; inset: -100vmax; }
 #start { animation: breathe 1.9s ease-in-out infinite; }
 @keyframes breathe { 50% { opacity: .86; } }
-.lit, .on > .idle { visibility: hidden; }
-.on > .lit { visibility: visible; }
+.lit, .on .idle { visibility: hidden; }
+.on .lit { visibility: visible; }
+.pad.on .text { color: var(--on-glow) !important; }
 .pop .won { animation: pop .5s cubic-bezier(.2,1.7,.4,1) both; }
 @keyframes pop { from { transform: scale(0) rotate(-70deg); } }
+.spot { animation: slam .15s cubic-bezier(.4,0,.9,.6) backwards; }
+@keyframes slam { from { opacity: 0; scale: 2.6; } }
+.late { animation: late .22s ease-out backwards; }
+@keyframes late { from { opacity: 0; pointer-events: none; translate: 0 12px; } to { pointer-events: auto; } }
+[data-motion=none] :is(.spot, .late, .stamp, .won) { animation: none; }
 .stamp { animation: stamp .32s .25s cubic-bezier(.5,0,.9,.6) backwards; }
 @keyframes stamp { from { opacity: 0; scale: 2.4; } }
 .needle { transition: transform .12s linear; }

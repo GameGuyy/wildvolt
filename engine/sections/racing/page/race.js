@@ -7,6 +7,7 @@ import { openingSweep } from './chase.js';
 import { LEVELS } from '../../../core/page/quality.js';
 import { drive } from '../rules/drivers.mjs';
 import { stepRace } from '../rules/sim.mjs';
+import { HINTS } from '../ui/playing.mjs';
 
 const STEP = 1 / 60;
 const FIRE = ['#ff4d6d', '#ffd23f', '#35e0ff', '#7dff8a', '#c77dff'].map((c) => light(c).map((v) => v * 1.6));
@@ -42,6 +43,7 @@ export class Run {
     this.teach = teach;
     this.trial = trial;
     this.taught = 0;
+    this.learnt = 0;
     this.heard = 0;
     this.fast = false;
     this.stage.effects.clear();
@@ -226,7 +228,7 @@ export class Run {
     sound.setMusic('end');
     this.buzz([60, 40, 120]);
     this.slowly(0.6);
-    this.hud.count(me.place === 1 ? 'You win!' : 'Finish');
+    this.hud.last(me.place === 1 ? 'You win!' : 'Finish');
     if (!this.trial) this.whenFinished(me.place, me.finishedAt);
   }
 
@@ -249,22 +251,28 @@ export class Run {
     }
   }
 
-  /** Tells a new player three things, each before it can be used. */
+  /**
+   * Tells a new player what the buttons do, each when it can be used: to steer, until the player has steered; to drift,
+   * once they steer; the nitro, when there is some and none is burning.
+   */
   lesson(me) {
-    const { hud, race } = this;
+    const { hud, race, input } = this;
     if (race.phase !== 'racing' || this.ended) return;
-    if (this.taught === 0 && race.time > 1.2) {
-      this.taught = 1;
-      hud.hint('Hold Drift while you steer. Drifting fills your nitro.', 5200);
-    } else if (this.taught === 1 && race.time > 7 && me.nitro > 0.3 && !me.burst) {
-      this.taught = 2;
-      hud.hint('Touch Nitro for a burst of speed.', 4200);
-    } else if (this.taught === 2 && me.burst) {
-      this.taught = 3;
-    } else if (this.taught === 3 && me.nitro > 0.3 && !me.burst) {
-      this.taught = 4; // now there is time to read it
-      hud.hint('Touch Nitro, then again in the yellow part of the ring.', 5200);
-    }
+    const steers = Math.abs(input.now.steer) > 0.3;
+    const ready = me.nitro > 0.3 && !me.burst;
+    const tell = (words, ms) => { hud.hint(words, ms); this.taught++; this.learnt = race.time; };
+    const learn = () => { hud.still('hint'); this.taught++; this.learnt = race.time; };
+    const steps = [
+      () => { if (steers) { this.taught = 2; this.learnt = race.time; } else if (race.time > 1.2) tell(HINTS.steer[input.mode], Infinity); },
+      () => { if (steers) learn(); },
+      () => { if (me.drift) this.taught = 4; else if (steers && race.time > this.learnt + 0.8) tell(HINTS.drift, 5200); },
+      () => { if (me.drift && race.time > this.learnt + 1.5) learn(); else if (race.time > this.learnt + 5.2) this.taught++; },
+      () => { if (me.burst) this.taught = 6; else if (ready && race.time > 5) tell(HINTS.nitro, Infinity); },
+      () => { if (me.burst) learn(); },
+      () => { if (ready) tell(HINTS.again, Infinity); },
+      () => { if (me.burst) learn(); },
+    ];
+    steps[this.taught]?.();
   }
 }
 const SMOKE = [0.72, 0.72, 0.74];

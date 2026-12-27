@@ -5,7 +5,7 @@ import { stay } from '../../../core/page/motion.js';
 import { setBar, setNeedle } from '../../../core/page/screens.js';
 import { KMH, NITRO_MIN, PERFECT_FROM, PERFECT_TO } from '../rules/sim.mjs';
 import { outline } from '../ui/outline.mjs';
-import { clockText, playingScreen } from '../ui/screens.mjs';
+import { clockText, countWord, playingScreen, saidAt, saidWord } from '../ui/screens.mjs';
 
 const $ = (id) => document.getElementById(id);
 const BURST_SHOWN = 1.35; // seconds that one turn of the ring stands for
@@ -35,16 +35,21 @@ export class Hud extends Callouts {
     nitro.querySelector('.mark').setAttribute('stroke-dasharray', `0 ${a} ${b - a} 100`);
     this.pen = this.el.map?.getContext('2d');
     this.words.hint = $('hintBox');
-    // Words that flash up stand clear of the hint.
-    const [, y, , h] = this.screens.boxOf('hud', 'hint');
-    this.screens.letter(this.words.say, 'said', 28);
-    this.screens.letter(this.words.big, 'count');
-    this.words.say.style.top = `${y + h + 8}px`;
-    this.words.big.style.top = `${Math.max(y + h, innerHeight * 0.26)}px`;
   }
+
+  /** Words that flash up stand on a plate of the game's style, clear of everything that is seen now. */
+  put(el, text, colour) {
+    const big = el === this.words.big;
+    const { parts } = this.screens.shown.get('hud').placed;
+    const boxes = parts.filter(({ name }) => name !== 'hint' || performance.now() < this.hintUntil).map(({ box }) => box);
+    this.screens.sign(el, (about) => (big ? countWord(about, text) : saidWord(about, text, colour)), (w, h, about) => saidAt(boxes, w, h, about, big));
+  }
+
+  still(name) { super.still(name); if (name === 'hint') this.hintUntil = 0; }
 
   begin(race, laps) {
     this.laps = laps;
+    this.now.hint = '';
     Object.assign(this.now, { track: race.track, cars: race.cars.length, place: race.cars[0].place, lap: this.lapText(1) });
     this.draw();
     this.screens.comeIn('hud');
@@ -100,6 +105,7 @@ export class Hud extends Callouts {
   hint(text, ms = 4200) {
     this.now.hint = text;
     this.draw();
+    this.hintUntil = performance.now() + ms;
     stay(this.words.hint, ms);
   }
 }

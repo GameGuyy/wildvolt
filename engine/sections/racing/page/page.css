@@ -1,17 +1,20 @@
 /* The race. Joined after the core's page.css; where things stand is in ui/screens.mjs. */
 #flash { position: absolute; inset: 0; pointer-events: none; }
-#say, #big { position: absolute; left: 0; right: 0; text-align: center; opacity: 0; }
-#say { color: var(--said, #fff); }
-#say, #big { text-shadow: 0 2px 0 rgba(6,8,14,.7), 0 0 2px #06080e, 0 0 3px #06080e, 0 0 5px rgba(6,8,14,.9), 0 0 16px rgba(6,8,14,.6); }
-[data-surface=metal] #say { width: fit-content; margin: auto; padding: 8px 24px; border-radius: 99px; background: linear-gradient(#323b47,#10151c); box-shadow: 0 0 0 2px #dfe3e8, 0 2px 5px 2px rgba(6,8,14,.7); text-shadow: none; }
+#flash * { position: absolute; }
+#say, #big { opacity: 0; }
+#flash .halo { text-shadow: 0 3px 0 rgba(6,8,14,.75), 0 0 3px #06080e, 0 0 6px rgba(6,8,14,.9), 0 0 18px rgba(6,8,14,.6); }
 .zone { touch-action: none; pointer-events: auto; }
-.ring { transform: rotate(-90deg); }
+.ring path { stroke-linecap: butt; }
 .ring .run { stroke-dasharray: 0 200; } .ring .mark { opacity: 0; }
 .timing .mark { opacity: 1; } .timing .run { stroke: #fff; }
 .now .ring .mark { stroke-dasharray: none; opacity: .8; }
 .empty { opacity: .62; }
 .low svg:last-child { filter: grayscale(1) brightness(1.3); }
-.pad.on { transform: scale(.95); }
+/* A pad that is held: glass leans in, paper is pressed flat, metal sinks. */
+.pad { transition: transform .06s, filter .06s; }
+[data-surface=glass] .pad.on { transform: skewX(-4deg) scale(.96); }
+[data-surface=paper] .pad.on { transform: translate(3px,5px) rotate(-3deg); }
+[data-surface=metal] .pad.on { transform: translateY(3px); filter: brightness(1.08); }
 #slide, .drag #left, .drag #right, .tilt #left, .tilt #right { visibility: hidden; }
 .drag #slide { visibility: visible; }
 .drag #left *, .drag #right *, .tilt #left *, .tilt #right * { visibility: hidden; }

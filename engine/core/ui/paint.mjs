@@ -1,5 +1,7 @@
 // What each box of a screen looks like: its shapes and the colour of its text. The page and the kit both ask here.
-import { barLook, barShape, bow, circle, iconShape, inkOn, moved, poly, skin, STAR, switchShapes } from './skin.mjs';
+import { iconShape, STAR } from './icons.mjs';
+import { bow, circle, moved, poly } from './lines.mjs';
+import { barLook, barShape, inkOn, padEdge, skin, switchShapes } from './skin.mjs';
 import { blend, readable } from './style.mjs';
 
 /** The name of the skin that a box has now: a button that cannot be used is quiet, a chosen one is bright. */
@@ -14,7 +16,7 @@ const seedOf = ([, , w, h]) => Math.round(w * 7 + h * 13);
  */
 export function shapesOf(node, { style, p, unit: u }) {
   const [, , w, h] = node.box;
-  const how = { round: node.round, on: node.on, seed: seedOf(node.box) % 97 };
+  const how = { round: node.round, on: node.on, way: node.way, tone: node.tone, seed: seedOf(node.box) % 97 };
   const out = {};
   const name = skinOf(node);
   if (name && !node.bare) {
@@ -25,7 +27,8 @@ export function shapesOf(node, { style, p, unit: u }) {
   if (node.kind === 'stars') {
     const each = w / node.all;
     const k = Math.min(each, h) / 24;
-    const empty = style.surface === 'glass' ? { fill: p.ink, alpha: 0.24 } : { fill: '#000000', alpha: style.surface === 'metal' ? 0.4 : 0.16 };
+    // `open`: on the game itself, which a screen darkens.
+    const empty = node.open ? { fill: '#ffffff', alpha: 0.34 } : { glass: { fill: p.ink, alpha: 0.3 }, paper: { fill: p.ink, alpha: 0.2 }, metal: { fill: p.unlit } }[style.surface];
     out.stars = Array.from({ length: node.all }, (_, i) => {
       const d = moved(STAR, (x, y) => [x * k + i * each, y * k + (h - 24 * k) / 2]);
       const edge = style.surface === 'paper' ? [{ d, stroke: p.ink, width: 1.4 * u }] : style.surface === 'metal' ? [{ d, stroke: '#1a212b', width: u, alpha: 0.7 }] : [];
@@ -41,9 +44,10 @@ export function shapesOf(node, { style, p, unit: u }) {
   }
   if (node.kind === 'dial') Object.assign(out, dial(style, p, w, h, u, node.half));
   if (node.kind === 'ring') {
-    const r = Math.min(w, h) / 2 - 5 * u;
-    out.ring = { r, width: 7 * u, under: style.surface === 'paper' ? blend(p.panel, p.ink, 0.22) : '#ffffff', full: p.accent, mark: '#ffcf33' };
-    out.back = [{ d: circle(w / 2, h / 2, r), stroke: out.ring.under, width: out.ring.width, alpha: style.surface === 'paper' ? 1 : 0.24 }];
+    const { surface } = style;
+    const inset = { glass: 7, paper: 14, metal: 10.5 }[surface] * u;
+    out.ring = { line: padEdge(style, w, h, u, { way: node.way, inset }), width: (surface === 'glass' ? 6 : 7) * u, full: p.accent, mark: surface === 'paper' ? '#f0a800' : '#ffcf33' };
+    out.back = [{ d: poly(out.ring.line, true), stroke: surface === 'paper' ? p.dark : '#ffffff', width: out.ring.width, alpha: 0.22 }];
   }
   if (node.kind === 'switch') out.back = switchShapes(style, p, w, Math.min(h, 30 * u), u, node.on).map((shape) => lower(shape, (h - Math.min(h, 30 * u)) / 2));
   if (node.kind === 'knob') out.back = [{ d: circle(w / 2, h / 2, w / 2 - 1), fill: style.surface === 'glass' ? p.ink : p.accent, alpha: 0.95 }, { d: circle(w / 2, h / 2, w / 2 - 2), stroke: '#000000', width: 2 * u, alpha: 0.35 }];
@@ -79,7 +83,7 @@ function dial(style, p, w, h, u, half) {
       { d: face, stroke: '#1a212b', width: 0.9 * u, alpha: 0.6 },
     ],
     // Round a number in the middle, only the end of the needle is seen.
-    needle: half ? [{ d: poly([[cx - 2.6 * u, cy - r * 0.5], [cx + 2.6 * u, cy - r * 0.5], [cx + 1 * u, cy - r * 0.9], [cx - 1 * u, cy - r * 0.9]]), fill: p.accent }] : [{ d: poly([[cx - 1.7 * u, cy + r * 0.16], [cx + 1.7 * u, cy + r * 0.16], [cx + 0.7 * u, cy - r * 0.76], [cx - 0.7 * u, cy - r * 0.76]]), fill: p.accent }, { d: circle(cx, cy, r * 0.1), fill: '#161c25' }],
+    needle: half ? [{ d: poly([[cx - 2.8 * u, cy - r * 0.62], [cx + 2.8 * u, cy - r * 0.62], [cx + 1 * u, cy - r * 0.9], [cx - 1 * u, cy - r * 0.9]]), fill: p.accent }] : [{ d: poly([[cx - 1.7 * u, cy + r * 0.16], [cx + 1.7 * u, cy + r * 0.16], [cx + 0.7 * u, cy - r * 0.76], [cx - 0.7 * u, cy - r * 0.76]]), fill: p.accent }, { d: circle(cx, cy, r * 0.1), fill: '#161c25' }],
   };
 }
 
@@ -91,12 +95,12 @@ export const iconOf = (node, style, colour) => iconShape(style, node.name, Math.
  */
 export function inkOf(node, skins, { style, p }, on = false) {
   const box = skins.at(-1);
-  if (!box || ['bright', 'goldBright'].includes(node.ink)) return { colour: node.ink === 'goldBright' ? '#ffd75e' : '#ffffff', on: [], halo: '#06080e' };
+  if (!box || node.ink === 'bright' || node.ink === 'goldBright') return { colour: node.ink === 'goldBright' ? '#ffd75e' : '#ffffff', on: [], halo: '#06080e' };
   const skinned = skinOf(box);
   const [name, grounds] = inkOn(style, p, skinned, on || Boolean(box.on));
   const base = p[name];
   if (box.off) return { colour: readable(blend(base, grounds[0], 0.35), grounds, base), on: grounds };
   if (skinned === 'main') return { colour: base, on: grounds };
-  const wish = { dim: blend(base, grounds[0], 0.28), accentInk: p.accent, goldInk: '#e0a000' }[node.ink];
+  const wish = node.tone ?? { dim: blend(base, grounds[0], 0.28), accentInk: p.accent, goldInk: '#ffc93c' }[node.ink];
   return { colour: wish ? readable(wish, grounds, base) : base, on: grounds };
 }

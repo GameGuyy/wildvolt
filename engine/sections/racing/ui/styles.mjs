@@ -45,7 +45,7 @@ export const STYLES = {
       playing: {
         place: 'top', lap: { beside: 'place' }, clock: { beside: 'lap' }, map: 'top_left', pause: 'top_right',
         speed: { under: 'pause' }, nitro_bar: { under: 'speed' }, steering: 'bottom_left', buttons: 'bottom_right',
-        tall: { place: 'top_left', lap: { beside: 'place' }, clock: { under: 'lap' }, map: { under: 'place' } },
+        tall: { place: 'top_left', lap: { under: 'place' }, clock: { under: 'lap' }, map: { beside: 'pause' } },
       },
     },
   },

@@ -17,7 +17,7 @@ const WAYS = {
   ']motion:snap': 0,
   '[motion:slide': 0,
   slide: {
-    ms: 520, gap: 60, easing: 'cubic-bezier(.16,1,.3,1)', from: ([x, y]) => `translate(${x * 180}px,${y * 180}px)`,
+    ms: 280, gap: 30, easing: 'cubic-bezier(.16,1,.3,1)', from: ([x, y]) => `translate(${x * 60}px,${y * 60}px)`,
     said: ['translateX(-70px)', 'none', 'translateX(70px)'], counted: ['translateY(-60px)', 'none', 'translateY(60px)'],
   },
   ']motion:slide': 0,
@@ -36,16 +36,17 @@ const WAYS = {
 };
 const STILL = ['none', 'none', 'none'];
 /**
- * Lets the parts of a screen come in: [{ el, box, tilt, held }]. `tilt` is how a part stands for good. What a thumb holds
- * never moves: the game measures where it is, and the thumb is there already.
+ * Lets the parts of a screen come in: [{ el, box, tilt, held, after }]. `tilt` is how a part stands for good, `after`
+ * the seconds that it waits; until it is seen it takes no touch. What a thumb holds never moves: the game measures
+ * where it is, and the thumb is there already.
  */
 export function comeIn(motion, parts, wide, high) {
   const way = WAYS[motion];
   if (!way) return;
-  parts.forEach(({ el, box, tilt, held }, i) => {
+  parts.forEach(({ el, box, tilt, held, after = 0 }, i) => {
     const rest = tilt ? ` rotate(${tilt}deg)` : '';
     const from = held ? 'none' : way.from(side(box, wide, high));
-    el.animate?.([{ opacity: 0, transform: (from === 'none' ? '' : from) + rest || 'none' }, { opacity: 1, offset: 0.4 }, { opacity: 1, transform: rest || 'none' }], { duration: way.ms, delay: i * way.gap, easing: way.easing, fill: 'backwards' });
+    el.animate?.([{ opacity: 0, pointerEvents: 'none', transform: (from === 'none' ? '' : from) + rest || 'none' }, { opacity: 1, offset: 0.4 }, { opacity: 1, transform: rest || 'none' }], { duration: way.ms, delay: after ? after * 1000 : i * way.gap, easing: way.easing, fill: 'backwards' });
   });
 }
 
@@ -60,5 +61,5 @@ export function countDown(el, motion) {
   const [from, still, to] = WAYS[motion]?.counted ?? STILL;
   el.animate([{ opacity: 0, transform: from, easing: motion === 'bounce' ? 'cubic-bezier(.3,1.75,.5,1)' : 'ease-out' }, { opacity: 1, transform: still, offset: 0.24 }, { opacity: 1, transform: still, offset: 0.7 }, { opacity: 0, transform: to }], { duration: 900 });
 }
-/** A line that stays for `ms`. */
-export const stay = (el, ms) => { el.animate([{ opacity: 0 }, { opacity: 1, offset: 0.06 }, { opacity: 1, offset: 0.92 }, { opacity: 0 }], { duration: ms }); };
+/** A line that stays for `ms`, or until its animation is taken away. */
+export const stay = (el, ms) => { el.animate(ms === Infinity ? [{ opacity: 0 }, { opacity: 1 }] : [{ opacity: 0 }, { opacity: 1, offset: 0.06 }, { opacity: 1, offset: 0.92 }, { opacity: 0 }], ms === Infinity ? { duration: 250, fill: 'both' } : { duration: ms }); };

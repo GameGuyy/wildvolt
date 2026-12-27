@@ -27,7 +27,7 @@ export function uiOf(blocks, styles, screens, reportIn) {
   const block = onlyBlock(blocks, 'style', reportIn);
   const report = (line, text, level) => reportIn(block.file, line, text, level);
   const style = wholeStyle(fillOrUsual(block, styleFields(styles), report), styles);
-  if (block) for (const text of styleNotes(style)) report(block.lines.panel_see ?? block.line, text, 'note');
+  if (block) for (const { about, text } of styleNotes(style)) report(block.lines[about] ?? block.line, text, 'note');
   const base = styles[style.base].screens;
   const seen = {};
   const whole = Object.fromEntries(Object.keys(screens).map((name) => {

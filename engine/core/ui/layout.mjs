@@ -2,7 +2,7 @@
 // every box its place in points of the screen. The page and the kit use the same file, so a picture made by the kit
 // shows what the player will see.
 //
-// A box: { dir: 'row' | 'col' | 'over', kids, w, h, grow, pad, gap, align, justify, touch }. A text: { text, type, lines }.
+// A box: { dir: 'row' | 'col' | 'over', kids, w, h, grow, pad, gap, align, justify, touch }. A text: { text, type, lines, w or most }.
 // Sizes are for a phone held at 360 points; `unit` makes them larger or smaller for others.
 
 import { typeOf } from './style.mjs';
@@ -42,13 +42,13 @@ export class Layout {
 
   /** A text that has at most `most` points: broken into lines, then made smaller, and last cut short. */
   text(node, most) {
-    const look = node.look = typeOf(this.style, node.type ?? 'body');
-    const full = look.px * this.unit * (node.scale ?? 1);
+    const look = node.look = typeOf(this.style, node.type ?? 'body', node.ink === 'bright' || node.ink === 'goldBright');
+    const full = Math.max(SMALLEST, look.px * this.unit * (node.scale ?? 1));
     const said = String(node.sample ?? node.text ?? '');
     const text = look.caps ? said.toUpperCase() : said;
     const lines = node.lines ?? 1;
-    const room = node.w ? node.w * this.unit : most;
-    const least = Math.min(full, Math.max(SMALLEST, full * (node.least ?? 0.62)));
+    const room = node.w ? node.w * this.unit : Math.min(most, (node.most ?? Infinity) * this.unit);
+    const least = Math.max(SMALLEST, full * (node.least ?? 0.62));
     node.cut = false;
     for (let px = full; ; px = Math.max(least, px * 0.94)) {
       const broken = lines === 1 ? [text] : this.breakUp(node, text, room, px);
@@ -69,14 +69,16 @@ export class Layout {
       }
     }
     // A text that changes while it is seen has room for its sample, and shows what it says now.
+    let held = node.said;
     if (node.sample !== undefined) {
+      if (lines === 1) held = [text];
       const now = look.caps ? String(node.text ?? '').toUpperCase() : String(node.text ?? '');
       const high = node.said.length;
       node.said = lines === 1 ? [now] : this.breakUp(node, now, room, node.px);
       while (node.said.length < high) node.said.push('');
     }
     node.said = node.said.map((line) => line.replaceAll(TOGETHER, ' ').replace(/ ·$/, ''));
-    const wide = Math.max(0, ...(node.sample !== undefined ? [text] : node.said).map((line) => this.widthOf(node, line, node.px)));
+    const wide = Math.max(0, ...(node.sample !== undefined ? held : node.said).map((line) => this.widthOf(node, line, node.px)));
     node.high = Math.round(node.px * (node.tight ? 0.92 : LINE));
     return [node.w ? node.w * this.unit : Math.min(room, Math.ceil(wide)), node.high * node.said.length];
   }
@@ -190,7 +192,7 @@ export class Layout {
 // ---- Parts on a screen ----
 
 const GAP = 8;
-const SCALE = { S: 0.8, M: 1, L: 1.28 };
+const SCALE = { S: 0.8, M: 1, L: 1.35 };
 const SMALLER = { L: 'M', M: 'S', S: 'S' };
 const colOf = (place) => (/left/.test(place) ? 0 : /right/.test(place) ? 1 : 0.5);
 const rowOf = (place) => (/top/.test(place) ? 0 : /bottom/.test(place) ? 1 : 0.5);
@@ -257,25 +259,31 @@ function homeOf(part, parts, given) {
 /**
  * Puts parts on a screen of `w` x `h`. A part is { name, place, size, node, make, held }: `make()` gives its tree at
  * the size M, `held` parts are under a thumb all the time and are placed first, clear of the edges. `safe` is what a notch
- * takes: [top, right, bottom, left].
+ * takes: [top, right, bottom, left]. `keep`: { box: [x, y, w, h] in parts of the screen }, what the player must see: parts
+ * stay off it as long as there is another way. `also` is a second name of a part, for others to hang on.
  * Parts that share a place stand in a column; a group that would lie on another moves towards the middle, and when there
  * is no room, it gets smaller. Gives { parts, unit, clashes }; every part then has a `box`.
  */
-export function placeParts(layout, given, { w, h, safe = [0, 0, 0, 0] }) {
+export function placeParts(layout, given, { w, h, safe = [0, 0, 0, 0], keep = null }) {
   const u = layout.unit;
   const edge = (i, least) => Math.max(least, safe[i]);
   const room = { t: edge(0, 10), r: edge(1, 14), b: edge(2, 12), l: edge(3, 14) };
   const parts = given.filter(({ place }) => place !== 'off').map((part) => ({ ...part, size: part.size ?? 'M' }));
+  for (const part of parts) {
+    const host = parts.find(({ also }) => also && also === nameIn(part.place));
+    if (host) part.place = { [Object.keys(part.place)[0]]: host.name };
+  }
   for (const part of parts) if (!stands(part.place, part, parts)) part.place = homeOf(part, parts, given);
   const groups = new Map();
   for (const part of parts) if (typeof part.place === 'string') groups.set(part.place, [...(groups.get(part.place) ?? []), part]);
   // First what is held, then the corners, then the rest.
   const rank = ([place, list]) => (list.some(({ last }) => last) ? 9 : list.some(({ held }) => held) ? 0 : list.some(({ first }) => first) ? 1 : colOf(place) !== 0.5 ? 2 : 3);
   const order = [...groups].sort((a, b) => rank(a) - rank(b));
-  const done = [];
+  const done = keep ? [{ box: keep.box.map((v, i) => v * (i % 2 ? h : w)), names: [], keep: true }] : [];
   const clashes = [];
   const members = (list) => list.flatMap((part) => [part, ...members(parts.filter(({ place }) => typeof place === 'object' && Object.values(place)[0] === part.name))]);
   for (const [place, list] of order) {
+    let around = done;
     const [side, level] = [colOf(place), rowOf(place)];
     const all = members(list);
     const held = list.some((part) => part.held);
@@ -291,9 +299,10 @@ export function placeParts(layout, given, { w, h, safe = [0, 0, 0, 0] }) {
       const start = box[1];
       const clear = (up) => {
         box[1] = start;
-        for (let i = 0; i < done.length; i++) {
-          const hit = done.find((other) => overlap(box, other.box, 5));
+        for (let i = 0; i < around.length; i++) {
+          const hit = around.find((other) => overlap(box, other.box, 5));
           if (!hit) break;
+          if (hit.keep && held) return NaN; // a thumb does not reach over the car: rather smaller
           box[1] = up ? hit.box[1] - 6 - th : hit.box[1] + hit.box[3] + 6;
         }
         return box[1];
@@ -301,21 +310,37 @@ export function placeParts(layout, given, { w, h, safe = [0, 0, 0, 0] }) {
       const ways = (level === 0 ? [false] : level === 1 ? [true] : [true, false]).map(clear)
         .filter((y) => y >= room.t - 0.5 && y + th <= h - room.b + 0.5).sort((a, b) => Math.abs(a - start) - Math.abs(b - start));
       box[1] = ways[0] ?? start;
-      const fits = ways.length > 0 && !done.some((other) => overlap(box, other.box)) && box[0] >= l - 0.5 && tw <= w - l - r + 0.5;
+      const fits = ways.length > 0 && !around.some((other) => overlap(box, other.box)) && box[0] >= l - 0.5 && tw <= w - l - r + 0.5;
       const smaller = all.filter((part) => part.size !== 'S' && !part.fixed);
       if (!fits && smaller.length && tries < 8) {
         const largest = smaller.sort((a, b) => 'SML'.indexOf(b.size) - 'SML'.indexOf(a.size))[0].size;
         for (const part of all) if (part.size === largest && !part.fixed) { part.shrunk ??= part.size; part.size = SMALLER[part.size]; }
         continue;
       }
-      if (!fits) clashes.push({ parts: all.map(({ name }) => name), with: done.filter((other) => overlap(box, other.box)).flatMap(({ names }) => names) });
+      if (!fits && around.some((one) => one.keep)) { // there is no room beside it: then over it
+        around = done.filter((one) => !one.keep);
+        for (const part of all) if (part.shrunk) { part.size = part.shrunk; part.shrunk = undefined; }
+        tries = -1;
+        continue;
+      }
+      if (!fits) clashes.push({ parts: all.map(({ name }) => name), with: around.filter((other) => overlap(box, other.box)).flatMap(({ names }) => names) });
       layout.put(tree, ...box.map((v) => Math.round(v)));
       done.push({ box, names: all.map(({ name }) => name) });
       break;
     }
   }
   for (const part of parts) part.box = part.node?.box;
-  return { parts, unit: u, clashes, taken: done.map(({ box }) => box) };
+  return { parts, unit: u, clashes, taken: done.filter((one) => !one.keep).map(({ box }) => box) };
+}
+
+/** How far down a box of `w` x `h` must stand to be clear of `boxes`: from `y`, or lower. */
+export function clearOf(boxes, [x, y, w, h]) {
+  for (let i = 0; i <= boxes.length; i++) {
+    const hit = boxes.find((other) => overlap([x, y, w, h], other, 6));
+    if (!hit) break;
+    y = hit[1] + hit[3] + 8;
+  }
+  return y;
 }
 
 /**
