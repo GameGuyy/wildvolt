@@ -149,7 +149,7 @@ export class Stage {
     drawProps(gl, programs.prop.program, this.props, world.placed, view, camera.eye, keep.reach, scene.views, stats);
     drawGround(gl, programs, world.parts, air, world.place.paved, view, stats);
     drawSky(gl, programs, this.sky, this.farTone, keep.far, stats);
-    glowCars(effects, this.garage, scene.views, camera.eye, air.night);
+    if (keep.shine) glowCars(effects, this.garage, scene.views, camera.eye, air.night);
     effects.drawGround(gl, programs, stats);
     if (keep.shine && air.night > 0.2) {
       gl.blendFunc(gl.ONE, gl.ONE);
