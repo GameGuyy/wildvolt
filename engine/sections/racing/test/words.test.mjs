@@ -182,7 +182,11 @@ test('names and words in Hindi, Persian and with joined emoji are taken, counted
   assert.equal(named.game.title, 'राजा की रफ़्तार ❤\ufe0f\u200d🔥');
   assert.deepEqual(section.screens(named.game, files).findings, []);
   assert.equal(titleIn('می\u200cروم \u202eabc\u200b', ''), 'می\u200cروم abc');
-  for (const bad of ['a\u202eb', '\u200dab', 'a\u200bb', 'a\u200d\u202e']) assert.match(said(`words { race: "${bad}" }`)[0], /cannot be seen/, JSON.stringify(bad));
+  const england = '\u{1f3f4}\u{e0067}\u{e0062}\u{e0065}\u{e006e}\u{e0067}\u{e007f}';
+  assert.deepEqual(said(`words { made_by: "${england} Raj" }`).filter((line) => /cannot be seen/.test(line)), []);
+  assert.match(said('words { made_by: "" }')[0], /made_by has no letters\. Write at least one, or take the line out to show nothing\.$/);
+  assert.match(said(`words { made_by: "${'x'.repeat(60)}" }`)[0], /so the game shows nothing there\. Write a shorter one\.$/);
+  for (const bad of ['a\u{e0067}b', 'a\u202eb', '\u200dab', 'a\u200bb', 'a\u200d\u202e']) assert.match(said(`words { race: "${bad}" }`)[0], /cannot be seen/, JSON.stringify(bad));
   // A sign over or under another takes no room of its own.
   const { text: font } = fontsFor(game.style);
   assert.equal(widthOf(font, 'कि'), widthOf(font, 'क'));

@@ -80,6 +80,8 @@ async function fingers(page) {
       await send('touchStart');
     },
     async move(id, dx) { const [x, y] = down.get(id); down.set(id, [x + dx, y]); await send('touchMove'); },
+    /** Only this finger goes up; the others stay. */
+    async up(id) { const [x, y] = down.get(id); down.delete(id); await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [{ id, x, y }] }); },
     async lift(id) { down.delete(id); await send(down.size ? 'touchMove' : 'touchEnd'); if (down.size) await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [...down].map(([n, [x, y]]) => ({ id: n, x, y })) }); },
   };
 }
@@ -641,14 +643,42 @@ describe('racing page', { concurrency: 4 }, () => {
   test('a finger that is pulled away from the pause button does not pause', async (t) => {
     const page = await open(t);
     await race(page);
+    await page.waitForFunction(() => !document.querySelector('#pause').getAnimations({ subtree: true }).length); // it has come in
     const hand = await fingers(page);
+    await page.evaluate(() => document.querySelector('#pause').addEventListener('pointerdown', () => { window.pressed = true; }));
     await hand.press(3, '#pause');
     await hand.move(3, -90);
     await hand.lift(3);
     await page.waitForTimeout(120);
+    assert.ok(await page.evaluate(() => window.pressed), 'the finger was on it');
     assert.equal(await page.evaluate(() => window.wvr.at), 'race');
     await page.tap('#pause');
     assert.equal(await page.evaluate(() => window.wvr.at), 'paused');
+  });
+
+  test('a thumb that lands during a press on pause does not take the press away', async (t) => {
+    const page = await open(t);
+    await race(page);
+    await page.waitForFunction(() => !document.querySelector('#pause').getAnimations({ subtree: true }).length); // it has come in
+    const hand = await fingers(page);
+    await hand.press(3, '#pause');
+    await hand.press(4, '#right');
+    // The finger on pause goes up first, while the thumb stays.
+    await hand.up(3);
+    await page.waitForFunction(() => window.wvr.at === 'paused', null, { timeout: 3000 });
+  });
+
+  test('starts in a browser that cannot count letters, with sounds as loud as the game says', async (t) => {
+    const of = compile([...files, { name: 'mine.wv', text: 'sound { volume: 0 }' }]).game;
+    const page = await open(t, { of, name: 'quiet', init: () => { delete Intl.Segmenter; } });
+    const sound = () => page.evaluate(() => window.wvr.hooks.sound.effects.gain.value);
+    assert.equal(await sound(), 0);
+    await page.tap('#openSettings');
+    await page.tap('[data-press="turn:sound"]');
+    await page.waitForFunction(() => window.wvr.hooks.sound.effects.gain.value > 0.9);
+    await page.reload();
+    await page.waitForFunction(() => window.wvr?.ready, null, { timeout: 30000 });
+    assert.equal(await page.evaluate(() => window.wvr.hooks.progress.settings.sound), true, 'the phone keeps what was chosen');
   });
 
   test('a phone test that is stopped says so and leads back to the garage', async (t) => {

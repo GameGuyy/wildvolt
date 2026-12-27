@@ -268,11 +268,11 @@ export class Life {
     addEventListener('keydown', (e) => { if (state.at === 'title' && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); this.touch(); } });
     // Browsers drop a click that comes right after a swipe, so lifting the finger counts too.
     // One that was pulled away from the button is taken back.
-    let from = null;
+    let from = null; // the finger on pause; others may come and go meanwhile
     const onPause = ({ target }) => target.closest('#pause');
-    $('hud').addEventListener('pointerdown', (e) => { from = onPause(e) && [e.clientX, e.clientY]; });
+    $('hud').addEventListener('pointerdown', (e) => { if (onPause(e)) from = [e.clientX, e.clientY, e.pointerId]; });
     const pressed = (e) => {
-      if (!onPause(e) || (e.type === 'pointerup' && !(from && Math.hypot(e.clientX - from[0], e.clientY - from[1]) < TOUCH / 2))) return;
+      if (!onPause(e) || (e.type === 'pointerup' && !(from?.[2] === e.pointerId && Math.hypot(e.clientX - from[0], e.clientY - from[1]) < TOUCH / 2))) return;
       sound.play('click');
       this.stop();
     };

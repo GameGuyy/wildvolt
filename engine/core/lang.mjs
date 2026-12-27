@@ -7,11 +7,14 @@ const LIMITS = { files: 40, fileBytes: 200_000, name: 40, problems: 40, problem:
 /** What may stand in words for the player in braces: {n} or {nitro:small}. */
 const HOLE = /\{(\w+)(:small)?\}/g;
 const holesIn = (said) => [...new Set([...said.matchAll(HOLE)].map(([hole]) => hole.replace(':small', '')))];
-const letters = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
-/** How many letters words have, as a person counts them. What is put in counts as three. */
-const lettersOf = (said) => [...letters.segment(said.replace(HOLE, '000'))].length;
-/** Two signs that cannot be seen belong to some words: they join, or keep apart, the letters of Persian and Hindi and the parts of an emoji. */
-const JOINERS = /(?<=[^\s\p{C}])[\u200c\u200d](?!\p{C})/gu;
+let letters;
+/** How many letters words have, as a person counts them. What is put in counts as three. Only the kit counts, so a page needs no `Segmenter`. */
+const lettersOf = (said) => [...(letters ??= new Intl.Segmenter(undefined, { granularity: 'grapheme' })).segment(said.replace(HOLE, '000'))].length;
+/**
+ * Two signs that cannot be seen belong to some words: they join, or keep apart, the letters of Persian and Hindi and the parts
+ * of an emoji. Others say after a black flag whose it is, such as England's.
+ */
+const JOINERS = /(?<=[^\s\p{C}])[\u200c\u200d](?!\p{C})|(?<=\u{1f3f4})[\u{e0020}-\u{e007e}]+\u{e007f}/gu;
 const unseen = (said) => /\p{C}/u.test(said.replace(JOINERS, ''));
 
 // ---- Rules for a value. `usual` is the value when the line is left out; without one the line is needed. ----
@@ -326,7 +329,7 @@ export class Reader {
     while (first.type === 'word' && this.now.type === 'word' && this.now.line === first.line && !isMark(this.after, ':')) more.push(this.take().value);
     if (more.length) return wrong(`Put quotes round the words, as in ${key}: ${quote([first.value, ...more].join(' '))}.`);
     const text = first.value.trim();
-    if (!text) return wrong(`${key} has no letters. Write at least one, or take the line out for ${quote(usual)}.`);
+    if (!text) return wrong(`${key} has no letters. Write at least one, or take the line out ${usual ? `for ${quote(usual)}` : 'to show nothing'}.`);
     if (unseen(text)) return wrong(`${key} holds letters that cannot be seen. Type it again.`);
     const odd = holesIn(text).find((hole) => !holes.includes(hole));
     if (odd) return wrong(`${key} cannot hold ${cut(odd)}. ${holes.length ? `It can hold ${holes.join(' and ')}.` : 'Write it without { and }.'}`);
@@ -337,7 +340,7 @@ export class Reader {
       if (left.length) this.report(first.line, `${key} leaves out ${left.join(' and ')}, so the player does not read ${left.length > 1 ? 'those' : 'that'}. The usual words are ${quote(usual)}.`, 'note');
       return text;
     }
-    this.report(first.line, `${key} has room for ${most} letters and ${quote(longest)} has ${lettersOf(longest)}, so the game says ${quote(usual)}. Write a shorter one.`, 'warn');
+    this.report(first.line, `${key} has room for ${most} letters and ${quote(longest)} has ${lettersOf(longest)}, so the game ${usual ? `says ${quote(usual)}` : 'shows nothing there'}. Write a shorter one.`, 'warn');
     return usual;
   }
 
