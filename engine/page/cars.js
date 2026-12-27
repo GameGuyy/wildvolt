@@ -3,7 +3,7 @@
 
 import { FRAME, changing, light, makeMesh, makePicture, send, startPrograms, useTexture } from './gl.js';
 import { SHAPE_PARTS } from './shape.js';
-import { carShape, paintPicture, wheelShape, wheelsOf } from './carshape.js';
+import { carShape, lampsOf, paintPicture, wheelShape, wheelsOf } from './carshape.js';
 
 const MIRROR = `
 uniform mediump sampler2D uReflect;
@@ -56,24 +56,44 @@ void main() {
   vec3 n = normalize(vNormal);
   vec3 v = normalize(vToEye);
   float facing = max(dot(n, v), 0.);
-  float painted = step(.75, vLook.x);
-  vec3 marks = texture(uDetail, vUv).rgb * painted;
-  // Paint is deeper where it turns away.
-  vec3 paint = mix(uPaint, uStripe, marks.g);
-  paint = mix(paint, vec3(.88), marks.b);
-  paint *= mix(.62, 1.12, facing);
-  vec3 base = painted > .5 ? paint : vLook.x > .25 ? uTrim + .006 : vec3(vLook.y * vLook.y);
-  base *= 1. - marks.r * .82;
+  mediump vec3 marks = texture(uDetail, vUv).rgb;
+  float back = step(.75, vLook.z), shine = vLook.w;
+  float lens = 0., hot = 0., glass = 0.;
+  vec3 paint = uPaint, base;
+  if (vLook.x > .15) {
+    if (vLook.x < .4) { // glass between black frames and painted pillars
+      glass = smoothstep(.6, .9, marks.r);
+      base = paint * smoothstep(.4, .1, marks.r);
+      shine = max(glass, 1. - smoothstep(.1, .4, marks.r));
+    } else if (vLook.x < .75) base = uTrim + .006;
+    else if (vLook.z > .2) { // the nose or the tail
+      lens = marks.r;
+      hot = marks.r * marks.b;
+      base = mix(paint, vec3(.012), max(lens, marks.g));
+      base = mix(base, vec3(.62), marks.b * (1. - marks.r));
+      base += lens * mix(vec3(.05, .055, .06), vec3(.10, .003, .004), back);
+      shine *= 1. - max(marks.g, back * lens) * .9;
+    } else {
+      paint = mix(paint, uStripe, marks.g);
+      base = mix(paint * (1. - marks.r * .85), vec3(.88), marks.b);
+      shine *= 1. - marks.r;
+    }
+    // Paint is deeper where it turns away.
+    base *= mix(.62, 1.12, facing);
+  } else {
+    base = vec3(vLook.y * vLook.y);
+    if (vLook.z > .2) { lens = 1.; hot = smoothstep(.62, .12, dot(vUv, vUv)); }
+  }
   float sun = max(dot(n, uSun.xyz), 0.);
   vec3 c = base * (vLight + uSunCol.rgb * sun) * vShade;
 
   vec3 r = reflect(-v, n);
   float edge = 1. - facing;
   edge *= edge;
-  float shine = vLook.w * (1. - marks.r);
-  float strength = (.075 + .20 * edge + .62 * edge * edge) * shine;
-  strength = vLook.x < .25 && vLook.y > .5 ? shine * .55 : strength; // bare metal
-  vec3 seen = mirror(r, 1.);
+  float strength = (.05 + .20 * edge + .66 * edge * edge) * shine;
+  strength = vLook.x < .15 && vLook.y > .5 ? shine * .5 : strength; // bare metal
+  strength += glass * (.09 + .3 * edge + marks.b * .45) + lens * .10;
+  vec3 seen = mirror(r, 1. - glass);
   c = c * (1. - strength * .6) + seen * strength * mix(.45, 1., vShade) * 1.25;
   float glint = max(dot(r, uSun.xyz), 0.);
   glint *= glint; glint *= glint; glint *= glint; glint *= glint;
@@ -81,12 +101,10 @@ void main() {
   glint *= glint; glint *= glint; glint *= glint; glint *= glint;
   c += uSunCol.rgb * (glint * 3.4 + wide * .16 * base) * shine * vShade;
 
-  // Lamps.
-  float back = step(.75, vLook.z);
-  float front = step(.2, vLook.z) - back;
-  c += front * mix(vec3(.25), vec3(2.2, 2.3, 2.5), uState.y) * (.35 + .65 * facing);
-  float hot = .55 + uState.y * .35 + uState.x * 2.4;
-  c += back * (vec3(1.7, .03, .02) * hot + vec3(.0, .09, .03) * max(hot - .8, 0.)) * (.5 + .5 * facing);
+  // In front the eyes of a lamp shine. At the back a thin line does, and the whole glass when braking.
+  vec3 ahead = hot * mix(vec3(.75, .78, .8), vec3(2.6, 2.7, 2.9), uState.y) + lens * uState.y * vec3(.16, .17, .19);
+  vec3 behind = hot * vec3(1.7, .045, .025) * (.62 + uState.y * .38) + (lens * vec3(2.6, .10, .05) + hot * vec3(.6, .7, .45)) * uState.x;
+  c += mix(ahead, behind, back) * (.55 + .45 * facing);
   c = mix(c, vec3(1.6), uState.w);
   outColor = vec4(show(mix(c, vHaze.rgb, vHaze.a)), 1.);
 }`;
@@ -103,7 +121,7 @@ out vec3 vNormal, vToEye;
 out mediump vec4 vHaze, vTint;
 out mediump vec3 vLight;
 out mediump vec2 vLook;
-out vec2 vFace;
+out vec3 vFace;
 void main() {
   vec3 ahead = cross(aUp.xyz, aAxle.xyz);
   float c = cos(aAxle.w), s = sin(aAxle.w);
@@ -112,9 +130,9 @@ void main() {
   vec3 p = aPos.xyz + aAxle.xyz * q.x * aPos.w + (aUp.xyz * q.y + ahead * q.z) * aUp.w;
   vNormal = aAxle.xyz * m.x + aUp.xyz * m.y + ahead * m.z;
   vToEye = uEye.xyz - p;
-  vFace = aAt.yz;
+  vFace = vec3(aAt.yz, floor(aTint.a));
   vLook = aLook.xy;
-  vTint = aTint;
+  vTint = vec4(aTint.rgb, fract(aTint.a) * 1.1);
   vHaze = hazeAt(p);
   vLight = mix(uGnd.rgb, uAmb.rgb, vNormal.y * .5 + .5) * mix(.35, 1., smoothstep(-1., .6, q.y));
   gl_Position = uView * vec4(p, 1.);
@@ -125,24 +143,32 @@ in vec3 vNormal, vToEye;
 in mediump vec4 vHaze, vTint;
 in mediump vec3 vLight;
 in mediump vec2 vLook;
-in vec2 vFace;
+in vec3 vFace;
 out mediump vec4 outColor;
 void main() {
   vec3 n = normalize(vNormal);
   vec3 v = normalize(vToEye);
   vec3 lit = vLight + uSunCol.rgb * max(dot(n, uSun.xyz), 0.);
-  vec3 c = vec3(.012) * lit;
+  float r = length(vFace.xy);
+  // The tyre: a raised ring on its side.
+  vec3 c = vec3(.011 + .016 * smoothstep(.03, .0, abs(r - .86))) * lit;
   if (vLook.x > .5) {
-    // Five double spokes, smeared into a disc when the wheel spins.
-    float r = length(vFace);
-    float a = atan(vFace.y, vFace.x) * 5.;
-    float spoke = smoothstep(.05, .30, cos(a) - .15 + r * .1) * (1. - smoothstep(.80, .98, cos(a)) * step(.28, r));
-    spoke = mix(spoke, .42, vTint.a);
-    float rim = max(smoothstep(.60, .64, r), smoothstep(.24, .20, r));
+    // Spokes over a brake disc, smeared together when the wheel spins.
+    float part = 6.2832 / vFace.z;
+    float a = abs(mod(atan(vFace.y, vFace.x), part) - part * .5) * r;
+    float wide = .045 + .035 * r;
+    float soft = fwidth(r) + .012;
+    float fork = abs(a - max(r - .25, 0.) * .16);
+    float spoke = smoothstep(wide + soft, wide - soft, fork);
+    float round = 1. - fork / wide * .55;
+    spoke = mix(spoke, .38, vTint.a);
+    round = mix(round, .75, vTint.a);
+    float rim = max(smoothstep(.585, .585 + soft, r), smoothstep(.17 + soft, .17, r));
     float metal = max(spoke, rim);
-    vec3 disc = vec3(.05, .05, .055) * (.6 + .4 * step(r, .52));
-    c = mix(disc, vTint.rgb, metal) * lit;
-    c += mirror(reflect(-v, n), 2.5) * metal * .22;
+    float lip = smoothstep(.05, .0, abs(r - .66)) + smoothstep(.05, .0, abs(r - .15));
+    vec3 disc = mix(vec3(.014), vec3(.12, .115, .11), step(r, .47) * step(.2, r));
+    c = mix(disc * lit * .7, vTint.rgb * lit * (mix(round, 1., rim) * .75 + lip * .5), metal);
+    c += mirror(reflect(-v, n), 2.5) * metal * (.10 + .22 * lip);
   }
   outColor = vec4(show(mix(c, vHaze.rgb, vHaze.a)), 1.);
 }`;
@@ -155,16 +181,24 @@ const WHEEL_FLOATS = 16;
 const MOST_WHEELS = 40;
 const WHEEL_PARTS = [[4, 4, 'f'], [5, 4, 'f'], [6, 4, 'f'], [7, 4, 'f']];
 
+const SPOKES = { wedge: 5, coupe: 7, muscle: 5, rally: 6, hyper: 10, buggy: 8 };
+
+/** A stronger colour: bright light would wash paint out. */
+export function vivid(c) {
+  const grey = c[0] * 0.3 + c[1] * 0.59 + c[2] * 0.11;
+  return c.map((v) => Math.max(0, grey + (v - grey) * 1.16));
+}
+
 /** The meshes and pictures of one car. */
 export function makeCar(gl, car, number) {
   const rim = light(car.paint);
-  const grey = rim[0] + rim[1] + rim[2] > 1.6 ? 0.12 : 0.55; // dark rims on pale cars
+  const grey = rim[0] + rim[1] + rim[2] > 1.6 ? 0.09 : 0.36; // dark rims on pale cars
   return {
     near: makeMesh(gl, carShape(car, true).finish(0.78), SHAPE_PARTS),
     far: makeMesh(gl, carShape(car, false).finish(0.6), SHAPE_PARTS),
     picture: makePicture(gl, paintPicture(car, number), { wrap: 'none', sharp: 2 }),
-    wheels: wheelsOf(car),
-    paint: light(car.paint), trim: light(car.trim),
+    wheels: wheelsOf(car), spokes: SPOKES[car.body] ?? 5, lamps: lampsOf(car),
+    paint: vivid(light(car.paint)), trim: light(car.trim),
     stripe: car.stripe && car.stripe !== 'none' ? light(car.stripe) : null,
     rim: [grey, grey, grey * 1.04],
   };
@@ -245,6 +279,45 @@ function addWheels(kind, car, view) {
     data[n + 3] = w.wide;
     data[n + 7] = (view.spin / w.radius) * side;
     data[n + 11] = w.radius;
-    data[n + 15] = view.blur;
+    data[n + 15] = car.spokes + Math.min(view.blur, 1) * 0.9; // two numbers in one
   }
 }
+
+/**
+ * The glow of the lamps, seen from before or behind the car they belong to. It
+ * grows with distance, so that a rival far ahead is still two red lamps.
+ */
+export function glowCars(effects, garage, views, eye, night) {
+  for (let i = 0; i < views.length; i++) {
+    const view = views[i];
+    if (!view.shown || view.far > 420) continue;
+    const { pos, right, up, forward, far } = view;
+    const { nose, tail } = garage[view.car].lamps;
+    // From -1, right behind the car, to 1, right before it.
+    const facing = ((eye[0] - pos[0]) * forward[0] + (eye[1] - pos[1]) * forward[1] + (eye[2] - pos[2]) * forward[2]) / Math.max(far, 1);
+    const ahead = facing > 0;
+    const [x, y, z, wide] = ahead ? nose : tail;
+    const seen = Math.min(1, Math.max(0, Math.abs(facing) * 1.7 - 0.35));
+    const power = seen * (ahead ? 0.06 + view.lamps * 0.4 : 0.05 + view.lamps * 0.2 + view.brake * 0.6);
+    if (power < 0.02) continue;
+    const size = (ahead ? 0.2 + view.lamps * 0.16 : 0.13 + view.brake * 0.12) * (1 + night * 0.35) * (1 + far * 0.005);
+    const near = 0.3 / Math.max(far, 1); // clear of the body
+    // Upright before the eye.
+    for (let a = 0; a < 3; a++) {
+      const [b, c] = [(a + 1) % 3, (a + 2) % 3];
+      tall3[a] = right[b] * (pos[c] - eye[c]) - right[c] * (pos[b] - eye[b]);
+    }
+    const long = Math.hypot(tall3[0], tall3[1], tall3[2]) || 1;
+    for (let a = 0; a < 3; a++) tall3[a] /= long;
+    for (let side = -1; side < 2; side += 2) {
+      for (let a = 0; a < 3; a++) {
+        const lamp = pos[a] + right[a] * x * side + up[a] * y + forward[a] * z;
+        at3[a] = lamp + (eye[a] - lamp) * near;
+      }
+      if (ahead) effects.glow(at3, right, tall3, wide, size, 0.85 * power, 0.9 * power, power);
+      else effects.glow(at3, right, tall3, wide, size, power, 0.05 * power + view.brake * power * 0.12, 0.03 * power + view.brake * power * 0.06);
+    }
+  }
+}
+const at3 = [0, 0, 0];
+const tall3 = [0, 0, 0];

@@ -37,9 +37,13 @@ void main() {
     float wide = .16 + y * .84;
     float x = vAt.x / wide;
     k = max(1. - x * x, 0.) * smoothstep(0., .22, y) * (1. - y) * (1. - y) * 1.6;
-  } else { // a round glow
+  } else if (vKind < 2.5) { // a round glow
     k = max(1. - dot(vAt, vAt), 0.);
     k *= k;
+  } else { // a lamp: a bright middle in a wide soft light, longer than high
+    float far = length(vec2(max(abs(vAt.x) - vKind + 3., 0.) / (4. - vKind), vAt.y));
+    k = max(1. - far, 0.);
+    k = k * k * (.55 + k * k);
   }
   outColor = vTint * k;
 }`;
@@ -104,7 +108,13 @@ void main() {
   float r = dot(vAt, vAt);
   float k = max(1. - r, 0.);
   if (vKind < .5) k = k * k * (3. - 2. * k); // smoke
-  else if (vKind < 1.5) k = max(1. - abs(vAt.x), 0.) * (1. - vAt.y * vAt.y); // spark
+  else if (vKind < 1.5) { // spark: a hot round head with a glow, and a tail that thins out behind it
+    float y = max(vAt.y - .45, -(vAt.y - .45) * .38) / .55;
+    float head = max(1. - vAt.x * vAt.x - y * y, 0.);
+    k = head * head;
+    outColor = vec4(vTint.rgb * k * 1.3 + dot(vTint.rgb, vec3(.33)) * k * k * k * 1.1, 0.);
+    return;
+  }
   else { // flame, hot in the middle and thin at its end
     float y = vAt.y * .5 + .5;
     float x = abs(vAt.x) / (.12 + .88 * sqrt(y) * (1.2 - y * .35));
@@ -121,7 +131,7 @@ const AIR_VERTEX = `${FRAME}
 uniform vec3 uBox, uDrift, uTrail; // size of the box, way fallen, streak of one drop
 uniform vec4 uDrop; // width, brightness, kind, share of the streaks hidden near the middle
 uniform vec3 uAhead;
-out mediump float vAcross;
+out mediump vec3 vAt; // across, along, 1 for a flake
 out mediump float vLit;
 float hash(float n) { return fract(sin(n) * 43758.5453); }
 void main() {
@@ -138,18 +148,19 @@ void main() {
   vec3 wide = turn > .0001 ? across / turn : vec3(1., 0., 0.);
   if (uDrop.z > .5) { trail += vec3(0., uDrop.x * 2., 0.); }
   p += trail * (e - .5) + wide * side * uDrop.x * (.6 + seed.x * .8);
-  vAcross = side;
+  vAt = vec3(side, e * 2. - 1., uDrop.z);
   // Leave the middle of the view clear.
   float off = length(to - uAhead * dot(to, uAhead));
-  vLit = uDrop.y * smoothstep(.8, 2.5, far) * mix(1., smoothstep(2., 7., off), uDrop.w) * (1. - smoothstep(.36, .5, abs(dot(p - middle, uAhead)) / uBox.z));
+  vLit = uDrop.y * smoothstep(.8, 2.5 + uDrop.z * 3., far) * mix(1., smoothstep(2., 7., off), uDrop.w) * (1. - smoothstep(.36, .5, abs(dot(p - middle, uAhead)) / uBox.z));
   gl_Position = uView * vec4(p, 1.);
 }`;
 const AIR_FRAGMENT = `#version 300 es
 precision mediump float;
 uniform vec3 uTone;
-in float vAcross, vLit;
+in vec3 vAt;
+in float vLit;
 out vec4 outColor;
-void main() { float k = (1. - vAcross * vAcross) * vLit; outColor = vec4(uTone * k, k * .5); }`;
+void main() { float k = max(1. - vAt.x * vAt.x - vAt.y * vAt.y * vAt.z, 0.) * vLit; outColor = vec4(uTone * k, k * .5); }`;
 
 // Glow round lamps and signs, and their long mirror images on a wet road.
 const SHINE_VERTEX = `${FRAME}
@@ -204,6 +215,8 @@ export const startEffectPrograms = (gl) => startPrograms(gl, {
 const SPOTS = 40;
 const MARKS = 360;
 const PUFFS = 260;
+const LAMPS = 24;
+const FLAMES = 32;
 const FOURS = (n) => Array.from({ length: n }, (_, i) => [i, 4, 'f']);
 
 function squares(gl, most, parts) {
@@ -224,6 +237,8 @@ export class Effects {
     this.kinds = new Uint8Array(PUFFS);
     this.next = 0;
     this.nextMark = 0;
+    this.made = 0; // pieces of tyre mark so far
+    this.quiet = 0; // seconds since the last one
     this.drift = new Float32Array(3);
     this.rush = new Float32Array(3);
     this.fresh = 0;
@@ -231,17 +246,19 @@ export class Effects {
 
   /** Makes the buffers again after the picture was lost. */
   remake(gl) {
-    this.spots = squares(gl, SPOTS, 4);
+    this.spots = squares(gl, SPOTS + LAMPS, 4);
     this.marks = squares(gl, MARKS, 3);
-    this.puffs = squares(gl, PUFFS + 40, 3);
+    this.puffs = squares(gl, PUFFS + FLAMES, 3);
     this.empty = makeMesh(gl, { vertices: new Float32Array(3), indices: new Uint16Array(3) }, [[0, 3, 'f']]);
     this.fresh = 0;
+    this.lamps = 0;
   }
 
   clear() {
     this.life.fill(0);
     this.marks.data.fill(0);
     this.fresh = MARKS;
+    this.nextMark = this.made = 0;
   }
 
   begin() { this.spots.count = 0; this.puffs.count = 0; }
@@ -268,6 +285,8 @@ export class Effects {
     for (let i = 0; i < 3; i++) { d[n + i] = from[i]; d[n + 4 + i] = to[i]; d[n + 8 + i] = side[i]; }
     d[n + 3] = wide; d[n + 7] = time; d[n + 11] = dark;
     this.fresh++;
+    this.made = Math.min(MARKS, this.made + 1);
+    this.quiet = 0;
   }
 
   /** Kind 0 is smoke or dust, 1 a spark. Colours that hide nothing glow. */
@@ -283,6 +302,7 @@ export class Effects {
   /** A flame from (x, y, z) that ends `long` metres back along `ahead`. */
   flame(x, y, z, ahead, long, wide, r, g, b) {
     const p = this.puffs;
+    if (p.count >= PUFFS + FLAMES) return;
     const n = p.count++ * 12;
     const d = p.data;
     const h = long / 2;
@@ -291,7 +311,24 @@ export class Effects {
     d[n + 8] = ahead[0] * h; d[n + 9] = ahead[1] * h; d[n + 10] = ahead[2] * h; d[n + 11] = 2;
   }
 
+  /**
+   * The light round a lamp half `wide` metres wide, reaching `size` metres
+   * beyond it. `right` and `up` are the way it lies. Lasts for one picture, and
+   * is drawn with the spots, so it costs no call of its own.
+   */
+  glow(at, right, up, wide, size, r, g, b) {
+    const s = this.spots;
+    if (this.lamps >= LAMPS) return;
+    const n = (s.count + this.lamps++) * 16;
+    const d = s.data;
+    const long = wide + size;
+    for (let i = 0; i < 3; i++) { d[n + i] = at[i]; d[n + 4 + i] = right[i] * long; d[n + 8 + i] = up[i] * size; }
+    d[n + 3] = 3 + (wide / long) * 0.99;
+    d[n + 12] = r; d[n + 13] = g; d[n + 14] = b; d[n + 15] = 0;
+  }
+
   update(dt) {
+    this.quiet += dt;
     const l = this.life;
     const p = this.puffs;
     const d = p.data;
@@ -309,10 +346,13 @@ export class Effects {
       if (p.count >= PUFFS) continue;
       const n = p.count++ * 12;
       const fade = spark ? 1 - age * age : Math.min(1, age * 7) * (1 - age) * (1 - age * 0.4);
-      d[n] = l[o]; d[n + 1] = l[o + 1]; d[n + 2] = l[o + 2]; d[n + 3] = l[o + 6] + l[o + 7] * Math.sqrt(age);
+      d[n] = l[o]; d[n + 1] = l[o + 1]; d[n + 2] = l[o + 2]; d[n + 3] = spark ? l[o + 6] * 1.6 : l[o + 6] + l[o + 7] * Math.sqrt(age);
       const glow = l[o + 13] > 0 ? 1 : fade;
       d[n + 4] = l[o + 10] * glow; d[n + 5] = l[o + 11] * glow; d[n + 6] = l[o + 12] * glow; d[n + 7] = l[o + 13] * fade;
-      if (spark) { d[n + 8] = l[o + 3] * 0.022; d[n + 9] = l[o + 4] * 0.022; d[n + 10] = l[o + 5] * 0.022; }
+      if (spark) { // never shorter than it is wide
+        const long = 0.024 + (l[o + 6] * 2.4) / (Math.hypot(l[o + 3], l[o + 4], l[o + 5]) + 0.01);
+        for (let k = 0; k < 3; k++) d[n + 8 + k] = l[o + 3 + k] * long;
+      }
       d[n + 11] = spark ? 1 : 0;
     }
   }
@@ -326,9 +366,11 @@ export class Effects {
     gl.disable(gl.CULL_FACE);
     const m = this.marks;
     if (this.fresh) { send(gl, m, m.data.length); this.fresh = 0; }
-    this.square(gl, programs.mark, m, MARKS, stats);
-    send(gl, this.spots, this.spots.count * 16);
-    this.square(gl, programs.spot, this.spots, this.spots.count, stats);
+    if (this.quiet < 14) this.square(gl, programs.mark, m, this.made, stats); // they are gone after that
+    const spots = this.spots.count + this.lamps;
+    this.lamps = 0;
+    send(gl, this.spots, spots * 16);
+    this.square(gl, programs.spot, this.spots, spots, stats);
   }
 
   drawPuffs(gl, programs, stats) {
@@ -392,6 +434,6 @@ export class Effects {
 const RUSH = { count: 70, box: [26, 14, 50], fall: [0, 0, 0], stretch: 0.045, wide: 0.014, bright: 0.55, flake: false, clear: 1, tone: [1, 1, 1] };
 const WEATHER = {
   rain: { count: 420, box: [26, 14, 34], fall: [1.5, -22, 0], stretch: 0.021, wide: 0.011, bright: 0.42, flake: false, clear: 0.15, tone: [0.8, 0.88, 1] },
-  snow: { count: 380, box: [30, 16, 34], fall: [2.2, -3.4, 0.8], stretch: 0.0075, wide: 0.035, bright: 0.9, flake: true, clear: 0.15, tone: [1, 1, 1] },
+  snow: { count: 380, box: [30, 16, 34], fall: [2.2, -3.4, 0.8], stretch: 0.0032, wide: 0.05, bright: 1.0, flake: true, clear: 0.15, tone: [1, 1, 1] },
   dust: { count: 160, box: [40, 9, 44], fall: [9, 0.4, 3], stretch: 0.012, wide: 0.03, bright: 0.30, flake: true, clear: 0.4, tone: [1, 0.86, 0.62] },
 };

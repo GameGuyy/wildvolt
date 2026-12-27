@@ -2,10 +2,11 @@
 
 import { FRAME, changing, clamp, inSight, makeMesh, random, send, soft, startPrograms } from './gl.js';
 import { SHAPE_PARTS } from './shape.js';
-import { PROPS } from './props.js';
+import { PAIR, PROPS } from './props.js';
 import { LAMP_GAP } from './sky.js';
 
 const PROP_VERTEX = `${FRAME}
+const float PAIR = ${PAIR};
 layout(location=0) in vec3 aAt;
 layout(location=1) in vec4 aNormal;
 layout(location=2) in vec4 aLook;
@@ -34,6 +35,20 @@ void main() {
   vec3 right = vec3(c, 0., s);
   vec3 ahead = vec3(s * cs, sn, -c * cs);
   vec3 up = vec3(-s * sn, cs, c * sn);
+  if (layer == 3) { // people: they sit, and jump up with their arms high when a car is near
+    float near = step(64., aTint.w);
+    float cheer = floor(aTint.w) / 64. - near;
+    float own = fract(aLook.r * 61. + aLook.g * 37. + fract(aTint.w) * 3.);
+    float beat = sin(uEye.w * (7. + own * 3.) + own * 6.283);
+    p.y += cheer * max(beat, 0.) * .30 + sin(uEye.w * 1.6 + own * 6.283) * .02;
+    uv.y += step(.62, cheer * (.8 + .3 * sin(uEye.w * 2.3 + own * 40.))) * .5;
+    // Each pair turns to the eye; the far rows are one sheet and cannot.
+    float edge = fract(uv.x * 8.) < .5 ? 1. : -1.;
+    vec2 to = vec2(dot(uEye.xyz - aPos.xyz, right), dot(uEye.xyz - aPos.xyz, ahead)) - vec2(p.x, p.z - edge * PAIR);
+    to = normalize(vec2(min(to.x, -.45 * abs(to.y)), to.y));
+    p.xz += (vec2(to.y, -to.x) - vec2(0., 1.)) * edge * PAIR * near;
+    vUv = vec3(uv, 3.);
+  }
   vec3 world = aPos.xyz + right * p.x + up * p.y + ahead * p.z;
   vec3 n = normalize(right * aNormal.x + up * aNormal.y + ahead * aNormal.z);
   if (moves > .5 && moves < 2.5) n = normalize(n + vec3(0., .55, 0.));
@@ -303,8 +318,18 @@ export function propMeshes(gl, kept, names) {
   return kept;
 }
 
-/** `reach` shortens how far props are drawn, from 1 down. */
-export function drawProps(gl, program, kept, placed, view, eye, reach, stats) {
+/** How loudly people at a place cheer, from 0 to 1: louder the nearer the nearest car is. */
+function cheerAt(x, y, z, cars) {
+  let nearest = 1e9;
+  for (let i = 0; i < cars.length; i++) {
+    const { pos } = cars[i];
+    nearest = Math.min(nearest, (pos[0] - x) ** 2 + (pos[1] - y) ** 2 + (pos[2] - z) ** 2);
+  }
+  return clamp(1.25 - Math.sqrt(nearest) / 56, 0.12, 0.98);
+}
+
+/** `reach` shortens how far props are drawn, from 1 down. People cheer when one of `cars` is near. */
+export function drawProps(gl, program, kept, placed, view, eye, reach, cars, stats) {
   gl.useProgram(program);
   const { packed, groups, balls } = placed;
   for (const name in packed) {
@@ -331,6 +356,8 @@ export function drawProps(gl, program, kept, placed, view, eye, reach, stats) {
         const { data } = level;
         for (let i = 0; i < PLACE_FLOATS; i++) data[to + i] = places[from + i];
         data[to + 5] *= soft(end, end * 0.86, away); // grows out of the haze
+        // One number for three things: its own, how loud it is, and whether its people turn to the eye.
+        if (name === 'stand') data[to + 11] += Math.floor(cheerAt(data[to], data[to + 1], data[to + 2], cars) * 64) + (away > change ? 0 : 64);
       }
     }
     for (const level of kind.levels) {

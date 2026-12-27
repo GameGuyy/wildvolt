@@ -4,7 +4,7 @@
 import * as art from './art.js';
 import { FRAME_FLOATS, PICTURE_PLACES, hashText, useTexture, viewMatrix } from './gl.js';
 import { airOf, drawSky, fillFrame, makeSkyShapes, startSkyPrograms } from './sky.js';
-import { drawCars, makeCar, makeWheels, startCarPrograms } from './cars.js';
+import { drawCars, glowCars, makeCar, makeWheels, startCarPrograms } from './cars.js';
 import { pipesOf } from './carshape.js';
 import { buildLand, landMesh, placeOf } from './land.js';
 import { drawGround, drawRoads, makeWorld, startWorldPrograms } from './world.js';
@@ -146,9 +146,10 @@ export class Stage {
 
     drawCars(gl, programs, this.garage, this.wheels, scene.views, keep.detail, stats);
     drawRoads(gl, programs, world.parts, air, view, camera.eye, 1500 * keep.reach, stats);
-    drawProps(gl, programs.prop.program, this.props, world.placed, view, camera.eye, keep.reach, stats);
+    drawProps(gl, programs.prop.program, this.props, world.placed, view, camera.eye, keep.reach, scene.views, stats);
     drawGround(gl, programs, world.parts, air, world.place.paved, view, stats);
     drawSky(gl, programs, this.sky, this.farTone, keep.far, stats);
+    glowCars(effects, this.garage, scene.views, camera.eye, air.night);
     effects.drawGround(gl, programs, stats);
     if (keep.shine && air.night > 0.2) {
       gl.blendFunc(gl.ONE, gl.ONE);

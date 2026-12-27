@@ -4,23 +4,26 @@
 import { Shape, curve } from './shape.js';
 import { clamp, mix, soft } from './gl.js';
 
-// What the car shader reads: [paint 1, second colour .5 or own shade 0; shade;
-// lamp: front .5, back 1; shine].
+// What the car shader reads: [paint 1, second colour .5, glass .25 or own shade 0;
+// shade; what glows: a front .5, a back 1; shine]. Paint, glass and the car's
+// two ends also read its picture, each in its own way: see `paintPicture`.
 const PAINT = [1, 0, 0, 1];
 const SECOND = [0.5, 0, 0, 0.45];
 const BLACK = [0, 0.13, 0, 0.12];
 const DARK = [0, 0.045, 0, 0];
-const GLASS = [0, 0.07, 0, 1];
-const METAL = [0, 0.62, 0, 0.75];
-const FRONT = [0, 0.9, 0.5, 0.5];
-const BACK = [0, 0.3, 1, 0.4];
-const SIDE_LIGHT = [0, 0.9, 0.35, 0.4];
+const GLASS = [0.25, 0, 0, 1];
+const METAL = [0, 0.55, 0, 0.6];
+const NOSE = [1, 0, 0.5, 1];
+const TAIL = [1, 0, 1, 1];
+const LAMP = [0, 0.1, 0.5, 1]; // a round one; its place on the picture is its place on the glass
 
 /**
  * Lines run from the back to the front as [z, value]:
  * wide (half the width), hip (height of the sides), deck (height of the middle).
  * cabin: [z where the windscreen starts, z where the roof starts, z where it
  * ends, z where the back window ends, roof height, half width below, above].
+ * nose, tail and their lamps: [middle of the lamp as a share of the half width,
+ * as a share of the height, half the width of its glow in metres].
  */
 const BODIES = {
   wedge: {
@@ -29,7 +32,8 @@ const BODIES = {
     hip: [[-2.2, 0.84], [-1.35, 0.92], [-0.3, 0.72], [0.5, 0.7], [1.3, 0.79], [2.3, 0.47]],
     deck: [[-2.2, 0.86], [-1.5, 0.87], [0, 0.74], [1.0, 0.68], [1.7, 0.56], [2.3, 0.41]],
     cabin: [1.12, 0.12, -0.5, -1.75, 1.13, 0.75, 0.52],
-    front3: 'slits', back3: 'bar', scoop: 'sides', pipes: 'middle', louvres: true,
+    noseLamp: [0.74, 0.7, 0.2], tailLamp: [0.72, 0.72, 0.24],
+    lights: 'slits', tails: 'bar', scoop: 'sides', pipes: 'middle', louvres: true,
   },
   coupe: {
     back: -2.2, front: 2.35, axles: [-1.35, 1.42], radius: [0.35, 0.35], floor: 0.15, nose: 0.3, tail: 0.14,
@@ -37,7 +41,8 @@ const BODIES = {
     hip: [[-2.2, 0.82], [-1.35, 0.93], [-0.3, 0.79], [0.5, 0.78], [1.4, 0.83], [2.35, 0.56]],
     deck: [[-2.2, 0.88], [-1.6, 0.91], [0, 0.84], [0.8, 0.84], [1.7, 0.75], [2.35, 0.53]],
     cabin: [0.72, -0.12, -0.75, -1.85, 1.27, 0.76, 0.54],
-    front3: 'eyes', back3: 'pods', pipes: 'sides',
+    noseLamp: [0.8, 0.68, 0.1], tailLamp: [0.7, 0.7, 0.1],
+    lights: 'eyes', tails: 'pods', pipes: 'sides',
   },
   muscle: {
     back: -2.3, front: 2.4, axles: [-1.4, 1.45], radius: [0.38, 0.35], floor: 0.18, nose: 0.12, tail: 0.08,
@@ -45,7 +50,8 @@ const BODIES = {
     hip: [[-2.3, 0.9], [-1.4, 0.98], [-0.3, 0.86], [0.5, 0.86], [1.4, 0.89], [2.4, 0.8]],
     deck: [[-2.3, 0.93], [-1.6, 0.96], [0, 0.93], [0.7, 0.95], [1.7, 0.92], [2.4, 0.81]],
     cabin: [0.5, -0.12, -0.85, -1.7, 1.33, 0.78, 0.6],
-    front3: 'grille', back3: 'blocks', scoop: 'bonnet', pipes: 'sides',
+    noseLamp: [0.78, 0.66, 0.11], tailLamp: [0.62, 0.72, 0.26],
+    lights: 'grille', tails: 'blocks', scoop: 'bonnet', pipes: 'sides',
   },
   rally: {
     back: -1.95, front: 2.05, axles: [-1.22, 1.26], radius: [0.35, 0.35], floor: 0.2, nose: 0.22, tail: 0.1,
@@ -53,7 +59,8 @@ const BODIES = {
     hip: [[-1.95, 0.92], [-1.2, 0.96], [-0.2, 0.87], [0.5, 0.85], [1.25, 0.89], [2.05, 0.66]],
     deck: [[-1.95, 0.95], [-1.2, 0.95], [0, 0.92], [0.9, 0.93], [1.5, 0.85], [2.05, 0.66]],
     cabin: [0.92, 0.28, -1.35, -1.86, 1.47, 0.76, 0.6],
-    front3: 'eyes', back3: 'pods', scoop: 'roof', pipes: 'one', fogs: true,
+    noseLamp: [0.8, 0.7, 0.13], tailLamp: [0.93, 0.66, 0.1],
+    lights: 'pair', tails: 'pillars', scoop: 'roof', pipes: 'one', fogs: true,
   },
   hyper: {
     back: -2.3, front: 2.35, axles: [-1.36, 1.42], radius: [0.36, 0.34], floor: 0.11, nose: 0.42, tail: 0.18,
@@ -61,7 +68,8 @@ const BODIES = {
     hip: [[-2.3, 0.86], [-1.4, 0.95], [-0.5, 0.68], [0.5, 0.66], [1.4, 0.81], [2.35, 0.4]],
     deck: [[-2.3, 0.8], [-1.5, 0.84], [-0.3, 0.72], [1.0, 0.62], [1.8, 0.48], [2.35, 0.33]],
     cabin: [1.3, 0.4, -0.25, -1.9, 1.07, 0.66, 0.4],
-    front3: 'slits', back3: 'ring', scoop: 'sides', pipes: 'middle', fin: true,
+    noseLamp: [0.76, 0.7, 0.2], tailLamp: [0.62, 0.72, 0.24],
+    lights: 'dots', tails: 'ring', scoop: 'sides', pipes: 'middle', fin: true,
   },
   buggy: {
     back: -1.7, front: 1.8, axles: [-1.25, 1.3], radius: [0.46, 0.43], floor: 0.36, nose: 0.3, tail: 0.05, open: true,
@@ -69,7 +77,8 @@ const BODIES = {
     hip: [[-1.7, 0.9], [-0.9, 0.86], [0, 0.78], [0.6, 0.8], [1.8, 0.62]],
     deck: [[-1.7, 0.98], [-1.0, 0.98], [0, 0.8], [0.6, 0.94], [1.8, 0.64]],
     cabin: [0.62, 0.15, -0.72, -1.15, 1.62, 0.6, 0.52],
-    front3: 'eyes', back3: 'pods', pipes: 'one',
+    noseLamp: [0.62, 0.62, 0.08], tailLamp: [0.68, 0.66, 0.09],
+    lights: 'eyes', tails: 'pods', pipes: 'one',
   },
 };
 
@@ -92,23 +101,71 @@ export function pipesOf(car) {
   return x.map((at) => [at, y, body.back - 0.08 - body.tail * 0.8]);
 }
 
-// The picture on the paint: the car from above in the top half, from the side below.
-const paintUv = (above) => (p) => [
-  (p[2] + 2.56) / 5.12,
-  above ? 0.75 + p[0] / 4.4 : clamp(p[1], 0, 1.5) / 3,
+const ROUND = 0.055; // how far the nose and tail are rounded off
+
+/** The heights and widths of a car along its length, as functions of z. */
+function shell(car) {
+  const body = BODIES[car.body] ?? BODIES.coupe;
+  const lift = LIFT[car.height] ?? 0;
+  const { back, front, cabin } = body;
+  const [wideLine, hipLine, deckLine] = [body.wide, body.hip, body.deck].map(curve);
+  const inset = (z) => {
+    const k = 1 - Math.min(ROUND, z - back, front - z) / ROUND;
+    return ROUND * (1 - Math.sqrt(Math.max(0, 1 - k * k))); // k may be a hair over 1
+  };
+  const wide = (z) => wideLine(z) - inset(z);
+  const hip = (z) => hipLine(z) + lift - inset(z);
+  const deck = (z) => deckLine(z) + lift - inset(z);
+  const floor = (z) => body.floor + lift + inset(z) * 0.5;
+  const top = (z, share) => mix(deck(z), hip(z), soft(0.3, 1, share));
+  // The cabin stands on the deck; `roof` is its outline from the side.
+  const [z0, z1, z2, z3, high, below] = cabin;
+  const base = (z) => top(z, clamp(below / (wide(z) - 0.11), 0, 1)) - 0.03;
+  const peak = high + lift;
+  const roof = body.open ? null : curve([[z3, base(z3) + 0.01], [mix(z3, z2, 0.55), mix(base(z3), peak, 0.62)], [z2, peak - 0.035], [mix(z2, z1, 0.55), peak], [z1, peak - 0.03], [mix(z1, z0, 0.5), mix(peak, base(z0), 0.47)], [z0, base(z0) + 0.01]]);
+  return { body, lift, back, front, wide, hip, deck, floor, top, base, peak, roof };
+}
+
+/** Where a point goes when the nose and tail are rounded, as seen from above and from the side. */
+function bent(body, lift, x, y, z) {
+  const f = soft(body.front - 1.15, body.front, z);
+  const b = soft(body.back + 0.8, body.back, z);
+  const across = (x * x) / 0.95;
+  const high = y - body.floor - lift;
+  return [
+    x, y,
+    z - f * (across * body.nose + Math.abs(high - 0.22) * body.nose * 0.55)
+      + b * (across * body.tail - (high > 0.3 ? 0 : (high - 0.3) * 0.45)),
+  ];
+}
+
+/** Where the lamps are, for their glow: { nose, tail }, each [x, y, z, half the width of the glow]. */
+export function lampsOf(car) {
+  const { body, lift, wide, hip, floor, back, front } = shell(car);
+  const place = ([x, y, size], z) => {
+    const across = x * (wide(z) - 0.05);
+    const up = mix(floor(z), hip(z), y);
+    return [...bent(body, lift, across, up, z), size];
+  };
+  return { nose: place(body.noseLamp, front), tail: place(body.tailLamp, back) };
+}
+
+// The picture of a car: its two ends side by side at the top, then the car from
+// above, then from the side.
+const SHEET = { wide: 1024, high: 512, long: 5.12, above: 2.2, side: 1.7, end: 2.4, endHigh: 1.3 };
+const SMALLER = 0.75; // the picture is made at this size: sharp enough in the garage, and quick to send
+const aboveUv = (p) => [(p[2] + SHEET.long / 2) / SHEET.long, 0.4375 + (p[0] / SHEET.above) * 0.375];
+const sideUv = (p) => [(p[2] + SHEET.long / 2) / SHEET.long, (clamp(p[1], 0, SHEET.side) / SHEET.side) * 0.248];
+/** An end's picture goes on round the corner, so that lamps do too. */
+const endUv = (end, middle) => (p) => [
+  middle + (clamp(p[0] + Math.sign(p[0]) * Math.abs(p[2] - end) * 0.6, -1.19, 1.19) / SHEET.end) * 0.5,
+  0.627 + (clamp(p[1], 0, SHEET.endHigh) / SHEET.endHigh) * 0.373,
 ];
 
 /** Builds one car. `near` is the full model; otherwise a light one. */
 export function carShape(car, near) {
-  const body = BODIES[car.body] ?? BODIES.coupe;
-  const lift = LIFT[car.height] ?? 0;
-  const wide = curve(body.wide);
-  const hipLine = curve(body.hip);
-  const deckLine = curve(body.deck);
-  const hip = (z) => hipLine(z) + lift;
-  const deck = (z) => deckLine(z) + lift;
-  const floor = body.floor + lift;
-  const { back, front } = body;
+  const form = shell(car);
+  const { body, lift, back, front, wide, hip, deck, floor, top } = form;
   const shape = new Shape();
   const arch = (axle) => body.radius[axle] + (body.open ? 0 : 0.055) + Math.max(0, lift) * 0.5;
 
@@ -116,7 +173,7 @@ export function carShape(car, near) {
   const stations = [];
   const arches = body.open ? [] : [0, 1];
   for (const axle of arches) {
-    const steps = near ? 10 : 4;
+    const steps = near ? 10 : 3;
     const r = arch(axle);
     stations.push([body.axles[axle] - r - 0.004, 0], [body.axles[axle] + r + 0.004, 0]);
     for (let i = 0; i <= steps; i++) {
@@ -129,6 +186,7 @@ export function carShape(car, near) {
     const z = back + ((front - back) * i) / Math.round((front - back) / gap);
     if (!arches.some((axle) => Math.abs(z - body.axles[axle]) < arch(axle) + gap * 0.35)) stations.push([z, 0]);
   }
+  for (const d of near ? [ROUND * 0.3, ROUND] : body.open ? [] : [ROUND]) stations.push([back + d, 0], [front - d, 0]);
   stations.sort((a, b) => a[0] - b[0]);
 
   // Up the side, as shares of the way from the lower edge to the hip.
@@ -136,138 +194,98 @@ export function carShape(car, near) {
   const outs = near ? [0.045, 0.005, 0, 0.022, 0.05, 0.11] : [0.03, 0, 0.1];
   // Across the top, as shares of the width at the hip.
   const across = near ? [0.86, 0.64, 0.36, 0] : [0.55, 0];
-  const topOf = (z, share) => mix(deck(z), hip(z), soft(0.3, 1, share));
   const inner = 0.56;
 
   const half = ([z, over]) => {
     const w = wide(z);
-    const low = Math.max(floor, over);
+    const under = floor(z);
+    const low = Math.max(under, over);
     const high = hip(z);
-    const points = [[0, floor], [Math.min(inner, w - 0.1), floor], [Math.min(inner, w - 0.1), low]];
+    const points = [[Math.min(inner, w - 0.1), under], [Math.min(inner, w - 0.1), low]];
     ups.forEach((up, i) => points.push([w - outs[i] + (over && i < 2 ? 0.035 : 0), mix(low, high, up)]));
     const edge = w - outs[outs.length - 1];
-    across.forEach((share) => points.push([edge * share, topOf(z, share)]));
+    across.forEach((share) => points.push([edge * share, top(z, share)]));
     return points;
   };
   const rows = stations.map((station) => {
     const right = half(station);
-    const left = right.slice(1, -1).reverse().map(([x, y]) => [-x, y]);
-    return [...right, ...left, [0, floor]].map(([x, y]) => [x, y, station[0]]);
+    const left = right.slice(0, -1).reverse().map(([x, y]) => [-x, y]);
+    return [...right, ...left].map(([x, y]) => [x, y, station[0]]);
   });
-  const sides = 2 + ups.length; // columns before the top begins
+  const sides = 1 + ups.length; // columns before the top begins
   const columns = rows[0].length - 1;
   const mirrored = (j) => Math.min(j, columns - 1 - j);
   const zOf = (i) => (stations[i][0] + stations[i + 1][0]) / 2;
   const intake = body.scoop === 'sides' ? body.axles[0] + arch(0) : null;
+  const atNose = (i) => zOf(i) > front - 0.4;
+  const atTail = (i) => zOf(i) < back + 0.3;
+  const [noseUv, tailUv] = [endUv(front, 0.25), endUv(back, 0.75)];
   const sideLook = (i, j) => {
     const k = mirrored(j);
-    if (k < 3) return k === 0 && !near ? null : DARK;
-    if (k === 3 && near) return stations[i][1] || stations[i + 1][1] ? BLACK : SECOND;
-    if (near && intake !== null && k === 6) {
-      const z = zOf(i);
-      if (z > intake + 0.02 && z < intake + 0.5) return DARK;
-    }
-    if (near && k === 6 && !body.open) {
-      // Lamps wrap round the corners.
-      if (zOf(i) > front - 0.42 && body.front3 !== 'grille') return FRONT;
-      if (zOf(i) < back + 0.24) return BACK;
-    }
-    return PAINT;
+    if (k < 2) return DARK;
+    if (k === 2 && near) return stations[i][1] || stations[i + 1][1] ? BLACK : SECOND;
+    if (near && intake !== null && k === 5 && zOf(i) > intake + 0.02 && zOf(i) < intake + 0.5) return DARK;
+    // Lamps wrap round the corners.
+    return body.open ? PAINT : atNose(i) ? NOSE : atTail(i) ? TAIL : PAINT;
   };
   const isTop = (j) => mirrored(j) >= sides;
-  shape.grid(rows, (i, j) => (isTop(j) ? null : sideLook(i, j)), paintUv(false));
-  shape.grid(rows, (i, j) => (isTop(j) ? PAINT : null), paintUv(true));
+  shape.grid(rows, (i, j) => (isTop(j) ? PAINT : sideLook(i, j)), (p, i, j) => (isTop(j) ? aboveUv : body.open ? sideUv : atNose(i) ? noseUv : atTail(i) ? tailUv : sideUv)(p));
+  const under = floor(0);
+  shape.quad([-inner, under, front - 0.3], [inner, under, front - 0.3], [inner, under, back + 0.2], [-inner, under, back + 0.2], DARK);
 
   // ---- The faces at the front and back ----
-  const face = (z, forward, look) => {
-    const w = wide(z);
+  const face = (z, look, uv) => {
     const shares = [1, ...across];
     const line = [...shares.map((s) => -s), ...shares.slice(0, -1).reverse()];
+    const w = wide(z);
     const edge = w - outs[outs.length - 1];
-    const rowsAt = ups.map((up, i) => line.map((s) => {
-      const y = mix(floor, hip(z), up) + (topOf(z, Math.abs(s)) - hip(z)) * up;
-      return [s * mix(w - outs[i], edge, 0) * 1, y, z];
-    }));
+    // The outermost points are those of the sides, so no gap opens.
+    const turned = line.map((s) => ups.map((up, i) => [s * (Math.abs(s) === 1 ? w - outs[i] : mix(w - outs[i], edge, up)), mix(floor(z), hip(z), up) + (top(z, Math.abs(s)) - hip(z)) * up, z]));
     // The grid's first direction goes to the viewer's right.
-    const turned = line.map((_, c) => rowsAt.map((row) => row[forward ? line.length - 1 - c : c]));
-    shape.grid(turned, (c, r) => look(r, Math.abs((line[c] + line[c + 1]) / 2)), (p) => [0.002, 0.002 * p[1]]);
+    if (z > 0) turned.reverse();
+    shape.grid(turned, look, uv);
   };
-  const last = ups.length - 2;
-  face(front, true, (r, out) => {
-    if (!near) return r === 0 ? BLACK : PAINT;
-    if (r === 0) return SECOND;
-    if (body.front3 === 'grille') return r === 2 || r === 3 ? (out > 0.72 ? FRONT : DARK) : r === 1 ? BLACK : PAINT;
-    if (r === 1) return out > 0.9 ? PAINT : DARK;
-    if (r === 3) return out > (body.front3 === 'slits' ? 0.6 : 0.7) ? FRONT : PAINT;
-    return PAINT;
-  });
-  face(back, false, (r, out) => {
-    if (!near) return r === 0 ? BACK : PAINT;
-    if (r <= 1) return r === 0 ? DARK : BLACK;
-    // The lamps sit in a dark band; see `lamps`.
-    if (r === 3) return body.back3 === 'pods' && out < 0.5 ? PAINT : DARK;
-    return r === 2 && body.back3 === 'ring' ? BLACK : PAINT;
-  });
+  face(front, NOSE, noseUv);
+  face(back, TAIL, tailUv);
 
   if (body.open) cage(shape, body, near, lift);
-  else cabin(shape, body, near, (z, x) => topOf(z, clamp(x / (wide(z) - 0.11), 0, 1)));
-  if (near) {
-    details(shape, body, { floor, deck, hip, wide, lift });
-    lamps(shape, body, wide(back) - 0.11, (up) => mix(floor, hip(back), up));
-  }
+  else cabin(shape, form, near);
+  if (near) details(shape, form);
+  if (body.fogs) fogs(shape, form, near);
   spoiler(shape, car, body, deck, hip, near);
 
   // Round the nose and tail; equal points move alike, so no gaps open.
-  shape.bend((x, y, z) => {
-    const f = soft(front - 1.15, front, z);
-    const b = soft(back + 0.8, back, z);
-    const across2 = (x * x) / 0.95;
-    const high = y - floor;
-    return [
-      x, y,
-      z - f * (across2 * body.nose + Math.abs(high - 0.22) * body.nose * 0.55)
-        + b * (across2 * body.tail - (high > 0.3 ? 0 : (high - 0.3) * 0.45)),
-    ];
-  });
+  shape.bend((x, y, z) => bent(body, lift, x, y, z));
   return shape;
 }
 
-function cabin(shape, body, near, surface) {
-  const [z0, z1, z2, z3, roofHeight, below, above] = body.cabin;
-  const base = (z) => surface(z, below) - 0.03;
-  const lift = surface(0, 0) - curve(body.deck)(0);
-  const roof = roofHeight + lift;
-  const line = curve([[z3, base(z3) + 0.01], [mix(z3, z2, 0.55), mix(base(z3), roof, 0.62)], [z2, roof - 0.035], [mix(z2, z1, 0.55), roof], [z1, roof - 0.03], [mix(z1, z0, 0.5), mix(roof, base(z0), 0.47)], [z0, base(z0) + 0.01]]);
-  const pillar = mix(z2, z1, 0.32);
+function cabin(shape, { body, base, peak, roof }, near) {
+  const [z0, z1, z2, z3, , below, above] = body.cabin;
   const stations = near
-    ? [z3, mix(z3, z2, 0.25), mix(z3, z2, 0.5), mix(z3, z2, 0.72), z2 - 0.1, z2, pillar - 0.05, pillar + 0.05, mix(z2, z1, 0.65), z1, z1 + 0.07, mix(z1, z0, 0.3), mix(z1, z0, 0.55), mix(z1, z0, 0.8), z0]
-    : [z3, z2, z1, z0];
+    ? [z3, mix(z3, z2, 0.25), mix(z3, z2, 0.5), mix(z3, z2, 0.72), z2 - 0.1, z2, mix(z2, z1, 0.5), z1, z1 + 0.07, mix(z1, z0, 0.3), mix(z1, z0, 0.55), mix(z1, z0, 0.8), z0]
+    : [z3, mix(z3, z2, 0.5), z2, z1, z0];
   const rows = stations.map((z) => {
     const low = base(z);
-    const high = Math.max(low + 0.004, line(z));
-    const share = clamp((high - low) / (roof - base(0)), 0, 1);
+    const high = Math.max(low + 0.004, roof(z));
+    const share = clamp((high - low) / (peak - base(0)), 0, 1);
     const top = mix(below, above, share);
     const right = near
-      ? [[below, low - 0.03], [below - 0.008, Math.min(low + 0.045, high)], [top + 0.035, Math.max(low, high - 0.055)], [top - 0.025, high - 0.008 * share], [top * 0.86, high + 0.012 * share], [top * 0.45, high + 0.035 * share], [0, high + 0.045 * share]]
+      ? [[below, low - 0.03], [below - 0.008, Math.min(low + 0.03, high)], [top + 0.035, Math.max(low, high - 0.055)], [top - 0.025, high - 0.008 * share], [top * 0.86, high + 0.012 * share], [top * 0.45, high + 0.035 * share], [0, high + 0.045 * share]]
       : [[below, low - 0.03], [top, high - 0.02], [0, high + 0.03 * share]];
     return [...right, ...right.slice(0, -1).reverse().map(([x, y]) => [-x, y])].map(([x, y]) => [x, y, z]);
   });
   const columns = rows[0].length - 1;
-  const at = (z) => stations.findIndex((s) => Math.abs(s - z) < 1e-6);
-  const [first, second, third] = near ? [at(z2 - 0.1), at(z1), at(pillar - 0.05)] : [1, 2, -1];
-  const uv = paintUv(true);
+  const [first, second] = near ? [4, 7] : [2, 3]; // the roof
+  const column = (j) => Math.min(j, columns - 1 - j);
   shape.grid(rows, (i, j) => {
-    const k = Math.min(j, columns - 1 - j);
-    if (!near) return k === 0 || i !== 1 ? GLASS : PAINT;
+    const k = column(j);
     const roofed = i >= first && i < second;
+    if (!near) return k && roofed ? PAINT : GLASS;
     if (k === 0) return BLACK;
-    if (k === 1) return i === third || i === 0 || (i >= first - 1 && i < first + 1) ? BLACK : GLASS;
-    if (k === 2) return PAINT;
+    if (k === 1) return GLASS; // its frame and pillars are on the picture
     if (roofed) return PAINT;
-    if (k === 3) return i > second ? PAINT : BLACK;
-    if (i < first && body.louvres) return i % 2 ? BLACK : GLASS;
-    return GLASS;
-  }, uv);
+    return i < first && body.louvres && i % 2 ? BLACK : GLASS;
+  }, (p, i, j) => (column(j) < (near ? 2 : 1) ? sideUv : aboveUv)(p));
 }
 
 // A buggy has bars and seats instead of a closed cabin.
@@ -302,77 +320,62 @@ function cage(shape, body, near, lift) {
   for (const s of [-1, 1]) {
     shape.box([s * 0.27, 1.0 + lift, -0.5], [0.2, 0.32, 0.07], BLACK, { taper: 0.8 });
     shape.box([s * 0.27, 0.78 + lift, -0.25], [0.2, 0.08, 0.25], BLACK);
-    shape.box([s * 0.3, roof + 0.1, z1], [0.1, 0.06, 0.04], SIDE_LIGHT, { open: false });
-    shape.box([s * 0.1, roof + 0.1, z1], [0.08, 0.06, 0.04], SIDE_LIGHT, { open: false });
+    for (const x of [0.13, 0.39]) roundLamp(shape, [s * x, roof + 0.12, z1], 0.085, 7);
   }
-  shape.post([[[0.27, 1.28 + lift, -0.38], 0.06], [[0.27, 1.32 + lift, -0.38], 0.13], [[0.27, 1.44 + lift, -0.38], 0.13], [[0.27, 1.52 + lift, -0.38], 0.02]], 8, SECOND);
+  shape.post([[[0.27, 1.28 + lift, -0.38], 0.06], [[0.27, 1.32 + lift, -0.38], 0.13], [[0.27, 1.44 + lift, -0.38], 0.13], [[0.27, 1.52 + lift, -0.38], 0.02]], 6, SECOND);
 }
 
-/** Tail lamps and the number plate, what a player sees most. */
-function lamps(shape, body, half, high) {
-  const z = body.back - 0.012;
-  const [low, top] = [high(0.67), high(0.87)];
-  const middle = (low + top) / 2;
-  const tall = (top - low) / 2;
-  const lamp = (x, y, w, h, look = BACK) => shape.box([x, y, z], [w, h, 0.02], look, { open: false });
-  for (const s of [-1, 1]) {
-    if (body.back3 === 'bar') {
-      lamp(s * half * 0.5, middle + tall * 0.35, half * 0.5, tall * 0.2);
-      for (const i of [0, 1, 2]) lamp(s * half * (0.93 - i * 0.13), middle - tall * 0.35, half * 0.045, tall * 0.42);
-    } else if (body.back3 === 'blocks') {
-      for (const i of [0, 1, 2]) lamp(s * half * (0.86 - i * 0.24), middle, half * 0.095, tall * 0.78);
-    } else if (body.back3 === 'ring') {
-      for (const e of [-1, 1]) {
-        lamp(s * half * 0.62, middle + e * tall * 0.85, half * 0.36, tall * 0.16);
-        lamp(s * half * (0.62 + e * 0.34), middle, half * 0.025, tall * 0.8);
-      }
-    } else for (const i of [0, 1]) lamp(s * half * (0.86 - i * 0.22), middle, half * 0.085, tall * 0.8, i ? [0, 0.3, 1, 0.9] : BACK);
+/** A round thing lying along the car, from its [z, radius] pairs, back to front. */
+function turned(shape, [x, y, z], profile, sides, look, { sx = 1, sy = 1, uv = null } = {}) {
+  const rows = [];
+  for (let i = 0; i <= sides; i++) {
+    const a = -(i / sides) * Math.PI * 2;
+    rows.push(profile.map(([dz, r]) => [x + Math.cos(a) * r * sx, y + Math.sin(a) * r * sy, z + dz]));
   }
-  if (!body.open) shape.box([0, high(0.5), z], [0.25, 0.06, 0.012], [0, 0.86, 0, 0.1], { open: false });
+  shape.grid(rows, look, uv);
 }
 
-function details(shape, body, { floor, deck, hip, wide, lift }) {
-  const { back, front } = body;
-  const w = wide(front);
-  // A blade under the nose, skirts along the sides, fins under the tail.
-  shape.box([0, floor - 0.012, front - 0.12], [w + 0.05, 0.014, 0.2], BLACK, { open: false });
+function roundLamp(shape, [x, y, z], r, sides) {
+  turned(shape, [x, y, z], [[-0.07, r * 0.6], [0.01, r], [0.02, r * 0.86], [0.035, 0]], sides, (_, j) => [BLACK, METAL, LAMP][j],
+    { uv: (p) => [(p[0] - x) / r, (p[1] - y) / r] });
+}
+
+/** Four lamps before the bonnet of a rally car. */
+function fogs(shape, { deck, front }, near) {
+  for (const x of [-0.45, -0.16, 0.16, 0.45]) {
+    const at = [x, deck(front - 0.1) + 0.08, front - 0.02];
+    if (near) roundLamp(shape, at, 0.105, 10);
+    else shape.quad([x + 0.09, at[1] - 0.08, front], [x - 0.09, at[1] - 0.08, front], [x - 0.09, at[1] + 0.09, front], [x + 0.09, at[1] + 0.09, front], LAMP, [1, -1, -1, -1, -1, 1, 1, 1]);
+  }
+}
+
+function details(shape, { body, back, front, floor, deck, hip, wide, lift, peak }) {
+  const low = floor(0);
+  // A blade under the nose, skirts along the sides.
+  shape.box([0, low - 0.012, front - 0.12], [wide(front) + 0.07, 0.014, 0.2], BLACK, { open: false });
   if (!body.open) {
     const [a, b] = [body.axles[0] + 0.46, body.axles[1] - 0.46];
     for (const s of [-1, 1]) {
-      shape.box([s * (wide((a + b) / 2) - 0.01), floor + 0.005, (a + b) / 2], [0.05, 0.02, (b - a) / 2], BLACK, { open: false });
+      shape.box([s * (wide((a + b) / 2) - 0.01), low + 0.005, (a + b) / 2], [0.05, 0.02, (b - a) / 2], BLACK, { open: false });
       // Mirrors.
       const z = body.cabin[0] - 0.42;
-      shape.box([s * (body.cabin[5] + 0.17), hip(z) + 0.17, z], [0.1, 0.055, 0.055], PAINT, { open: false, taper: 0.8 });
-      shape.box([s * (body.cabin[5] + 0.05), hip(z) + 0.09, z], [0.07, 0.02, 0.025], BLACK, { open: false });
+      const x = s * (body.cabin[5] + 0.18);
+      turned(shape, [x, hip(z) + 0.17, z], [[-0.045, 0], [-0.045, 0.86], [-0.03, 1], [0.05, 0.82], [0.1, 0]], 8, (_, j) => (j ? PAINT : METAL), { sx: 0.115, sy: 0.065 });
+      shape.box([s * (body.cabin[5] + 0.05), hip(z) + 0.09, z], [0.07, 0.015, 0.025], BLACK, { open: false });
     }
   }
-  const pipeY = body.open ? 0.62 + lift : floor + 0.16;
+  const pipeY = body.open ? 0.62 + lift : low + 0.16;
   const pipes = { middle: [-0.12, 0.12], sides: [-0.58, 0.58], one: [body.open ? 0 : 0.5] }[body.pipes];
-  for (const x of pipes) {
-    const ring = [];
-    for (let i = 0; i <= 8; i++) {
-      const angle = (i / 8) * Math.PI * 2;
-      const [c, s] = [Math.cos(angle), Math.sin(angle)];
-      ring.push([[x + c * 0.03, pipeY + s * 0.03, back + 0.1], [x + c * 0.05, pipeY + s * 0.05, back - 0.05], [x + c * 0.065, pipeY + s * 0.065, back - 0.05], [x + c * 0.065, pipeY + s * 0.065, back + 0.1]]);
-    }
-    shape.grid(ring, (_, j) => (j === 0 ? DARK : METAL));
-  }
+  for (const x of pipes) turned(shape, [x, pipeY, back], [[0.02, 0], [-0.03, 0.05], [-0.075, 0.057], [-0.07, 0.066], [0.1, 0.066]], 10, (_, j) => (j < 2 ? DARK : METAL));
   if (body.scoop === 'bonnet') {
     shape.box([0, deck(1.15) + 0.05, 1.12], [0.24, 0.07, 0.38], PAINT, { taper: 0.82 });
     shape.box([0, deck(1.45) + 0.045, 1.49], [0.19, 0.045, 0.02], DARK);
   }
   if (body.scoop === 'roof') {
-    const y = body.cabin[4] + lift;
-    shape.box([0, y + 0.06, 0.0], [0.2, 0.06, 0.24], PAINT, { taper: 0.8 });
-    shape.box([0, y + 0.06, 0.24], [0.16, 0.045, 0.02], DARK);
+    shape.box([0, peak + 0.06, 0.0], [0.2, 0.06, 0.24], PAINT, { taper: 0.8 });
+    shape.box([0, peak + 0.06, 0.24], [0.16, 0.045, 0.02], DARK);
   }
-  if (body.fogs) {
-    for (const x of [-0.42, -0.15, 0.15, 0.42]) shape.box([x, deck(front) + 0.02, front + 0.03], [0.1, 0.09, 0.05], SIDE_LIGHT, { open: false, taper: 0.85 });
-  }
-  if (body.fin) {
-    const y = deck(-1.2);
-    shape.box([0, y + 0.13, -1.5], [0.014, 0.17, 0.6], PAINT, { taper: 0.55 });
-  }
+  if (body.fin) shape.box([0, deck(-1.2) + 0.13, -1.5], [0.014, 0.17, 0.6], PAINT, { taper: 0.55 });
 }
 
 function spoiler(shape, car, body, deck, hip, near) {
@@ -412,9 +415,9 @@ export function wheelShape(near) {
   const TYRE = [0, 0.12, 0, 0];
   const RIM = [1, 0.6, 0, 1];
   const profile = near
-    ? [[0.55, 0], [0.5, 0.22], [0.78, 0.62], [0.9, 0.7], [0.97, 0.74], [1, 0.9], [0.86, 1], [-0.86, 1], [-1, 0.9], [-0.97, 0.74], [-0.6, 0.6], [-0.6, 0]]
-    : [[0.7, 0], [0.9, 0.72], [0.95, 1], [-0.95, 1], [-0.9, 0.72], [-0.7, 0]];
-  const sides = near ? 16 : 9;
+    ? [[0.7, 0], [0.64, 0.22], [0.84, 0.62], [0.9, 0.7], [1, 0.76], [0.98, 0.93], [0.8, 1], [-0.86, 1], [-1, 0.88], [-0.9, 0]]
+    : [[0.7, 0], [0.9, 0.72], [0.95, 1], [-0.95, 1], [-0.9, 0]];
+  const sides = near ? 18 : 10;
   const shape = new Shape();
   const rows = [];
   for (let i = 0; i <= sides; i++) {
@@ -428,65 +431,206 @@ export function wheelShape(near) {
   return shape;
 }
 
-/** Draws what lies on the paint: gaps between panels, stripes and a number. */
+/**
+ * Draws the car's picture. Its colours are not colours but what is there:
+ * on paint: red for dark lines, green for the stripe, blue for white;
+ * on glass: red for the pane, whose soft edge makes its black frame, blue for light on it, and nothing for painted pillars;
+ * on the ends: red for lamp glass, red and blue for what shines in it, green for openings, blue for white.
+ */
 export function paintPicture(car, number) {
   const canvas = document.createElement('canvas');
-  canvas.width = 512; canvas.height = 256;
+  canvas.width = SHEET.wide * SMALLER; canvas.height = SHEET.high * SMALLER;
   const g = canvas.getContext('2d', { willReadFrequently: true });
-  const body = BODIES[car.body] ?? BODIES.coupe;
-  // Red: dark lines. Green: the stripe's colour. Blue: white lettering.
+  const form = shell(car);
+  const { body } = form;
+  g.scale(SMALLER, SMALLER);
   g.fillStyle = '#000';
-  g.fillRect(0, 0, 512, 256);
-  g.globalCompositeOperation = 'lighter';
-  const px = (z) => (z + 2.56) * 100;
-  const above = (x) => (0.25 - x / 4.4) * 256;
-  const beside = (y) => 256 - (y / 3) * 256;
-
-  if (car.stripe && car.stripe !== 'none') {
-    g.fillStyle = '#0f0';
-    if (body === BODIES.muscle || body === BODIES.coupe) {
-      for (const x of [-0.2, 0.2]) g.fillRect(0, above(x + 0.11), 512, (0.22 / 4.4) * 256);
-    } else if (body === BODIES.rally || body === BODIES.buggy) {
-      g.fillRect(0, above(0.62), 512, (0.4 / 4.4) * 256);
-      g.fillRect(0, above(0.14), 512, (0.07 / 4.4) * 256);
-    } else {
-      g.beginPath();
-      for (const s of [-1, 1]) {
-        g.moveTo(px(2.6), above(s * 0.05)); g.lineTo(px(2.6), above(s * 0.12)); g.lineTo(px(-2.6), above(s * 0.52)); g.lineTo(px(-2.6), above(s * 0.24)); g.closePath();
-      }
-      g.fill();
-    }
-    g.beginPath(); // a flash along the side
-    g.moveTo(px(-2.2), beside(0.78)); g.lineTo(px(1.9), beside(0.45)); g.lineTo(px(1.9), beside(0.41)); g.lineTo(px(-2.2), beside(0.6));
-    g.fill();
-  }
-
-  g.strokeStyle = '#f00';
-  g.lineWidth = 1.6;
-  const [z0, , z2] = body.cabin;
-  const door = [z0 - 0.35, z2 + 0.05];
-  g.strokeRect(px(door[1]), beside(0.9), (door[0] - door[1]) * 100, (0.58 / 3) * 256);
-  g.beginPath();
-  g.moveTo(px(z0 + 0.12), above(0.72)); g.lineTo(px(body.front - 0.35), above(0.55)); g.lineTo(px(body.front - 0.35), above(-0.55)); g.lineTo(px(z0 + 0.12), above(-0.72));
-  g.stroke();
-  g.lineWidth = 4;
-  for (const s of [-1, 1]) for (let i = 0; i < 3; i++) {
-    g.beginPath(); g.moveTo(px(1.35 + i * 0.13), above(s * 0.3)); g.lineTo(px(1.3 + i * 0.13), above(s * 0.5)); g.stroke();
-  }
-  g.fillStyle = '#f00';
-  g.fillRect(px(door[1]) + 8, beside(0.74), 14, 3);
-
-  if (body !== BODIES.buggy) { // a number on the roof, to be read from behind
-    g.font = '900 30px Bahnschrift, "Roboto Condensed", "Arial Narrow", sans-serif';
-    g.textAlign = 'center';
-    g.textBaseline = 'middle';
-    g.fillStyle = '#00f';
+  g.fillRect(0, 0, SHEET.wide, SHEET.high);
+  // Each part is drawn in metres, inside its own frame.
+  const part = (left, top, wide, high, matrix, draw) => {
     g.save();
-    g.translate(px((body.cabin[1] + body.cabin[2]) / 2), above(0));
-    g.rotate(-Math.PI / 2);
-    g.scale(1, 1.7);
-    g.fillText(String(number), 0, 0);
+    g.beginPath(); g.rect(left, top, wide, high); g.clip();
+    g.transform(...matrix);
+    draw(g);
     g.restore();
-  }
+  };
+  const along = SHEET.wide / SHEET.long;
+  part(0, 194, 1024, 188, [along, 0, 0, -192 / SHEET.above, 512, 288], () => fromAbove(g, car, form, number));
+  part(0, 386, 1024, 126, [along, 0, 0, -127 / SHEET.side, 512, 512], () => fromTheSide(g, car, form));
+  for (const end of [0, 1]) part(end * 512, 0, 511, 190, [512 / SHEET.end, 0, 0, -191 / SHEET.endHigh, 256 + end * 512, 191], () => (end ? tailPicture : nosePicture)(g, form, number));
   return canvas;
+}
+
+const line = (g, points, wide, colour, closed = false) => {
+  g.strokeStyle = colour; g.lineWidth = wide; g.lineJoin = g.lineCap = 'round';
+  g.beginPath(); points.forEach(([x, y]) => g.lineTo(x, y)); if (closed) g.closePath();
+  g.stroke();
+};
+const area = (g, points, colour) => { g.fillStyle = colour; g.beginPath(); points.forEach(([x, y]) => g.lineTo(x, y)); g.fill(); };
+/** A gap between panels, with light on its lower edge. */
+const gap = (g, points, closed) => { line(g, points.map(([x, y]) => [x + 0.006, y - 0.016]), 0.012, '#000048', closed); line(g, points, 0.013, '#d00000', closed); };
+const lettering = (g, text, size) => {
+  g.font = '900 50px Bahnschrift, "Roboto Condensed", "Arial Narrow", sans-serif';
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.scale(size / 50, size / 50);
+  g.fillText(text, 0, 0);
+};
+const striped = (car) => car.stripe && car.stripe !== 'none';
+
+function fromAbove(g, car, { body, front }, number) { // z to the right, x up
+  const [z0, z1, z2, z3, , below, above] = body.cabin;
+  if (striped(car)) {
+    g.fillStyle = '#0f0';
+    if (body === BODIES.muscle || body === BODIES.coupe) for (const x of [-0.2, 0.2]) g.fillRect(-3, x - 0.11, 6, 0.22);
+    else if (body === BODIES.rally || body === BODIES.buggy) { g.fillRect(-3, 0.22, 6, 0.4); g.fillRect(-3, 0.07, 6, 0.07); }
+    else for (const s of [-1, 1]) area(g, [[2.6, s * 0.05], [2.6, s * 0.12], [-2.6, s * 0.52], [-2.6, s * 0.24]], '#0f0');
+  }
+  gap(g, [[z0 + 0.12, 0.72], [front - 0.32, 0.55], [front - 0.32, -0.55], [z0 + 0.12, -0.72]]);
+  if (z3 > body.back + 0.3 || !body.open) gap(g, [[z3 - 0.05, 0.66], [body.back + 0.14, 0.6], [body.back + 0.14, -0.6], [z3 - 0.05, -0.66]]);
+  for (const s of [-1, 1]) for (let i = 0; i < 3; i++) line(g, [[1.35 + i * 0.13, s * 0.3], [1.3 + i * 0.13, s * 0.5]], 0.035, '#f00');
+  if (body.open) return;
+  // Windscreen and back window: painted pillars beside them, a black frame, light across the glass.
+  for (const [low, high] of [[z0, z1], [z3, z2]]) {
+    const pane = [[low, below - 0.09], [high, above - 0.07], [high, 0.07 - above], [low, 0.09 - below]];
+    area(g, pane, '#f00');
+    g.save();
+    g.beginPath(); pane.forEach(([x, y]) => g.lineTo(x, y)); g.clip();
+    const long = high - low;
+    for (const [x, wide2, light] of [[-0.34, 0.2, '#ff0078'], [-0.02, 0.05, '#ff0060']]) area(g, [[low - long * 0.1, x], [low - long * 0.1, x + wide2], [high, x + wide2 + 0.34], [high, x + 0.34]], light);
+    line(g, [[high, -1], [high, 1]], 0.09, '#800000'); // tinted at the top
+    g.restore();
+    line(g, pane, 0.045, '#800000', true);
+  }
+  g.fillStyle = '#00f'; // a number on the roof, to be read from behind
+  g.translate((z1 + z2) / 2, 0);
+  g.transform(0, 1, -1, 0, 0, 0);
+  lettering(g, String(number), 0.52);
+}
+
+function fromTheSide(g, car, { body, base, roof, hip, floor }) { // z to the right, y up
+  const [z0, z1, z2, z3] = body.cabin;
+  if (striped(car)) area(g, [[body.axles[0] + 0.3, 0.72], [body.axles[1] + 0.1, 0.47], [body.axles[1] + 0.1, 0.43], [body.axles[0] + 0.3, 0.56]], '#0f0');
+  if (body.open) { gap(g, [[-0.6, 0.86], [-0.6, 0.55], [0.4, 0.55], [0.4, 0.86]]); return; }
+  const [a, b] = [z2 + 0.02, Math.min(z0 - 0.3, body.axles[1] - 0.44)]; // the door
+  const sill = floor(0) + 0.13;
+  gap(g, [[a, hip(a) - 0.02], [a - 0.05, mix(sill, hip(a), 0.5)], [a + 0.1, sill], [b - 0.05, sill], [b, sill + 0.1], [b, hip(b) - 0.02]]);
+  line(g, [[body.axles[0] + 0.5, sill + 0.12], [body.axles[1] - 0.46, sill + 0.05]], 0.05, '#500000'); // a fold low on the door
+  line(g, [[body.axles[0] + 0.5, sill + 0.085], [body.axles[1] - 0.46, sill + 0.02]], 0.02, '#000048');
+  line(g, [[a + 0.1, hip(a) - 0.13], [a + 0.24, hip(a) - 0.135]], 0.03, '#f00');
+  line(g, [[a + 0.1, hip(a) - 0.115], [a + 0.24, hip(a) - 0.12]], 0.01, '#0000a0');
+  // Windows between painted pillars.
+  const [from, to] = [mix(z3, z2, 0.42), mix(z0, z1, 0.2)];
+  const middle = mix(z2, z1, 0.3);
+  for (const [l, r] of [[from, middle - 0.035], [middle + 0.035, to]]) {
+    const span = Array.from({ length: 7 }, (_, i) => l + ((r - l) * i) / 6);
+    const pane = [...span.map((z) => [z, Math.max(base(z) + 0.05, roof(z) - 0.085)]), ...span.reverse().map((z) => [z, base(z) + 0.02])];
+    area(g, pane, '#f00');
+    g.save();
+    g.beginPath(); pane.forEach(([x, y]) => g.lineTo(x, y)); g.clip();
+    for (const [x, wide] of [[0.3, 0.2], [0.62, 0.05]]) area(g, [[l + x, 0], [l + x + wide, 0], [l + x + wide - 0.5, 1.7], [l + x - 0.5, 1.7]], '#ff0070');
+    g.restore();
+    line(g, pane, 0.035, '#800000', true);
+  }
+}
+
+const [LENS, HOT, HOLE, WHITE] = ['#f00', '#f0f', '#0f0', '#00f'];
+/** Tools to draw on both halves of an end at once. */
+function halves(g) {
+  const both = (draw) => { for (const s of [-1, 1]) { g.save(); g.scale(s, 1); draw(); g.restore(); } };
+  const outline = (x, y, w, h, r) => { g.beginPath(); g.roundRect(x - w, y - h, w * 2, h * 2, r); };
+  return {
+    disc: (x, y, r, colour) => both(() => { g.fillStyle = colour; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); }),
+    ring: (x, y, r, wide, colour) => both(() => { g.strokeStyle = colour; g.lineWidth = wide; g.beginPath(); g.arc(x, y, r, 0, 7); g.stroke(); }),
+    block: (x, y, w, h, r, colour) => both(() => { g.fillStyle = colour; outline(x, y, w, h, r); g.fill(); }),
+    frame: (x, y, w, h, r, wide, colour) => both(() => { g.strokeStyle = colour; g.lineWidth = wide; outline(x, y, w, h, r); g.stroke(); }),
+    area: (points, colour) => both(() => area(g, points, colour)),
+    line: (points, wide, colour) => both(() => line(g, points, wide, colour)),
+  };
+}
+
+function nosePicture(g, { body, front, wide, hip, floor }) { // x to the right, y up
+  const d = halves(g);
+  const [w, low, high] = [wide(front) - 0.05, floor(front), hip(front)];
+  const [x, y] = [body.noseLamp[0] * w, mix(low, high, body.noseLamp[1])];
+  const tall = high - low;
+  const mesh = (l, r, bottom, top) => { for (let k = l; k < r; k += 0.05) d.line([[k, bottom], [k + 0.03, top]], 0.009, '#009000'); };
+  if (body.lights !== 'grille') { // an opening low in the middle, and one on each side
+    const wideHole = body.lights === 'eyes' ? 0.42 : 0.56;
+    d.block(0, low + tall * 0.2, w * wideHole, tall * 0.13, 0.03, HOLE);
+    mesh(0, w * wideHole - 0.04, low + tall * 0.1, low + tall * 0.3);
+    if (!body.open) d.area([[w * (wideHole + 0.1), low + tall * 0.08], [w * (wideHole + 0.08), low + tall * 0.3], [w * 0.98, low + tall * 0.42], [w * 0.98, low + tall * 0.1]], HOLE);
+  }
+  if (body.lights === 'slits') { // a swept glass with two bright eyes over a bright line
+    const k = tall / 0.3;
+    d.area([[w + 0.19, y + 0.085 * k], [w * 0.62, y + 0.055 * k], [w * 0.36, y - 0.04 * k], [w * 0.44, y - 0.06 * k], [w + 0.05, y - 0.03 * k]], LENS);
+    d.line([[w * 0.42, y - 0.045 * k], [w * 0.7, y - 0.032 * k], [w + 0.05, y - 0.01 * k], [w + 0.13, y + 0.045 * k]], 0.016, HOT);
+    d.disc(w * 0.72, y + 0.013 * k, 0.03, HOT); d.disc(w * 0.88, y + 0.024 * k, 0.03, HOT);
+  } else if (body.lights === 'dots') { // a black line with four eyes and a hook round the corner
+    d.area([[w + 0.22, y + 0.075], [w * 0.38, y + 0.024], [w * 0.38, y - 0.032], [w + 0.04, y - 0.018]], LENS);
+    for (const i of [0, 1, 2, 3]) d.disc(w * (0.47 + i * 0.14), y + 0.002 + i * 0.008, 0.02 + i * 0.002, HOT);
+    d.line([[w * 1.02, y - 0.002], [w + 0.17, y + 0.055]], 0.018, HOT);
+  } else if (body.lights === 'grille') { // everything behind one wide opening
+    d.block(0, y, w - 0.02, tall * 0.19, 0.05, HOLE);
+    d.block(0, low + tall * 0.2, w * 0.6, tall * 0.09, 0.03, HOLE);
+    for (let i = -2; i < 3; i++) d.line([[0, y + i * 0.045], [w * 0.6, y + i * 0.045]], 0.01, '#007000');
+    d.line([[0, y], [w * 0.6, y]], 0.014, WHITE);
+    d.disc(0, y, 0.045, WHITE); d.disc(0, y, 0.03, HOLE);
+    d.disc(x, y, 0.105, LENS); d.ring(x, y, 0.082, 0.02, HOT); d.disc(x, y, 0.036, HOT);
+    d.block(w * 0.82, low + tall * 0.21, 0.06, 0.018, 0.018, HOT);
+  } else if (body.lights === 'pair') { // a rounded glass with two eyes and a brow
+    d.block(0, y, w * 0.5, 0.04, 0.03, HOLE);
+    d.block(x + 0.03, y, 0.2, 0.09, 0.05, LENS);
+    d.disc(x - 0.09, y - 0.008, 0.05, HOT); d.disc(x + 0.04, y - 0.008, 0.05, HOT);
+    d.line([[x - 0.14, y + 0.066], [x + 0.2, y + 0.066]], 0.014, HOT);
+  } else { // one round eye
+    const r = body.open ? 0.085 : 0.11;
+    d.disc(x, y, r * 1.12, HOLE); d.disc(x, y, r, LENS); d.ring(x, y, r * 0.76, 0.018, HOT); d.disc(x, y, r * 0.36, HOT);
+  }
+}
+
+function tailPicture(g, { body, back, wide, hip, floor }, number) { // x to the right, y up
+  const d = halves(g);
+  const [w, low, high] = [wide(back) - 0.05, floor(back), hip(back)];
+  const [x, y] = [body.tailLamp[0] * w, mix(low, high, body.tailLamp[1])];
+  const tall = high - low;
+  if (body.open) {
+    d.block(0, low + 0.03, w, 0.06, 0.02, HOLE);
+    d.disc(x, y, 0.098, HOLE); d.disc(x, y, 0.085, LENS); d.ring(x, y, 0.055, 0.02, HOT);
+    return;
+  }
+  // Under the bumper: an opening with fins that carry on the paint.
+  d.area([[0, 0], [0, low + tall * 0.3], [w * 0.62, low + tall * 0.3], [w * 0.76, low + tall * 0.17], [w + 0.4, low + tall * 0.17], [w + 0.4, 0]], HOLE);
+  for (const at of [0.24, 0.36, 0.48]) d.line([[at * 0.92, low], [at, low + tall * 0.24]], 0.014, '#00d800');
+  d.block(w * 0.88, low + tall * 0.27, 0.07, 0.014, 0.014, '#a00000');
+  d.line([[0, low + tall * 0.36], [w * 0.7, low + tall * 0.36], [w + 0.1, low + tall * 0.3]], 0.012, '#00a000');
+  if (body.tails === 'bar') { // one line from side to side, with three teeth under each end
+    d.block(0, y - 0.01, w + 0.2, 0.115, 0.05, HOLE);
+    d.block(0, y + 0.045, w + 0.13, 0.026, 0.02, LENS);
+    d.block(0, y + 0.045, w + 0.12, 0.012, 0.01, HOT);
+    for (const i of [0, 1, 2]) { d.block(w * (0.92 - i * 0.16), y - 0.046, 0.055, 0.034, 0.014, LENS); d.block(w * (0.92 - i * 0.16), y - 0.046, 0.035, 0.014, 0.008, HOT); }
+  } else if (body.tails === 'blocks') { // three upright blocks
+    d.block(w * 0.66, y, w * 0.37, 0.1, 0.03, HOLE);
+    for (const i of [0, 1, 2]) {
+      const at = w * (0.9 - i * 0.235);
+      d.block(at, y, 0.082, 0.078, 0.022, LENS); d.frame(at, y, 0.05, 0.047, 0.012, 0.022, HOT);
+    }
+  } else if (body.tails === 'ring') { // a bright loop in black mesh
+    d.block(0, y, w + 0.02, 0.115, 0.03, HOLE);
+    for (let k = 0; k < w; k += 0.045) d.line([[k, y - 0.1], [k + 0.05, y + 0.1]], 0.008, '#009000');
+    d.block(x, y, 0.27, 0.085, 0.05, LENS); d.block(x, y, 0.19, 0.03, 0.02, HOLE);
+    d.frame(x, y, 0.235, 0.062, 0.04, 0.022, HOT);
+  } else if (body.tails === 'pillars') { // tall, on the very corners
+    d.block(x + 0.03, y, 0.15, 0.2, 0.05, HOLE); d.block(x + 0.03, y, 0.13, 0.18, 0.04, LENS);
+    d.line([[x + 0.1, y + 0.13], [x - 0.05, y + 0.13], [x - 0.05, y - 0.13], [x + 0.1, y - 0.13]], 0.032, HOT);
+    d.block(x + 0.05, y, 0.035, 0.03, 0.015, WHITE);
+  } else { // two round lamps on each side
+    for (const at of [x + 0.12, x - 0.12]) { d.disc(at, y, 0.112, HOLE); d.disc(at, y, 0.095, LENS); d.ring(at, y, 0.062, 0.022, HOT); }
+  }
+  // A third lamp that only shows when braking, and the plate.
+  if (body.tails !== 'bar') d.block(0, high - 0.035, 0.16, 0.012, 0.01, LENS);
+  const plate = low + tall * (body.tails === 'pillars' ? 0.5 : 0.41);
+  d.block(0, plate, 0.25, 0.058, 0.012, HOLE); d.block(0, plate, 0.238, 0.047, 0.01, WHITE);
+  g.fillStyle = HOLE;
+  g.translate(0, plate); g.scale(1.25, -1);
+  lettering(g, `WV ${number}`, 0.095);
 }

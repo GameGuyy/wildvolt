@@ -28,13 +28,13 @@ const PALE = skin([0.85, 0.85, 0.83]);
 const TINTED = skin([1, 1, 1], { tint: true });
 const STONE = skin([1, 1, 1], { tint: true });
 const DARK = skin([0.18, 0.19, 0.22]);
+const SEATS = skin([0.21, 0.22, 0.26]);
 const LAMP = skin([1, 0.88, 0.66], { shine: SHINE.all });
 const GLOW = skin([1, 1, 1], { tint: true, shine: SHINE.all });
 const OFFICE = skin([0.9, 0.88, 0.86], { layer: 'office', shine: SHINE.windows, tint: true });
 const GLASS = skin([0.9, 0.95, 1], { layer: 'glass', shine: SHINE.windows, tint: true });
 const NEON = skin([1, 1, 1], { layer: 'neon', shine: SHINE.sign });
 const BOARD = skin([1, 1, 1], { layer: 'board', shine: SHINE.sign });
-const CROWD = skin([1, 1, 1], { layer: 'crowd' });
 const METAL = skin([1, 1, 1], { layer: 'metal', tint: true });
 
 /** A leaf or sign seen from both sides. */
@@ -174,14 +174,41 @@ function neonHouse(near) {
   return shape;
 }
 
+/** Half the width of two people sitting together. The shader turns each pair to the eye. */
+export const PAIR = 0.64;
+const PAIRS = 12; // side by side in a stand
+
+/** Rows of people, one above and behind the other. */
+function people(shape, near, [x0, y0], [x1, y1], rnd) {
+  const rows = 4;
+  const cards = near ? PAIRS : 1;
+  const wide = 15.6 / cards;
+  if (near) shape.quad([x0 + 0.5, y0, 8], [x0 + 0.5, y0, -8], [x1 + 0.5, y1, -8], [x1 + 0.5, y1, 8], SEATS);
+  for (let i = 0; i < rows; i++) {
+    const [x, y] = [x0 + ((x1 - x0) * i) / rows, y0 + ((y1 - y0) * i) / rows - 0.15];
+    for (let k = 0; k < cards; k++) {
+      const z = 7.8 - wide * (k + 0.5) + (near ? (rnd() - 0.5) * 0.12 : 0);
+      const half = near ? PAIR : 7.8;
+      const v = (rnd() < 0.5 ? 0 : 0.25) + 0.004;
+      const u = Math.floor(rnd() * 8) / 8 + 0.004;
+      // Its shade, which is also what tells one pair's time from another's.
+      const look = skin([0.8 + rnd() * 0.2, 0.8 + rnd() * 0.2, 0.8 + rnd() * 0.2], { layer: 'crowd', shine: SHINE.windows });
+      const [a, b] = [u, u + (near ? 0.242 : 1.617)];
+      shape.quad([x, y, z + half], [x, y, z - half], [x, y + 1.24, z - half], [x, y + 1.24, z + half], look, [a, v, b, v, b, v + 0.242, a, v + 0.242]);
+    }
+  }
+}
+
 function stand(near) {
   const shape = new Shape();
-  const crowd = (y0, y1, x0, x1, v) => shape.quad([x0, y0, 8], [x0, y0, -8], [x1, y1, -8], [x1, y1, 8], CROWD, [0, v, 2, v, 2, v + 1, 0, v + 1]);
-  shape.box([-4.7, 0.6, 0], [0.15, 0.9, 8], skin([1, 1, 1], { tint: true }));
-  crowd(1.2, 4.0, -4.4, 0.4, 0);
+  const rnd = random(77);
+  if (near) shape.box([-4.7, 0.6, 0], [0.15, 0.9, 8], TINTED);
+  else shape.quad([-4.8, -0.3, 8], [-4.8, -0.3, -8], [-4.8, 1.5, -8], [-4.8, 1.5, 8], TINTED);
+  people(shape, near, [-4.4, 1.2], [0.4, 4.0], rnd);
   shape.quad([0.4, 4.0, 8], [0.4, 4.0, -8], [0.4, 5.0, -8], [0.4, 5.0, 8], TINTED);
-  crowd(5.0, 8.2, 0.6, 5.4, 0.5);
+  people(shape, near, [0.6, 5.0], [5.4, 8.2], rnd);
   shape.quad([5.6, -1, -8], [5.6, -1, 8], [5.6, 11.4, 8], [5.6, 11.4, -8], PALE);
+  if (near) shape.quad([5.55, 7.6, 8], [5.55, 7.6, -8], [5.55, 9.7, -8], [5.55, 9.7, 8], SEATS);
   shape.quad([-4.5, -1, -8], [5.6, -1, -8], [5.6, 11.4, -8], [-2, 3, -8], DARK);
   shape.quad([5.6, -1, 8], [-4.5, -1, 8], [-2, 3, 8], [5.6, 11.4, 8], DARK);
   both(shape, [-3.2, 11.9, 8], [-3.2, 11.9, -8], [5.7, 11.0, -8], [5.7, 11.0, 8], TINTED);
@@ -245,22 +272,18 @@ function arch() {
 function tunnel(near) {
   const shape = new Shape();
   const steps = near ? 8 : 4;
-  const wall = skin([0.5, 0.5, 0.54]);
+  const wall = skin([0.62, 0.62, 0.64], { layer: 'lining', shine: SHINE.sign });
   const line = Array.from({ length: steps + 1 }, (_, i) => {
     const a = (i / steps) * Math.PI;
     return [-Math.cos(a) * (1.1 + Math.sin(a) * 0.05), Math.sin(a) ** 0.7 * 7.2 - 0.5];
   });
   for (let i = 0; i < steps; i++) {
     const [[x0, y0], [x1, y1]] = [line[i], line[i + 1]];
-    const lit = near && (i === 2 || i === 5);
-    shape.quad([x0, y0, -2.05], [x1, y1, -2.05], [x1, y1, 2.05], [x0, y0, 2.05], i % 2 ? wall : skin([0.42, 0.42, 0.47]));
-    if (lit) {
-      const at = (k, z) => [x0 + (x1 - x0) * k - Math.sign(x0 + x1) * 0.012, y0 + (y1 - y0) * k - 0.1, z];
-      shape.quad(at(0.4, -1.5), at(0.6, -1.5), at(0.6, 1.5), at(0.4, 1.5), LAMP);
-    }
+    const [low, high] = [i, i + 1].map((k) => 1 - Math.abs(1 - (2 * k) / steps)); // 0 at the ground, 1 at the top
+    shape.quad([x0, y0, 2.05], [x1, y1, 2.05], [x1, y1, -2.05], [x0, y0, -2.05], wall, [1, low, 1, high, 0, high, 0, low]);
     // The outside, a little larger.
     const o = ([x, y], z) => [x * 1.09, y * 1.1 + 0.2, z];
-    shape.quad(o(line[i + 1], -2.05), o(line[i], -2.05), o(line[i], 2.05), o(line[i + 1], 2.05), TINTED);
+    shape.quad(o(line[i], -2.05), o(line[i + 1], -2.05), o(line[i + 1], 2.05), o(line[i], 2.05), TINTED);
     shape.quad([x1, y1, -2.05], [x0, y0, -2.05], o(line[i], -2.05), o(line[i + 1], -2.05), PALE);
     shape.quad([x0, y0, 2.05], [x1, y1, 2.05], o(line[i + 1], 2.05), o(line[i], 2.05), PALE);
   }
@@ -372,7 +395,7 @@ export const PROPS = {
   office: [...twice(office), 0.9, 1e9, 1300],
   glass: [...twice(glass), 0.9, 1e9, 1400],
   neonHouse: [() => neonHouse(true), () => neonHouse(false), 0.9, 160, 800],
-  stand: [() => stand(true), () => stand(false), 0.9, 160, 800],
+  stand: [() => stand(true), () => stand(false), 0.9, 42, 800],
   crane: [() => crane(true), () => crane(false), 0.9, 260, 1200],
   container: [...twice(container), 0.9, 1e9, 520],
   arch: [...twice(arch), 0.6, 1e9, 800],
