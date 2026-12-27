@@ -125,7 +125,7 @@ const EDGED = 1.9;
 /** An accent nearer to the panel than this is no colour of its own any more: then it is the ink. */
 const SAME = 1.25;
 /** How strongly the lines of ruled paper are drawn, and how see-through a plate is that flashes up over the road. */
-export const RULED = 0.17;
+const RULED = 0.17;
 const FLASHED = 0.85;
 
 /** A colour over the brightest and over the darkest game. */
@@ -156,13 +156,18 @@ function inkFor(panel, shades, see, inks, least, drawn = []) {
 function panelOf({ surface, panel, second, panel_see: asked }) {
   const shades = SHADES.panel[surface];
   // The lines of the paper lie under words too.
-  const drawn = surface === 'paper' ? [blend(panel, second, RULED)] : [];
+  const drawn = (ruled) => (surface === 'paper' ? [blend(panel, second, ruled)] : []);
   for (let see = Math.max(asked, CLEAREST[surface]); see < 1; see = Math.round((see + 0.02) * 100) / 100) {
-    const found = inkFor(panel, shades, see, INKS[surface], READABLE + 0.4, drawn);
-    if (found) return found;
+    const found = inkFor(panel, shades, see, INKS[surface], READABLE + 0.4, drawn(RULED));
+    if (found) return { ...found, ruled: RULED };
   }
-  // The ink of the material if it can be read; if not, plain black or white always can.
-  return inkFor(panel, shades, 1, INKS[surface], READABLE + 0.4, drawn) ?? inkFor(panel, shades, 1, ['#000000', '#ffffff'], READABLE, drawn) ?? inkFor(panel, shades, 1, ['#000000', '#ffffff'], READABLE);
+  // The ink of the material if it can be read; if not, plain black or white always can, on lines as weak as that needs.
+  const found = inkFor(panel, shades, 1, INKS[surface], READABLE + 0.4, drawn(RULED));
+  if (found) return { ...found, ruled: RULED };
+  for (const ruled of [RULED, 0.12, 0.08, 0.04, 0]) {
+    const plain = inkFor(panel, shades, 1, ['#000000', '#ffffff'], READABLE, drawn(ruled));
+    if (plain) return { ...plain, ruled };
+  }
 }
 
 /**
@@ -193,7 +198,7 @@ const alike = (a, b) => contrast(a, b) < SAME && Math.hypot(...parts(a).map((v, 
 export function paletteOf(style, glow = '#35e0ff') {
   const { panel, surface } = style;
   const inks = INKS[surface];
-  const { see, ink, much, grounds } = panelOf(style);
+  const { see, ink, much, grounds, ruled } = panelOf(style);
   const lit = brightness(ink) > 0.2;
   // A quiet button is a little lighter than its panel, or darker where its words need that.
   const share = surface === 'glass' ? 0.17 : 0.06;
@@ -210,7 +215,7 @@ export function paletteOf(style, glow = '#35e0ff') {
   const button = buttonOf(own, SHADES.button[surface], inks);
   const onQuiet = [quiet, ...grounds];
   return {
-    accent, button, onAccent: button.ink, second: style.second, panel, see, padSee: Math.min(1, padSee), ink, quiet, grounds,
+    accent, button, onAccent: button.ink, second: style.second, panel, see, padSee: Math.min(1, padSee), ink, quiet, grounds, ruled,
     stops, saidSee: Math.min(1, saidSee),
     dim: readable(blend(ink, panel, 0.3), onQuiet, ink), accentInk: readable(accent, grounds, ink),
     gold: contrast(GOLD, panel) > 2.4 ? GOLD : '#e09400', edge: blend(panel, ink, 0.3), dark: inks[1], light: inks[0],

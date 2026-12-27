@@ -42,6 +42,7 @@ The commands know nothing else about a kind.
 | `words` | Words for replies: `name`, an example title; `file`, an example file; `topic`, an example for `inspect`; `tested`, as in "The races are done now"; `part`, as in "one track" |
 | `starter(title, wish)` | `{ name, text }[]`: a small plain game that works. `wish` is what the person said, which may choose its style |
 | `aboutStyle(wish)` | One line for the reply of `new`: which style that was, and how to change it. `''` for a section without styles |
+| `blocks(files)` | every block of the files, as `readBlocks` in core/lang.mjs gives them |
 | `mistakes({ name, text })` | `{ line, text }[]`: what is wrong inside one file, whatever the others hold |
 | `compile(files, { kept })` | `{ game, problems }`: see The language. `kept` remembers what takes long to work out between commands: `get(key)` and `set(key, value)`, and `far(text)` for how far it is, see `core/kit/keep.mjs`; let what `set` throws pass. It is null for `write`, which needs a quick answer: then leave that part out. `game` is null when a problem is an error, and must have a `title` |
 | `describe(game)` | Its parts in a few words |

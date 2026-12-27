@@ -100,15 +100,17 @@ export function stemOf(font) {
   }
   return Math.max(...at) - Math.min(...at);
 }
+/** What is written over, under or into the letter before it, and takes no room of its own. */
+export const JOINED = /[\p{M}\p{Cf}]/u;
 /** How wide a text is in units of its size. A sign that is not in the font counts as `missing`. */
 export function widthOf(font, text, missing = 0.6) {
   let sum = 0;
-  for (const sign of text) sum += (font.signs.get(sign.codePointAt(0))?.wide ?? missing * EM) / EM;
+  for (const sign of text) if (!JOINED.test(sign)) sum += (font.signs.get(sign.codePointAt(0))?.wide ?? missing * EM) / EM;
   return sum;
 }
 
 /** The signs of a text that the font does not have. */
-export const missingIn = (font, text) => [...new Set(text)].filter((sign) => sign > ' ' && !font.signs.has(sign.codePointAt(0)));
+export const missingIn = (font, text) => [...new Set(text)].filter((sign) => sign > ' ' && !JOINED.test(sign) && !font.signs.has(sign.codePointAt(0)));
 
 // ---- Writing a font file ----
 

@@ -18,8 +18,13 @@ const controlFields = (steers) => ({
 export const ownFields = ({ texts, feels, steers }) => ({
   ...(steers ? { controls: controlFields(steers) } : {}),
   feel: Object.fromEntries(feels.map((key) => [key, dial(0, 1, MIDDLE)])),
-  words: Object.fromEntries(Object.entries({ ...TEXTS, ...texts }).map(([key, of]) => [key, text(...of)])),
+  words: wordFields({ ...TEXTS, ...texts }),
 });
+/** What is put in while the game runs is needed; the name of another word, as in {nitro}, is not. */
+const wordFields = (all) => Object.fromEntries(Object.entries(all).map(([key, of]) => {
+  const rule = text(...of);
+  return [key, { ...rule, needs: rule.holes.filter((hole) => !Object.hasOwn(all, hole.slice(1, -1))) }];
+}));
 /** Their names: a game has one of each, and it needs no name of its own. */
 export const OWN = ['words', 'controls', 'feel'];
 

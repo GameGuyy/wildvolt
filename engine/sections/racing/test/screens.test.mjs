@@ -9,6 +9,8 @@ import { buildersOf } from '../kit/screens.mjs';
 import { carPicture } from '../kit/scene.mjs';
 import { SCREENS, STYLES } from '../ui/styles.mjs';
 import { finishScreen } from '../ui/finish.mjs';
+import { contrast, paletteOf } from '../../../core/ui/style.mjs';
+import { inkOn } from '../../../core/ui/skin.mjs';
 import { walk } from '../../../core/ui/layout.mjs';
 import { files } from './sample.mjs';
 import { files as plain } from './old/old.mjs';
@@ -34,6 +36,30 @@ test('a green car is green from the front and from behind in the pictures of the
       assert.ok(green > 1500 && red < green * 0.12 && white < green * 0.12, `${body} from ${turn}: ${green} green, ${red} red, ${white} white`);
     }
   }
+});
+
+test('no panel colour of paper leaves words that are hard to read, whatever the lines are drawn with', () => {
+  const steps = ['00', '66', 'aa', 'ff'];
+  for (const r of steps) for (const g of steps) for (const b of steps) for (const second of ['#2f7fc4', '#000000', '#ffffff', '#ffd23f', '#e02020']) {
+    const style = { ...STYLES.paper.usual, base: 'paper', surface: 'paper', panel: `#${r}${g}${b}`, second };
+    const p = paletteOf(style);
+    const worst = Math.min(...inkOn(style, p, 'panel')[1].map((ground) => contrast(p.ink, ground)));
+    assert.ok(worst >= 4.5, `${style.panel} with ${second}: ${worst}`);
+  }
+});
+
+test('the pictures show the way to steer that the game has', () => {
+  const shown = (steer) => {
+    const screen = placeScreen(made(`controls { steer: ${steer} }`).game, 'playing', buildersOf(made(`controls { steer: ${steer} }`).game).playing, [800, 360], '#35e0ff');
+    const box = screen.placed.parts.find(({ name }) => name === 'steering').node;
+    return box.kids.filter(({ other }) => !other).map(({ id }) => id);
+  };
+  assert.deepEqual([shown('buttons'), shown('drag'), shown('tilt')], [['left', 'right'], ['slide'], []]);
+});
+
+test('what is cut off is blamed on what the author can change', () => {
+  const told = (text) => { const files = withLines(text); return section.screens(compile(files).game, files).findings.map((one) => one.text).join('\n'); };
+  assert.match(told('style { base: chrome }\nscreen menu { race: L }'), /is cut off when .*Give race the size M -> "style.wv" line 2/);
 });
 
 test('a game without these words has the first style, all filled in', () => {

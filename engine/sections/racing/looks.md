@@ -10,6 +10,8 @@ After a change: `node wildvolt.mjs write style.wv`, then `node wildvolt.mjs play
 
 Do what is asked, only that, and at once. Say in one short line what you changed. People write short and with mistakes: read what they mean.
 
+**The game keeps its earlier wishes in `style.wv`, and `write` replaces the whole file.** So take the file as it is now (`game/src/style.wv`), copy it, change or add only your line in the block that is there, keep all others, and write the whole copy. After `style { base: paper }`, the wish for pink gives `style { base: paper, accent: #ff5fa8 }`. `write` tells what is gone from the game.
+
 | They say | You change |
 |---|---|
 | make it cute, for my kid | `style { base: paper }` |

@@ -8,6 +8,7 @@ import { newProject, openProject, plainly, replaceFiles, saveProject, slugFor, t
 import { describeFiles, keepForUndo, lineCount, readSource, undoWrite, writeSource } from './source.mjs';
 import guide from './guide.md';
 import { projectIn, withProject } from './carry.mjs';
+import { lostIn } from '../lang.mjs';
 import { isPlainName, readFiles, whyNot } from './files.mjs';
 import { NotYet, openKept } from './keep.mjs';
 import { findBrowser, findPython, freeSpace, hasProject, howToRun, makeShell } from './shell.mjs';
@@ -33,6 +34,8 @@ const DRAW_UNTIL = START + 48_000;
 /** Results are kept this often, for a command that is cut off. */
 const KEEP_EVERY = 6000;
 const MOST_LINES = 25;
+/** So many blocks that a file no longer has are named. */
+const MOST_LOST = 6;
 
 const WELCOME = `Wildvolt ${VERSION}: write, really playtest and ship a small 3D game as one web file.
 Ready: ${readyKinds.join(', ')}. Not ready yet: ${COMING.join(', ')}.
@@ -283,6 +286,7 @@ const COMMANDS = {
     const file = readSource(dir, args[0]);
     sent(file.source.length);
     if (!isPlainName(file.name)) throw new Error(`Not written: ${q(file.name.slice(0, 80))} is not a plain name for a source file. Use letters, numbers, - and _, as in ${section.words.file}.`);
+    const before = readFiles(dir);
     const { replaced } = writeSource(dir, file, ({ name, source }) => {
       if (!source.trim()) throw new Error(`Not written: ${q(name)} is empty. To take a file out of the game: ${SELF} remove ${name}`);
       const mistakes = section.mistakes({ name, text: source });
@@ -295,6 +299,8 @@ const COMMANDS = {
     unfinish(dir, current);
     const lines = lineCount(file.source);
     say(`OK  ${replaced ? 'replaced' : 'added'} ${q(file.name)}: ${lines} line${lines === 1 ? '' : 's'}.`);
+    const lost = replaced ? lostIn(section.blocks(before), section.blocks(readFiles(dir))) : [];
+    if (lost.length) say(`Gone from the game with the old file: ${lost.slice(0, MOST_LOST).join('; ')}${lost.length > MOST_LOST ? `; and ${lost.length - MOST_LOST} more` : ''}. Not meant? "undo", then add your lines to the old file and write all of it.`);
     together(dir, section, say);
   },
 

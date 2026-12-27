@@ -1,5 +1,5 @@
 // Fills shapes and letters with smooth edges in plain JavaScript, for pictures of a game's screens.
-import { EM, LINE } from './letters.mjs';
+import { EM, JOINED, LINE } from './letters.mjs';
 
 const rgbOf = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
 
@@ -203,6 +203,7 @@ export class Painting {
     const d = [];
     let at = x;
     for (const sign of text) {
+      if (JOINED.test(sign)) continue;
       const letter = font.signs.get(sign.codePointAt(0));
       if (letter) d.push(...letterMarks(letter.lines, (gx, gy) => [at + gx * k, base - gy * k]));
       else if (sign > ' ') d.push('M', at + px * 0.08, base, 'L', at + px * 0.08, base - px * 0.7, 'L', at + px * 0.52, base - px * 0.7, 'L', at + px * 0.52, base, 'Z');

@@ -6,6 +6,9 @@ import { compile } from '../rules/lang.mjs';
 import { placeScreen } from '../../../core/kit/screens.mjs';
 import { walk } from '../../../core/ui/layout.mjs';
 import { TEXTS, written } from '../../../core/ui/texts.mjs';
+import { fontsFor } from '../../../core/kit/fonts.mjs';
+import { widthOf } from '../../../core/kit/letters.mjs';
+import { titleIn } from '../../../core/lang.mjs';
 import { buildersOf, wordScreens } from '../kit/screens.mjs';
 import { STYLES } from '../ui/styles.mjs';
 import { OURS, WORDS } from '../ui/words.mjs';
@@ -129,6 +132,26 @@ test('a line of a rival has room for 40 letters each, and a game holds only the 
   assert.deepEqual(Object.keys(REWARD_WORDS).filter((key) => !Object.hasOwn(sample.words, key)), []);
   const { words } = compile(plain).game;
   assert.deepEqual(Object.keys(words).sort(), Object.keys(ALL).filter((key) => !Object.hasOwn(CAST_WORDS, key) && !Object.hasOwn(REWARD_WORDS, key)).sort());
+});
+
+test('names and words in Hindi, Persian and with joined emoji are taken, counted as people count, and drawn', () => {
+  const family = '\u{1F468}\u200d\u{1F469}\u200d\u{1F467}';
+  const text = `words { race: "दौड़ो", win: "आप जीते!", go: "چلو", garage: "می\u200cروم", drift: "क्\u200dया", nitro: "${family}${family}${family}" }`;
+  const { game, problems } = made(text);
+  assert.deepEqual(problems, []);
+  assert.deepEqual([game.words.garage, game.words.drift, game.words.nitro], ['می\u200cروم', 'क्\u200dया', family.repeat(3)]);
+  const named = compile([...files.filter(({ name }) => name !== 'game.wv'), { name: 'game.wv', text: files.find(({ name }) => name === 'game.wv').text.replace('"Monsoon Rush"', '"राजा की रफ़्तार ❤\ufe0f\u200d🔥"') }]);
+  assert.equal(named.game.title, 'राजा की रफ़्तार ❤\ufe0f\u200d🔥');
+  assert.deepEqual(section.screens(named.game, files).findings, []);
+  assert.equal(titleIn('می\u200cروم \u202eabc\u200b', ''), 'می\u200cروم abc');
+  for (const bad of ['a\u202eb', '\u200dab', 'a\u200bb', 'a\u200d\u202e']) assert.match(said(`words { race: "${bad}" }`)[0], /cannot be seen/, JSON.stringify(bad));
+  // A sign over or under another takes no room of its own.
+  const { text: font } = fontsFor(game.style);
+  assert.equal(widthOf(font, 'कि'), widthOf(font, 'क'));
+});
+
+test('words that leave out what the game puts in are told of', () => {
+  assert.deepEqual(said('words { car_of: "Auto {n}", later: "{n}.", hint_nitro: "Hit it!" }'), ['note 1 car_of leaves out {all}, so the player does not read that. The usual words are "Car {n} of {all}".']);
 });
 
 test('a word that is still too wide is found with its line', () => {

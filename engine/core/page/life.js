@@ -2,6 +2,7 @@
 // the size of the picture, the frames, and the phone test. What is played in between belongs to the section.
 
 import { noPictureCard } from '../ui/cards.mjs';
+import { TOUCH } from '../ui/layout.mjs';
 import { Cards } from './cards.js';
 import { runsWell } from './quality.js';
 import { Screens, setBar } from './screens.js';
@@ -266,7 +267,16 @@ export class Life {
     const { state, sound, stage } = this;
     addEventListener('keydown', (e) => { if (state.at === 'title' && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); this.touch(); } });
     // Browsers drop a click that comes right after a swipe, so lifting the finger counts too.
-    for (const kind of ['pointerup', 'click']) $('hud').addEventListener(kind, ({ target }) => { if (target.closest('#pause')) { sound.play('click'); this.stop(); } });
+    // One that was pulled away from the button is taken back.
+    let from = null;
+    const onPause = ({ target }) => target.closest('#pause');
+    $('hud').addEventListener('pointerdown', (e) => { from = onPause(e) && [e.clientX, e.clientY]; });
+    const pressed = (e) => {
+      if (!onPause(e) || (e.type === 'pointerup' && !(from && Math.hypot(e.clientX - from[0], e.clientY - from[1]) < TOUCH / 2))) return;
+      sound.play('click');
+      this.stop();
+    };
+    for (const kind of ['pointerup', 'click']) $('hud').addEventListener(kind, pressed);
     addEventListener('keydown', (e) => { if (e.key === 'Escape' || e.key === 'p') this.stop(); });
     addEventListener('popstate', () => {
       if (!state.guarded) return;

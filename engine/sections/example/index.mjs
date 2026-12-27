@@ -1,7 +1,7 @@
 // The example section, as small as one can be. It is not a kind that the kit offers: `../index.mjs` does not name it.
 // A test builds, plays and ships it, so what README.md says about sections stays true.
 import { STYLES } from './rules/sim.mjs';
-import { compile } from './rules/lang.mjs';
+import { blocksIn, compile } from './rules/lang.mjs';
 import { TIMES, judge, test } from './kit/playtest.mjs';
 import { levelSheet } from './kit/pictures.mjs';
 import { starter } from './kit/starter.mjs';
@@ -20,6 +20,7 @@ export default {
   aboutStyle: () => '',
   words: { name: 'Lantern Pier', file: 'levels.wv', topic: 'levels', tested: 'The levels are played now', part: 'one level' },
   starter,
+  blocks: blocksIn,
   mistakes: ({ name, text }) => compile([{ name, text }], { alone: true }).problems.filter(({ level }) => level === 'error'),
   compile: (files) => compile(files),
   describe: (game) => `${count(game.levels.length, 'level')}, ${count(Object.keys(game.looks).length, 'look')}`,

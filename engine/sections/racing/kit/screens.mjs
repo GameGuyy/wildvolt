@@ -14,6 +14,11 @@ import { countWord, finishScreen, menuFacts, menuScreen, playingScreen, saidWord
 import { roadOf } from './playtest.mjs';
 import { Scene } from './scene.mjs';
 
+/** The race as it looks with one way to steer. The page makes the parts of all three, and its page.css hides the others. */
+const steeredBy = (steer, screen) => (steer === 'buttons' ? screen : { ...screen, parts: screen.parts.map((part) => (part.name !== 'steering' ? part : {
+  ...part, make(size) { const node = part.make(size); return { ...node, kids: node.kids.map((kid) => ({ ...kid, other: kid.id !== 'slide' || steer !== 'drag' })) }; },
+})) });
+
 /**
  * The start, the garage, the race, the pause, the finish and the settings, as the page would build them. `longest`: with
  * the longest names. `have`: what the player has.
@@ -37,7 +42,7 @@ export function buildersOf(game, longest, have = { stars: Math.min(7, game.races
   return {
     start: (about) => startScreen(about, { title: game.title }),
     menu: (about) => menuScreen(about, { ...menuFacts(game, car, race, have), track: roadOf(game, game.races[race]).track }, game.screens.menu.places),
-    playing: (about) => playingScreen(about, { place: 2, cars, lap: game.races[0].laps > 1 ? `${words.lap} 1/${game.races[0].laps}` : words.sprint, clock: '0:41.7', speed: Math.round(game.cars[0].speed * 0.94), nitro: 0.62, track, dots, hint: words.hint_drift }, game.screens.playing.places),
+    playing: (about) => steeredBy(game.controls.steer, playingScreen(about, { place: 2, cars, lap: game.races[0].laps > 1 ? `${words.lap} 1/${game.races[0].laps}` : words.sprint, clock: '0:41.7', speed: Math.round(game.cars[0].speed * 0.94), nitro: 0.62, track, dots, hint: words.hint_drift }, game.screens.playing.places)),
     pause: (about) => pauseScreen(about, { home: words.garage }),
     finish: (about) => finishScreen(about, longest
       ? { place: 5, seconds: 108.95, stars: 0, race: game.races[race].name, news: [words.new_best], hasNext: true, podium: [...[1, 2, 3].map((place) => ({ place, name: game.cars[car].name })), { place: 5, me: true }] }

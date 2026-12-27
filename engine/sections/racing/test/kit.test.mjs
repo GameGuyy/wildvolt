@@ -9,6 +9,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { readZip, writeZip } from '../../../core/kit/zip.mjs';
 import { projectIn } from '../../../core/kit/carry.mjs';
+import { readFiles } from '../../../core/kit/files.mjs';
 import { judge } from '../kit/checks.mjs';
 import { playtest } from '../kit/playtest.mjs';
 import { piecesOf } from '../kit/road.mjs';
@@ -183,6 +184,27 @@ describe('texts', () => {
     assert.equal((await good(cwd, 'guide', 'racing', 'looks')).out, LOOKS.replaceAll('node wildvolt.mjs', () => (`node "${KIT}"`)));
     assert.match((await good(cwd, 'inspect', 'controls')).out, /left_handed: yes/);
     assert.match((await good(cwd, 'inspect', 'what people say')).out, /buttons too small/);
+  });
+
+  test('five wishes one after another, done as the guide says, and none is lost', async () => {
+    const cwd = workspace();
+    await good(cwd, 'new', 'Berry Dash', '--kind', 'racing', '--wish', 'cute, for my kid');
+    const src = join(cwd, 'game', 'src', 'style.wv');
+    const wish = async (change) => { writeFileSync(join(cwd, 'style.wv'), change(readFileSync(src, 'utf8'))); return (await good(cwd, 'write', 'style.wv')).out; };
+    const outs = [
+      await wish((text) => text.replace(/base: paper/, 'base: paper, accent: #ff5fa8')),
+      await wish((text) => `${text}controls { buttons: L }\n`),
+      await wish((text) => text.replace('buttons: L', 'buttons: L, left_handed: yes')),
+      await wish((text) => `${text}words { nitro: "Turbo" }\n`),
+      await wish((text) => `${text}feel { shake: 0 }\n`),
+    ];
+    for (const out of outs) assert.doesNotMatch(out, /Gone from the game/);
+    const { game } = compileAll(readFiles(join(cwd, 'game')));
+    assert.deepEqual([game.style.base, game.style.accent, game.controls.buttons, game.controls.left_handed, game.words.nitro, game.feel.shake], ['paper', '#ff5fa8', 'L', true, 'Turbo', 0]);
+    // The line of the table by its words, as a whole file: the kit tells what that takes out.
+    const lost = await wish(() => 'style { accent: #2fb4ff }\n');
+    assert.match(lost, /^Gone from the game with the old file: style: base; controls; words; feel\. Not meant\? "undo", then add your lines to the old file and write all of it\.$/m);
+    assert.match((await good(cwd, 'guide', 'racing', 'looks')).out, /`write` replaces the whole file/);
   });
 
   test('the zip holds one folder with the skill, the program and the guide', () => {

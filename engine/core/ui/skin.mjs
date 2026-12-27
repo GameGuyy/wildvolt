@@ -5,7 +5,7 @@
 // 'Q', cx, cy, x, y, 'Z'. A fill is a colour, or { from: [x, y], to: [x, y], stops: [[0, colour], ...] }.
 
 import { chance, circle, corners4, moved, poly, ring, rounded, roundFrom, slanted } from './lines.mjs';
-import { blend, overGame, RULED } from './style.mjs';
+import { blend, overGame } from './style.mjs';
 
 /** The outline of a box in a style. `big` is for panels, which have larger corners than buttons. */
 export function shapeOf(style, w, h, { u = 1, big = false, round = false, slant = 0, inset = 0, seed = 1 } = {}) {
@@ -157,7 +157,7 @@ const SURFACES = {
       const x = w / 2 - wide / 2 + ((seed * 37) % 60 - 30) * u;
       return [
         ...SURFACES.paper.sheet(w, h, { ...how, big: true, alpha: p.see, line: how.style.border * 0.6 }),
-        { d: lines, stroke: p.second, width: u, alpha: RULED },
+        { d: lines, stroke: p.second, width: u, alpha: p.ruled },
         { d: byHand([[x, -9 * u], [x + wide, -12 * u], [x + wide + 2 * u, 9 * u], [x + 3 * u, 12 * u]], 1.3 * u, 9 * u, seed + 5), fill: '#ecd58a', alpha: 0.86 },
       ];
     },
@@ -358,7 +358,7 @@ export function inkOn(style, p, name, on = false) {
       if (name === 'hint') return ['dark', [STICKY]];
       if (name === 'pad') return ['dark', [...overGame(PAPER, 0.95), ...overGame(STICKY, 0.95)]];
       if (['quiet', 'icon', 'said'].includes(name)) return ['dark', [PAPER]];
-      return ['ink', [...p.grounds, blend(p.panel, p.second, RULED)]];
+      return ['ink', [...p.grounds, blend(p.panel, p.second, p.ruled)]];
     },
     ']surface:paper': 0,
     '[surface:metal': 0,

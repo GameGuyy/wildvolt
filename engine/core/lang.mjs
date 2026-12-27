@@ -7,8 +7,12 @@ const LIMITS = { files: 40, fileBytes: 200_000, name: 40, problems: 40, problem:
 /** What may stand in words for the player in braces: {n} or {nitro:small}. */
 const HOLE = /\{(\w+)(:small)?\}/g;
 const holesIn = (said) => [...new Set([...said.matchAll(HOLE)].map(([hole]) => hole.replace(':small', '')))];
-/** How many letters words have. What is put in counts as three. */
-const lettersOf = (said) => [...said.replace(HOLE, '000')].length;
+const letters = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
+/** How many letters words have, as a person counts them. What is put in counts as three. */
+const lettersOf = (said) => [...letters.segment(said.replace(HOLE, '000'))].length;
+/** Two signs that cannot be seen belong to some words: they join, or keep apart, the letters of Persian and Hindi and the parts of an emoji. */
+const JOINERS = /(?<=[^\s\p{C}])[\u200c\u200d](?!\p{C})/gu;
+const unseen = (said) => /\p{C}/u.test(said.replace(JOINERS, ''));
 
 // ---- Rules for a value. `usual` is the value when the line is left out; without one the line is needed. ----
 
@@ -55,7 +59,7 @@ export const quote = (text) => `"${cut(text)}"`;
 
 /** A title that the language takes: no quote marks, line ends or odd characters. `usual` when nothing is left. */
 export function titleIn(text, usual) {
-  const title = String(text).replace(/["“”]/g, "'").replace(/\p{C}/gu, '').trim().slice(0, LIMITS.name).trim();
+  const title = String(text).replace(/["“”]/g, "'").replace(/(?![\u200c\u200d])\p{C}/gu, '').replace(/(?<=^|\s)[\u200c\u200d]+/g, '').trim().slice(0, LIMITS.name).trim();
   return title && !(title in {}) ? title : usual;
 }
 
@@ -221,7 +225,7 @@ export class Reader {
 
   checkName(text, line) {
     if (text.length > LIMITS.name) this.report(line, `The name ${quote(text)} is too long. Use at most ${LIMITS.name} letters.`);
-    if (/\p{C}/u.test(text)) this.report(line, 'The name holds letters that cannot be seen. Type it again.');
+    if (unseen(text)) this.report(line, 'The name holds letters that cannot be seen. Type it again.');
     if (text in {}) this.report(line, `${quote(text)} cannot be used as a name. Choose another.`);
   }
 
@@ -313,19 +317,23 @@ export class Reader {
   }
 
   /** Words for the player. When they cannot be used, the game keeps its usual ones and the person is told. */
-  words({ usual, most, holes, many }, key, first, wrong) {
+  words({ usual, most, holes, needs = [], many }, key, first, wrong) {
     if (first.type !== 'string' && first.type !== 'word') return wrong(`${key} must be words in quotes, as in ${key}: ${quote(usual)}, not ${shown(first)}.`);
     const more = [];
     while (first.type === 'word' && this.now.type === 'word' && this.now.line === first.line && !isMark(this.after, ':')) more.push(this.take().value);
     if (more.length) return wrong(`Put quotes round the words, as in ${key}: ${quote([first.value, ...more].join(' '))}.`);
     const text = first.value.trim();
     if (!text) return wrong(`${key} has no letters. Write at least one, or take the line out for ${quote(usual)}.`);
-    if (/\p{C}/u.test(text)) return wrong(`${key} holds letters that cannot be seen. Type it again.`);
+    if (unseen(text)) return wrong(`${key} holds letters that cannot be seen. Type it again.`);
     const odd = holesIn(text).find((hole) => !holes.includes(hole));
     if (odd) return wrong(`${key} cannot hold ${cut(odd)}. ${holes.length ? `It can hold ${holes.join(' and ')}.` : 'Write it without { and }.'}`);
     // Several lines that take turns have the room each.
     const longest = many ? text.split(' / ').reduce((a, b) => (lettersOf(b) > lettersOf(a) ? b : a)) : text;
-    if (lettersOf(longest) <= most) return text;
+    if (lettersOf(longest) <= most) {
+      const left = needs.filter((hole) => !holesIn(text).includes(hole));
+      if (left.length) this.report(first.line, `${key} leaves out ${left.join(' and ')}, so the player does not read ${left.length > 1 ? 'those' : 'that'}. The usual words are ${quote(usual)}.`, 'note');
+      return text;
+    }
     this.report(first.line, `${key} has room for ${most} letters and ${quote(longest)} has ${lettersOf(longest)}, so the game says ${quote(usual)}. Write a shorter one.`, 'warn');
     return usual;
   }
@@ -403,6 +411,18 @@ export function named(made, type, wanted, block, key, reportIn) {
   const names = made.map(({ value }) => value.name);
   if (names.length) reportIn(block.file, block.lines[key], `There is no ${type} called ${quote(wanted)}. ${suggest(wanted, names)}`, 'error', { scope: 'game' });
   return null;
+}
+
+/** What blocks say that others no longer do, in words: a whole block, or the lines of one. */
+export function lostIn(before, after) {
+  const same = (a) => (b) => b.type === a.type && b.name === a.name;
+  return before.filter((one, i) => before.findIndex(same(one)) === i).flatMap((old) => {
+    const title = `${old.type}${old.name ? ` ${quote(old.name)}` : ''}`;
+    const now = after.filter(same(old));
+    if (!now.length) return [title];
+    const keys = Object.keys(old.lines).filter((key) => !now.some(({ lines }) => Object.hasOwn(lines, key)));
+    return keys.length ? [`${title}: ${keys.join(', ')}`] : [];
+  });
 }
 
 /** Finds places in a game that compiles: at('level', 'First Light', 'speed') gives { file, line }. */

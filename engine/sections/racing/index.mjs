@@ -1,5 +1,5 @@
 // The racing section: everything the commands need to make and test a racing game.
-import { compile } from './rules/lang.mjs';
+import { blocksIn, compile } from './rules/lang.mjs';
 import { buildGame } from './page.mjs';
 import { judge } from './kit/checks.mjs';
 import guide from './guide.md';
@@ -113,6 +113,7 @@ export default {
   starter,
   aboutStyle,
   mistakes: mistakesIn,
+  blocks: blocksIn,
   compile: compileAll,
   describe: (game) => [
     count(game.cars.length, 'car'), count(game.tracks.length, 'track'), count(Object.keys(game.looks).length, 'look'), count(game.races.length, 'race'),

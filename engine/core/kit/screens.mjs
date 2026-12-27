@@ -175,18 +175,24 @@ export function screenFindings({ name, about, keep, placed }) {
       if (node.press && (node.box[2] < TOUCH - 0.5 || node.box[3] < TOUCH - 0.5)) say(part.name, key, `the button ${node.press} is smaller than a finger needs (44)`);
       if (node.text === undefined) continue;
       const from = (node.cut && part.wants === 'L' ? key : null) ?? node.from ?? wordKey(node.text) ?? key;
-      for (const one of textFindings(node, [...above, node].filter((box) => box.skin), about, held)) say(part.name, one.key ?? from, one.text, one);
+      // Where a time has no room, a word beside it is too long.
+      const beside = node.cut && !node.from && !wordKey(node.text) ? longestIn(above.at(-1), wordKey) : null;
+      for (const one of textFindings(node, [...above, node].filter((box) => box.skin), about, held, { beside, large: part.wants === 'L' && part.name })) say(part.name, one.key ?? (beside ? wordKey(beside) : from), one.text, one);
     }
   }
   return found.map(({ part, key, text, note, once }) => ({ part, key, text, note, once }));
 }
 
+/** The longest of the game's own words in a box, or null. */
+const longestIn = (box, wordKey) => [...(box ? walk(box) : [])].map(([{ text }]) => text).filter((text) => text !== undefined && wordKey(text)).sort((a, b) => b.length - a.length)[0] ?? null;
+
 /** What is wrong with one text: { key, text, note, once }[]. `key` is left out where the text itself is to be changed. */
-function* textFindings(node, skins, about, held) {
+function* textFindings(node, skins, about, held, { beside, large }) {
   const { style } = about;
   const words = JSON.stringify(String(node.text));
   const font = fontsFor(style)[node.look.face];
-  if (node.cut && !node.short) yield { text: `${words} is cut off when ${held}. Use a shorter text` };
+  const help = large ? `Give ${large} the size M` : beside ? `Make ${JSON.stringify(beside)} beside it shorter` : 'Use a shorter text';
+  if (node.cut && !node.short) yield { text: `${words} is cut off when ${held}. ${help}` };
   const missing = missingIn(font, node.said.join(''));
   // All kinds of letters have the same signs, so choosing others would not help.
   if (missing.length) yield { note: true, once: 'signs', text: `none of the kinds of letters has ${missing.slice(0, 6).join(' ')}, as in ${words}, so the phone shows such a text in letters of its own` };
