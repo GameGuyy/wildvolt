@@ -42,7 +42,7 @@ Do what is asked, only that, and at once. Say in one short line what you changed
 | speed at the top | `screen playing { speed: top }` |
 | brake on the left side | `screen playing { buttons: bottom_left, steering: bottom_right }` |
 | show the car big in the garage | `screen menu { arrange: big_car }` |
-| make my car green | `paint` of that car, in `cars.wv` |
+| make my car green | `paint` of that car, in `cars.wv`: the whole body takes it. `stripe` lies over it, `trim` is the small parts, such as the sills and the wing |
 | night race, rain | `time: night, weather: rain` in the `look` of that track |
 | its too hard | `level` of the race 0.15 lower, in `races.wv` |
 | to easy, boring | `level` of the races 0.15 higher, one more of `rivals` |

@@ -450,8 +450,15 @@ export function numberOf(name) {
  */
 export function paintPicture(car, number) {
   const canvas = document.createElement('canvas');
-  canvas.width = SHEET.wide * SMALLER; canvas.height = SHEET.high * SMALLER;
-  const g = canvas.getContext('2d', { willReadFrequently: true });
+  [canvas.width, canvas.height] = PICTURE;
+  drawPicture(canvas.getContext('2d', { willReadFrequently: true }), car, number);
+  return canvas;
+}
+
+export const PICTURE = [SHEET.wide * SMALLER, SHEET.high * SMALLER];
+
+/** The same on any canvas of the size `PICTURE`: the kit's pictures have one of their own. */
+export function drawPicture(g, car, number) {
   const form = shell(car);
   const { body } = form;
   g.scale(SMALLER, SMALLER);
@@ -469,7 +476,6 @@ export function paintPicture(car, number) {
   part(0, 194, 1024, 188, [along, 0, 0, -192 / SHEET.above, 512, 288], () => fromAbove(g, car, form, number));
   part(0, 386, 1024, 126, [along, 0, 0, -127 / SHEET.side, 512, 512], () => fromTheSide(g, car, form));
   for (const end of [0, 1]) part(end * 512, 0, 511, 190, [512 / SHEET.end, 0, 0, -191 / SHEET.endHigh, 256 + end * 512, 191], () => (end ? tailPicture : nosePicture)(g, form, number));
-  return canvas;
 }
 
 const line = (g, points, wide, colour, closed = false) => {

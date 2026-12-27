@@ -50,6 +50,8 @@ export class Painting {
     this.cover = new Float32Array((this.width + 2) * (this.height + 1));
     this.turns = [];
     this.clip = null;
+    /** How much of each point may be painted, when not all of it. */
+    this.mask = null;
   }
 
   /** Until `back`, everything is moved, and turned by `angle` round the middle of `box`. */
@@ -134,6 +136,7 @@ export class Painting {
         if (x >= width) continue;
         let a = Math.min(1, Math.abs(sum)) * alpha;
         if (a < 0.003) continue;
+        if (this.mask) a *= this.mask[y * width + x];
         if (clip && (x < clip[0] || y < clip[1] || x >= clip[2] || y >= clip[3])) continue;
         let colour = flat;
         if (!flat) {

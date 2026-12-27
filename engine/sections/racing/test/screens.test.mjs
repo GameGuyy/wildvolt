@@ -6,6 +6,7 @@ import section from '../../../dist/racing.section.mjs';
 import { compile } from '../rules/lang.mjs';
 import { placeScreen } from '../../../core/kit/screens.mjs';
 import { buildersOf } from '../kit/screens.mjs';
+import { carPicture } from '../kit/scene.mjs';
 import { SCREENS, STYLES } from '../ui/styles.mjs';
 import { finishScreen } from '../ui/finish.mjs';
 import { walk } from '../../../core/ui/layout.mjs';
@@ -15,6 +16,25 @@ import { files as plain } from './old/old.mjs';
 const withLines = (text) => [...files, { name: 'style.wv', text }];
 const made = (text) => compile(withLines(text));
 const said = (text) => made(text).problems.map((one) => `${one.level} ${one.line} ${one.text}`);
+
+test('a green car is green from the front and from behind in the pictures of the kit, whatever its body', () => {
+  const [wide, high] = [320, 180];
+  const { cars: [car] } = compile(files).game;
+  for (const body of ['wedge', 'coupe', 'muscle', 'rally', 'hyper', 'buggy']) {
+    for (const turn of [0, 0.75, Math.PI]) {
+      const pixels = carPicture(wide, high, { ...car, body, paint: '#1fae4a', stripe: 'none', trim: '#15161c', spoiler: 'none' }, turn);
+      let [green, red, white] = [0, 0, 0];
+      for (let i = 0; i < pixels.length; i += 3) {
+        const [r, g, b] = pixels.subarray(i, i + 3);
+        const row = Math.floor(i / 3 / wide);
+        if (g > r + 25 && g > b + 25) green++;
+        else if (r > g + 50 && r > b + 50) red++;
+        else if (row > high * 0.45 && Math.min(r, g, b) > 215) white++;
+      }
+      assert.ok(green > 1500 && red < green * 0.12 && white < green * 0.12, `${body} from ${turn}: ${green} green, ${red} red, ${white} white`);
+    }
+  }
+});
 
 test('a game without these words has the first style, all filled in', () => {
   const { game, problems } = compile(files);
