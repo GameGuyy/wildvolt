@@ -22,6 +22,9 @@ const MOST_EXTRA = 8;
 /** So many persons play round one of a game with rewards; of a large game only one, which has races enough. */
 const PEOPLE = 3;
 const LARGE = 12;
+const peopleOf = (game) => (game.races.length > LARGE ? 1 : PEOPLE);
+/** About how often a person tries a race. */
+const TRIES = 1.5;
 
 const built = new WeakMap();
 /** The built track of a race, with the distance that is raced on it. */
@@ -43,7 +46,7 @@ function roundsFor(game) {
   ), 0);
   // Out of the same time, so that a game with rewards takes no longer to test.
   const extra = game.races.reduce((sum, race, i) => (
-    sum + Math.min(LONGEST, guessTime(game, race, slowest)) * (race.rivals + 1) * extrasFor(game, i).length * EXTRA_ROUNDS
+    sum + Math.min(LONGEST, guessTime(game, race, slowest)) * (race.rivals + 1) * (extrasFor(game, i).length * EXTRA_ROUNDS + (game.rewards ? TRIES * peopleOf(game) : 0))
   ), 0);
   return Math.max(1, Math.min(MOST_ROUNDS, Math.floor((WORK - extra) / work)));
 }
@@ -199,7 +202,7 @@ export function playtest(game, before = null, until = Infinity) {
     all.solo.push(raceOnce(game, first, { style: 'careful', seed: 1, car: game.cars[i].name }).time);
   }
   if (game.rewards && all.races.every(({ long }) => !long)) {
-    all.people ??= Array.from({ length: game.races.length > LARGE ? 1 : PEOPLE }, (_, i) => newPerson(i + 1));
+    all.people ??= Array.from({ length: peopleOf(game) }, (_, i) => newPerson(i + 1));
     for (const person of all.people) {
       while (!person.over) {
         if (late()) return all;

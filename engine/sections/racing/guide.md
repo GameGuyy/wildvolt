@@ -193,16 +193,18 @@ race "First Light" { track: "Ring", level: 0.2, goal: perfect_nitro, paint: gold
 **`rewards`** makes players come back. With `on: yes`:
 - Every finished race pays coins: 500, 375, 300 by place, 250 behind that. Clean drifts and perfect nitros add up to 100.
 - Coins buy steps of engine, tyres and nitro: three each, for 250, 600 and 1200. They belong to the player and work in every car. Cars still open by stars.
-- Each race has a goal. The first time it is met it pays 100 and wins a new paint.
-- After the last race a second round opens: the same races, faster rivals, harder goals, pay times 1.5.
+- Each race has a goal. It counts only with a star, so in the first three. The first time it pays 100 and wins a new paint.
+- A star in the last race opens a second round: the same races, faster rivals, harder goals, pay times 1.5.
+- `help`: each finish of a race without a star makes its rivals a little slower, until there is one. The player is not told. `help: no` turns it off.
 - `coins`: few, normal, many. Pay and prices move together, so the game keeps its pace. There are no numbers to set: with other ones all is bought after one race, or nothing ever.
 - `on: no`, or no block: no coins, upgrades, goals or second round, only stars.
 
-**A race** may name its `goal`: no_walls, shortcuts (every one, in each lap), perfect_nitro (several), time (under so many seconds), long_drift. The kit sets the numbers so that a good player can do it, and picks a goal that fits where you name none. `paint` is what the goal wins: lime, violet, coral, sky, black, gold, matt, chrome, or a colour such as `#d9a520`.
+**A race** may name its `goal`: no_walls (at most one hard hit), shortcuts (every one, in each lap), perfect_nitro (several), time (under so many seconds), long_drift (several of 1.5 seconds). The kit sets the numbers so that whoever tries can do it and nobody does by luck. Name none and it picks one that fits; in the first two races that is an easy gift. `play` chooses the goals, and says when yours does not fit. `paint` is what the goal wins: lime, violet, coral, sky, black, gold, matt, chrome, or a colour such as `#d9a520`.
 
-**`rival`** is a person to beat, with or without `rewards`. All of it may be left out; the kit has names, cars and words for the rest.
+**`rival`** is a person to beat, with or without `rewards`. All of it may be left out; the kit has names, cars, tags and lines for each mood.
 - `mood`: calm, friendly, proud, sly (takes shortcuts), angry (brave, pushes, hard words).
-- `says` before a race, `says_won` when the rival wins, `says_lost` when the player does. At most 40 letters; longer ones are cut.
+- `says` before a race, `says_won` when the rival wins, `says_lost` when the player does. `says_again` for the main rival, before a race when the player was ahead the last time. At most 40 letters each; longer ones are cut. Several lines take turns: `says: "Move! / My road!"`.
+- `tag`: a few words beside the name, as "never lifts". At most 24 letters.
 - The first rival is the main one, or the one with `main: yes`: comes back in every third race, the last one and all of the second round, and saves nitro for the last straight. At most 8 rivals.
 
 ## What people ask for
@@ -217,6 +219,8 @@ race "First Light" { track: "Ring", level: 0.2, goal: perfect_nitro, paint: gold
 | The last race is too hard | lower its `level` by 0.1 to 0.2 |
 | It is too easy | raise `level`, or more `rivals` |
 | Add gold paint | `paint: gold` in a race: its goal wins it |
+| A police chase | tell the person that there is no chase and no police yet; the nearest is `rival "Officer" { mood: angry, main: yes }`, who pushes, in a race with `rivals: 1` |
+| Losing should not make it easier | `help: no` in `rewards` |
 | Make a race game with my bike, rival is angry, give lots of coins | tell the person that there are no bikes yet; `body: buggy` in their colours, `mood: angry`, `coins: many` |
 
 ## What makes it good
@@ -268,7 +272,7 @@ Short names that make a picture: "Salt Shaker", "White Out". One mood for the wh
 
 - **FAIL** must be fixed: a race that cannot be finished or won. **WARN** makes the game worse. Both end with `->` and a change.
 - "Wins: careful 5/5, average 4/5, hurried 1/5" counts races won out of races driven. All three at 5/5 is too easy.
-- **Two tables** follow in a game with rewards: a player who is always second, and one who wins everything. Each line is a race: car, steps of engine-tyres-nitro, speed of the rivals beside the player's, goal, coins, what is bought, and the places of the test drivers with just that. It fails a race that cannot be won with what the player has by then, one from the third on that is won without drift and nitro, and a last car that comes too late.
+- **Three tables** follow in a game with rewards: a player who is always second, one who wins everything, and a person who makes mistakes and tries again. Each line is a race: car, steps of engine-tyres-nitro, speed of the rivals beside the player's, goal, coins, what is bought, and the places of the test drivers with just that. It fails a race that cannot be won with what the player has by then, one from the third on that is won without drift and nitro, a last car that comes too late, and a person who gets no star in four finishes in a row. Good is about 1.5 finishes for each race and never more than two in a row without a star.
 - Drifts and nitro near 0 mean too few real bends. Many crashes mean a bend that surprises: see its line.
 - `drive.png`: is the road easy to read? Does each place look like itself? Is there something to see on both sides? `maps.png`: does each track have its own shape, with ramps on straights? `cars.png`: can you tell the cars apart at once?
 

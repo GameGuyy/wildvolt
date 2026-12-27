@@ -452,7 +452,7 @@ test('a figure eight is raced to the end, under its own bridge', () => {
 test('the player hears of every new place, and nobody else does', () => {
   const heard = [];
   let place = 6;
-  run(1, 'average', 3, { watch: ({ events, cars, phase }) => {
+  run(1, 'average', 1, { watch: ({ events, cars, phase }) => {
     const told = events.filter((event) => event.kind === 'place');
     if (phase !== 'racing') return;
     assert.equal(told.length, cars[0].place === place ? 0 : 1);
@@ -567,9 +567,6 @@ test('odd input cannot break a race', () => {
   assert.throws(() => drive(race, 0, 'reckless'), /There is no driver called reckless/);
 });
 
-/** The best car that the stars of the races before this one can buy. */
-const carBy = (raceIndex) => game.cars.filter((car) => car.stars <= raceIndex * 3).at(-1).name;
-
 test('balance: with what a player owns who was always second, every race can be won, and never without drift and nitro', () => {
   const SEEDS = 12;
   const styles = ['careful', 'average', 'hurried', 'plain'];
@@ -600,10 +597,10 @@ test('races stay close, and the player is seldom knocked out', () => {
   let minutes = 0;
   let apart = 0;
   let races = 0;
-  for (let raceIndex = 0; raceIndex < game.races.length; raceIndex++) {
+  for (const { index, car, steps } of walk(game, 'second').slice(0, game.races.length)) {
     for (let seed = 40; seed < 46; seed++) {
       let last = -99;
-      const race = run(raceIndex, 'average', seed, { car: carBy(raceIndex), watch: ({ events, time }) => {
+      const race = run(index, 'average', seed, { car, steps, watch: ({ events, time }) => {
         for (const event of events) {
           if (event.kind === 'knockout' && event.car === 0) knockouts++;
           if (event.kind !== 'knocked' || event.car !== 0) continue;
