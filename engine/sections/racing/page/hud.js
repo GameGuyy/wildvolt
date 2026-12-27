@@ -1,5 +1,6 @@
 // What the player reads while racing. Nothing here is written unless it changed.
 
+import { Callouts } from '../../../core/page/callouts.js';
 import { KMH, NITRO_MIN, PERFECT_FROM, PERFECT_TO } from '../rules/sim.mjs';
 
 const $ = (id) => document.getElementById(id);
@@ -52,9 +53,10 @@ export function drawOutline(canvas, track, { line = 'rgba(255,255,255,.92)', und
   return at;
 }
 
-export class Hud {
+export class Hud extends Callouts {
   constructor() {
-    this.el = Object.fromEntries(['place', 'lap', 'clock', 'map', 'speed', 'bar', 'say', 'hint', 'big', 'nitro'].map((id) => [id, $(id)]));
+    super();
+    this.el = Object.fromEntries(['place', 'lap', 'clock', 'map', 'speed', 'bar', 'nitro'].map((id) => [id, $(id)]));
     this.placeNo = this.el.place.firstElementChild;
     this.placeAll = this.el.place.lastElementChild;
     this.speedNo = this.el.speed.firstElementChild;
@@ -66,25 +68,16 @@ export class Hud {
     this.map = this.el.map.getContext('2d');
     this.base = document.createElement('canvas');
     this.base.width = this.base.height = MAP;
-    this.said = 0;
   }
 
   begin(race, laps) {
+    this.clear();
     this.at = drawOutline(this.base, race.track);
     this.laps = laps;
     this.total = race.cars.length;
-    this.was = {};
     this.tick = 0;
-    this.said = 0;
-    for (const id of ['say', 'hint', 'big']) this.el[id].getAnimations?.().forEach((a) => a.cancel());
     this.placeAll.textContent = `/${this.total}`;
     this.update(race, 1);
-  }
-
-  set(key, value, write) {
-    if (this.was[key] === value) return;
-    this.was[key] = value;
-    write(value);
   }
 
   update(race, dt) {
@@ -119,28 +112,5 @@ export class Hud {
       g.fill();
       if (!i) { g.lineWidth = 3; g.strokeStyle = '#fff'; g.stroke(); }
     }
-  }
-
-  /** A short word about what just happened. A weaker one never covers a stronger one. */
-  say(text, colour = '#fff', weight = 1) {
-    const time = performance.now();
-    if (weight < this.weight && time < this.said) return;
-    this.weight = weight;
-    this.said = time + 900;
-    const { say } = this.el;
-    say.textContent = text;
-    say.style.setProperty('--said', colour);
-    say.animate([{ opacity: 0, transform: 'scale(1.7) skewX(-8deg)' }, { opacity: 1, transform: 'none', offset: 0.14 }, { opacity: 1, transform: 'none', offset: 0.75 }, { opacity: 0, transform: 'translateY(-14px)' }], { duration: 1250, easing: 'ease-out' });
-  }
-
-  count(text) {
-    const { big } = this.el;
-    big.textContent = text;
-    big.animate([{ opacity: 0, transform: 'scale(2.1)' }, { opacity: 1, transform: 'scale(1)', offset: 0.22 }, { opacity: 1, transform: 'scale(.96)', offset: 0.7 }, { opacity: 0, transform: 'scale(.8)' }], { duration: 900, easing: 'ease-out' });
-  }
-
-  hint(text, ms = 4200) {
-    this.el.hint.textContent = text;
-    this.el.hint.animate([{ opacity: 0 }, { opacity: 1, offset: 0.06 }, { opacity: 1, offset: 0.92 }, { opacity: 0 }], { duration: ms });
   }
 }
