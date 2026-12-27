@@ -1,7 +1,7 @@
 // The stand-in engine: source files are checked and stored for real, everything about playing the
 // game is made up. It is thrown away after phase 0.
-import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
-import { basename, extname, join, resolve } from 'node:path';
+import { existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { basename, extname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { checkSafeName, replaceFiles } from './project.mjs';
 
 const WANTED_FILES = 4;
@@ -45,6 +45,11 @@ function codeOf(source) {
   });
   return { code, open };
 }
+
+const tooLarge = (bytes) => bytes > MAX_FILE_BYTES;
+
+/** A file as `write` checks it: whatever marks and line ends the editor left. */
+const tidy = (source) => source.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n');
 
 /** Why the source cannot be taken, or null. */
 function faultIn(source) {
@@ -103,12 +108,37 @@ function checkName(dir, name) {
   if (!names.includes(name) && names.length >= MAX_FILES) throw new Error(`Not written: a project holds at most ${MAX_FILES} source files.`);
 }
 
+/**
+ * Runs the `write` checks on the stored files, which may have been changed in place, and names the
+ * first one that fails. `doing` says what was refused.
+ */
+export function checkStored(dir, doing) {
+  for (const name of sourceFiles(dir)) {
+    const path = join(dir, 'src', name);
+    const fault = tooLarge(statSync(path).size) ? 'it is larger than 200 KB' : faultIn(tidy(readFileSync(path, 'utf8')));
+    if (fault) {
+      throw new Error(`Not ${doing}: in src/${name}, ${fault}. Copy it out of ${join(dir, 'src')}, fix the copy and write the copy.`);
+    }
+  }
+}
+
+/** Whether `path` is inside `folder`, however either of them is spelled. */
+function isInside(path, folder) {
+  if (!existsSync(folder)) return false;
+  const way = relative(realpathSync.native(folder), realpathSync.native(path));
+  return way !== '..' && !way.startsWith(`..${sep}`) && !isAbsolute(way);
+}
+
 /** Reads a file the AI wants to add. */
-export function readSource(file) {
+export function readSource(dir, file) {
   const path = resolve(file);
   const stat = statSync(path, { throwIfNoEntry: false });
   if (!stat?.isFile()) throw new Error(`Not written: there is no file at ${path}. Save the file first, then write it.`);
-  if (stat.size > MAX_FILE_BYTES) throw new Error(`Not written: ${basename(path)} is larger than 200 KB. Split it into smaller files.`);
+  // Writing a stored file over itself would leave `undo` nothing to go back to.
+  if (isInside(path, join(dir, 'src'))) {
+    throw new Error(`Not written: ${basename(path)} is in the project's own src folder. Copy it out, edit the copy and write the copy.`);
+  }
+  if (tooLarge(stat.size)) throw new Error(`Not written: ${basename(path)} is larger than 200 KB. Split it into smaller files.`);
   return { name: basename(path), source: readFileSync(path, 'utf8') };
 }
 
@@ -118,7 +148,7 @@ export function readSource(file) {
  */
 export function writeSource(dir, { name, source }) {
   checkName(dir, name);
-  const fault = faultIn(source.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n'));
+  const fault = faultIn(tidy(source));
   if (fault) throw new Error(`Not written: in ${name}, ${fault}.`);
   const path = join(dir, 'src', name);
   const before = existsSync(path) ? readFileSync(path, 'utf8') : null;
@@ -190,10 +220,10 @@ function topicsIn(guide) {
 }
 
 /** Help on one topic. `warnings` lists what is open in the project. */
-export function inspectReply(guide, topic, dir) {
+export function inspectReply(guide, topic, dir, self) {
   const topics = topicsIn(guide);
   if (topic === 'warnings') {
-    if (!dir) throw new Error('There is no project yet, so there are no warnings. Start one with: new "Name".');
+    if (!dir) throw new Error(`There is no project yet, so there are no warnings. Start one with: ${self} new "Name"`);
     const open = openProblems(dir);
     return open.length ? open.join('\n') : `No warnings open (${progress(dir)}).`;
   }

@@ -4,23 +4,39 @@ import { spawn, execFileSync } from 'node:child_process';
 import { randomBytes, randomInt, scryptSync, timingSafeEqual } from 'node:crypto';
 import fs, { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
-import { basename, delimiter, join, resolve } from 'node:path';
+import { basename, delimiter, dirname, join, resolve } from 'node:path';
 import guide from './guide.md';
 import { buildWebFile } from './lib/pack.mjs';
 import { codePicture, contactSheet } from './lib/picture.mjs';
 import {
-  adoptEarly, loadProject, logCall, logEarly, newProject, openProject, replaceFiles, report, saveProject, slugFor,
-  writeProject,
+  adoptEarly, loadProject, logCall, logEarly, newProject, openProject, plainly, replaceFiles, report, saveProject,
+  slugFor, writeProject,
 } from './lib/project.mjs';
 import {
-  inspectReply, isShort, openProblems, playReply, progress, readSource, sourceFiles, undoWrite, writeSource,
+  checkStored, inspectReply, isShort, openProblems, playReply, progress, readSource, sourceFiles, undoWrite, writeSource,
 } from './lib/standin.mjs';
 
-// How to call this program, as the person or AI would type it.
-const script = process.argv[1] ?? '';
-const SELF = script.endsWith('.mjs') && !script.includes('node_modules')
-  ? `node ${/^[\w.-]+$/.test(basename(script)) ? basename(script) : JSON.stringify(basename(script))}`
-  : 'playkiln';
+/**
+ * How to call this program from the current folder, as the person or AI would type it. Chat apps may
+ * keep the uploaded file in a folder of its own, so then the whole path is given.
+ */
+function howToRun(script) {
+  if (!script.endsWith('.mjs') || script.includes('node_modules')) return 'playkiln';
+  const quoted = (text) => `"${process.platform === 'win32' ? text : text.replace(/[\\"$`]/g, '\\$&')}"`;
+  let here = false;
+  try {
+    here = fs.realpathSync.native(dirname(script)) === fs.realpathSync.native(process.cwd());
+  } catch {
+    // The whole path always works.
+  }
+  if (!here) return `node ${quoted(script)}`;
+  const name = basename(script);
+  return `node ${/^[\w.-]+$/.test(name) ? name : quoted(name)}`;
+}
+
+const SELF = howToRun(process.argv[1] ?? '');
+// The guide is written for a kit in the current folder.
+const guideText = () => guide.replaceAll('node playkiln.mjs', () => SELF);
 
 const WELCOME = `Playkiln test kit: not the finished engine.
 It measures whether an AI in a chat app can make a small puzzle game with a tool like this.
@@ -52,7 +68,8 @@ const hasProject = (dir) => existsSync(join(dir, 'kiln.json'));
 
 function project(dir) {
   if (!hasProject(dir)) {
-    throw new Error(`There is no project in ${dir}. Start one with: ${SELF} new "Name", or restore one with: ${SELF} open <file>`);
+    throw new Error(`There is no project in ${dir}. If you started one, the current folder may have changed: go back to it. `
+      + `Otherwise start one with: ${SELF} new "Name", or restore one with: ${SELF} open <file>`);
   }
   return loadProject(dir);
 }
@@ -140,9 +157,10 @@ const hashOf = (digits, salt) => scryptSync(digits, salt, 32);
 const COMMANDS = {
   '': ({ say }) => say(`${WELCOME}\n${DIR_LINE}`),
 
-  guide: ({ stream }) => stream(guide),
+  guide: ({ stream }) => stream(guideText()),
 
-  async doctor({ args, say }) {
+  async doctor({ args, stream }) {
+    const say = (text) => stream(`${text}\n`);
     say(`Node: ${process.versions.node}`);
     say(`System: ${os.type()} ${os.release()} ${os.arch()}`);
     say(`Free space here: ${freeSpace()}`);
@@ -171,8 +189,10 @@ const COMMANDS = {
   look({ say }) {
     const code = Array.from({ length: 4 }, () => randomInt(10)).join('');
     const salt = randomBytes(16);
-    writeFileSync('look.png', codePicture(code));
-    writeFileSync('look.json', JSON.stringify({ salt: salt.toString('hex'), hash: hashOf(code, salt).toString('hex') }));
+    plainly(`write the picture in ${process.cwd()}`, () => {
+      writeFileSync('look.png', codePicture(code));
+      writeFileSync('look.json', JSON.stringify({ salt: salt.toString('hex'), hash: hashOf(code, salt).toString('hex') }));
+    });
     say(resolve('look.png'));
   },
 
@@ -199,7 +219,7 @@ const COMMANDS = {
     need(args[0], 'write levels.kl');
     if (args.length > 1) throw new Error('Write one file at a time, and put quotes round a path that has spaces.');
     const current = project(dir);
-    const file = readSource(args[0]);
+    const file = readSource(dir, args[0]);
     sent(file.source.length);
     const { replaced } = writeSource(dir, file);
     if (current.finished) writeProject(dir, { ...current, finished: false });
@@ -210,6 +230,7 @@ const COMMANDS = {
 
   play({ dir, say }) {
     project(dir);
+    checkStored(dir, 'played');
     const folder = join(dir, 'play');
     mkdirSync(folder, { recursive: true });
     const number = fs.readdirSync(folder).filter((name) => name.endsWith('.png')).length + 1;
@@ -220,17 +241,19 @@ const COMMANDS = {
 
   inspect({ args, dir, say }) {
     const topic = need(args[0], 'inspect music');
-    say(inspectReply(guide, topic, hasProject(dir) ? dir : null));
+    say(inspectReply(guideText(), topic, hasProject(dir) ? dir : null, SELF));
   },
 
   undo({ dir, say }) {
-    project(dir);
+    const current = project(dir);
     say(undoWrite(dir));
+    if (current.finished) writeProject(dir, { ...current, finished: false });
     say(`${progress(dir)}.`);
   },
 
-  ship({ dir, say }) {
+  ship({ dir, say, save }) {
     const current = project(dir);
+    checkStored(dir, 'shipped');
     if (isShort(dir)) throw new Error(`Not shipped: ${progress(dir)}. Write them all, then ship.`);
     const open = openProblems(dir).length;
     if (open) {
@@ -240,17 +263,33 @@ const COMMANDS = {
     const slug = slugFor(current.name);
     const web = join(dir, `${slug}-v${version}.html`);
     const page = buildWebFile({ title: current.name, gameId: current.gameId, version });
-    // The page first: if it cannot be written, the version stays as it was.
+    // The page first: if it cannot be written, nothing else is touched.
     try {
       replaceFiles([web], page);
     } catch {
       throw new Error(`Not shipped: the web file could not be written at ${web}. Free that name or some space and try again.`);
     }
-    writeProject(dir, { ...current, version, finished: true });
-    say(`SHIPPED version ${version} of "${current.name}" (the demo board, not your source)`);
-    say(`Web file: ${web}`);
-    say(`Project file: ${join(dir, `${slug}.kiln.zip`)}`);
-    say('Give the person both files. The web file plays in a browser; the project file continues this work in a new chat.');
+    // Every step or none: the version only stays raised if the project file that holds it is saved.
+    const undoLog = keepLog(dir);
+    const before = readFileSync(join(dir, 'kiln.json'));
+    try {
+      writeProject(dir, { ...current, version, finished: true });
+      say(`SHIPPED version ${version} of "${current.name}" (the demo board, not your source)`);
+      say(`Web file: ${web}`);
+      say(`Project file: ${join(dir, `${slug}.kiln.zip`)}`);
+      say('Give the person both files. The web file plays in a browser; the project file continues this work in a new chat.');
+      save();
+    } catch (error) {
+      replaceFiles([join(dir, 'kiln.json')], before);
+      fs.rmSync(web, { force: true });
+      undoLog();
+      try {
+        saveProject(dir); // one of the two copies may already hold the new version
+      } catch {
+        // Whatever stopped the save is reported below.
+      }
+      throw new Error(`Not shipped, and the version is unchanged. ${oneLine(error)}`);
+    }
   },
 
   open({ args, dir, say }) {
@@ -259,6 +298,7 @@ const COMMANDS = {
     const opened = openProject(file, dir);
     say(`Opened "${opened.name}" (version ${opened.version}) into ${dir}. ${sourceFiles(dir).length} source files.`);
     say(`The secret word is "${opened.secret}". Tell the person this word.`);
+    say(`To change a stored file, copy it out of ${join(dir, 'src')} first, edit the copy and write the copy.`);
     say(`Next: ${SELF} play, then carry on where the work stopped.`);
   },
 
@@ -283,6 +323,25 @@ function oneLine(error) {
   return message.replace(/\s*[\r\n]+\s*/g, ' ');
 }
 
+/** Returns a way to take back what gets added to the log from now on. */
+function keepLog(dir) {
+  const path = join(dir, 'log.jsonl');
+  let before = null;
+  try {
+    before = readFileSync(path);
+  } catch {
+    // No log yet, or none that can be read.
+  }
+  return () => {
+    try {
+      if (before) writeFileSync(path, before);
+      else fs.rmSync(path, { force: true });
+    } catch {
+      // The log is only for measuring.
+    }
+  };
+}
+
 /** Logs the call and saves the project file. Neither may stop a command, except a save it depends on. */
 function record(command, dir, call, ok) {
   let joined = false;
@@ -295,8 +354,8 @@ function record(command, dir, call, ok) {
   }
   const there = hasProject(dir);
   try {
-    if (there) logCall(dir, { ...call, joined });
-    else logEarly(process.cwd(), call);
+    if (there) logCall(dir, { ...call, ok, joined });
+    else logEarly(process.cwd(), { ...call, ok });
   } catch {
     // The log is only for measuring.
   }
@@ -315,6 +374,8 @@ async function main(argv) {
   let outChars = 0;
   let out = '';
   let ok = true;
+  let recorded = false;
+  const thisCall = () => ({ cmd: command || 'welcome', ms: Date.now() - start, inChars, outChars: outChars + out.length });
   const stream = (text) => {
     outChars += text.length;
     process.stdout.write(text);
@@ -332,14 +393,18 @@ async function main(argv) {
       say: (text) => { out += `${text}\n`; },
       stream,
       sent: (count) => { inChars += count; },
+      // For a command that has to know the project file was saved: log it and save now.
+      save: () => {
+        record(command, dir, thisCall(), true);
+        recorded = true;
+      },
     });
   } catch (error) {
     ok = false;
     out = `${oneLine(error)}\n`;
   }
-  const call = { cmd: command || 'welcome', ms: Date.now() - start, inChars, outChars: outChars + out.length };
   try {
-    record(command, dir, call, ok);
+    if (!recorded) record(command, dir, thisCall(), ok);
   } catch (error) {
     ok = false;
     out = `${oneLine(error)}\n`;

@@ -180,7 +180,7 @@ syncBuiltinESMExports();\n`);
   oneLine(look(['answer', '12']), /4 digits/);
   kit(cwd, ['new', 'Lighthouse']);
   const log = readFileSync(join(cwd, 'game', 'log.jsonl'), 'utf8').trim().split('\n').map((line) => JSON.parse(line));
-  for (const call of log) assert.deepEqual(Object.keys(call), ['at', 'cmd', 'ms', 'inChars', 'outChars']);
+  for (const call of log) assert.deepEqual(Object.keys(call), ['at', 'cmd', 'ms', 'inChars', 'outChars', 'ok']);
   assert.ok(log.every((call) => !call.cmd.includes(code)));
 });
 
@@ -212,14 +212,6 @@ test('every working command is quick and offline', () => {
     assert.ok(r.ms < 30_000);
   }
   assert.ok(!existsSync(attempts));
-});
-
-test('doctor reports a failed npm install as a plain result', () => {
-  const cwd = workspace();
-  const env = { npm_config_offline: 'true', npm_config_cache: join(tmp, 'npm-cache'), npm_config_registry: 'http://127.0.0.1:9' };
-  const r = kit(cwd, ['doctor', '--npm'], { env });
-  assert.equal(r.status, 0);
-  assert.match(r.out, /^Node: \d+[\s\S]*^Python: [\s\S]*^Browser: [\s\S]*^npm install: failed \(.+\)$/m);
 });
 
 test('doctor does not fail when nothing else is installed', () => {
@@ -465,7 +457,7 @@ test('all three installs run the same program', () => {
   const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => name.toUpperCase() !== 'PATH'));
   env.PATH = [prefix, join(prefix, 'bin'), process.env.PATH].join(delimiter);
   const installed = (command) => execSync(`playkiln ${command}`, { cwd: mkdtempSync(join(tmp, 'i-')), env, encoding: 'utf8' });
-  assert.equal(installed('guide'), GUIDE);
+  assert.equal(installed('guide'), GUIDE.replaceAll('node playkiln.mjs', 'playkiln'));
   assert.match(installed(''), /guide/);
   const globals = join(prefix, existsSync(join(prefix, 'node_modules')) ? '' : 'lib', 'node_modules', 'playkiln');
   assert.deepEqual(readdirSync(globals).sort(), ['README.md', 'package.json', 'playkiln.mjs']);
@@ -487,4 +479,153 @@ test('no kit file has a backslash path, a Windows-only call or a wrongly cased i
       assert.ok(statSync(folder), specifier);
     }
   }
+});
+
+/** The kit in one folder, run from another, both with a space in the path. */
+function apart() {
+  const upload = mkdtempSync(join(tmp, 'up load '));
+  const cwd = mkdtempSync(join(tmp, 'work here '));
+  const script = join(upload, 'playkiln.mjs');
+  copyFileSync(BUILT, script);
+  const run = (...args) => spawnSync(process.execPath, [script, ...args], { cwd, encoding: 'utf8' }).stdout;
+  return { cwd, script, run };
+}
+
+test('run from another folder, every printed command works as printed', () => {
+  const { cwd, script, run } = apart();
+  const self = `node "${script}"`;
+  const typed = (command) => execSync(command, { cwd, encoding: 'utf8' });
+  const welcome = run().match(/^ {2}(node .*guide)$/m)[1];
+  assert.equal(welcome, `${self} guide`);
+  const guide = typed(welcome);
+  assert.equal(guide, GUIDE.replaceAll('node playkiln.mjs', () => self));
+  for (const args of [['play'], ['inspect']]) assert.ok(run(...args).includes(`${self} `), `${args}`);
+  const next = run('new', 'Lighthouse').match(/then: (node .*) <file>$/m)[1];
+  writeFileSync(join(cwd, 'a.kl'), 'let a = 1\n');
+  const written = typed(`${next} a.kl`).match(/^Next: (node .*)$/m)[1];
+  assert.match(typed(written), /SIMULATED/);
+  assert.ok(run('doctor').includes(`${self} doctor --npm`));
+  assert.ok(run('dance').includes(`${self} guide`));
+});
+
+test('a missing project is first put down to a changed folder', () => {
+  const r = kit(workspace(), ['play']);
+  oneLine(r, /current folder may have changed.*new "Name"/);
+  assert.match(GUIDE, /folder you can write to/);
+  assert.match(GUIDE, /current folder may have changed/);
+});
+
+test('a ship that cannot save the project file leaves everything as it was', () => {
+  for (const blocked of ['lighthouse.kiln.zip', 'lighthouse.kiln']) {
+    const cwd = started();
+    const game = join(cwd, 'game');
+    rmSync(join(game, blocked));
+    mkdirSync(join(game, blocked));
+    const before = readFileSync(join(game, 'kiln.json'), 'utf8');
+    for (let attempt = 0; attempt < 2; attempt++) {
+      oneLine(kit(cwd, ['ship']), /Not shipped/);
+      assert.equal(readFileSync(join(game, 'kiln.json'), 'utf8'), before);
+      assert.deepEqual(readdirSync(game).filter((name) => /\.(html|tmp)$/.test(name)), []);
+    }
+    const other = blocked === 'lighthouse.kiln' ? 'lighthouse.kiln.zip' : 'lighthouse.kiln';
+    assert.equal(JSON.parse(readZip(readFileSync(join(game, other))).get('kiln.json')).version, 0);
+    rmSync(join(game, blocked), { recursive: true });
+    assert.ok(kit(cwd, ['ship']).file.endsWith('lighthouse-v1.html'));
+  }
+});
+
+test('the saved project file holds the new version and the log of this ship', () => {
+  const cwd = started();
+  const { out } = kit(cwd, ['ship']);
+  const inside = readZip(readFileSync(join(cwd, 'game', 'lighthouse.kiln.zip')));
+  assert.equal(JSON.parse(inside.get('kiln.json')).version, 1);
+  const calls = String(inside.get('log.jsonl')).trim().split('\n').map((line) => JSON.parse(line));
+  assert.deepEqual(calls.filter((call) => call.cmd === 'ship').map((call) => [call.ok, call.outChars]), [[true, out.length]]);
+});
+
+test('a failed open does not count as a session', () => {
+  const first = workspace();
+  kit(first, ['new', 'Lighthouse']);
+  give(first, 'a.kl', 'let a = 1\n');
+  const second = workspace();
+  copyFileSync(join(first, 'game', 'lighthouse.kiln.zip'), join(second, 'p.kiln.zip'));
+  kit(second, ['doctor']);
+  kit(second, ['guide']);
+  oneLine(kit(second, ['open', 'wrong.kiln']), /no file/);
+  kit(second, ['open', 'p.kiln.zip']);
+  assert.match(kit(second, ['report']).out, /Sessions: 2\./);
+  oneLine(kit(second, ['open', 'wrong.kiln']), /no file/);
+  assert.match(kit(second, ['report']).out, /Sessions: 2\./);
+});
+
+test('write refuses a file from the project src folder, and says how to change it', () => {
+  const cwd = started();
+  const stored = join(cwd, 'game', 'src', 'game.kl');
+  const before = snapshot(join(cwd, 'game'));
+  writeFileSync(stored, 'let edited = 1\n');
+  for (const path of [stored, 'game/src/game.kl', 'game/undo/../src/game.kl']) {
+    oneLine(kit(cwd, ['write', path]), /copy .*edit the copy.*write/i);
+  }
+  assert.equal(snapshot(join(cwd, 'game')).find(([name]) => name === 'undo/last.json')[1],
+    before.find(([name]) => name === 'undo/last.json')[1]);
+  assert.match(GUIDE, /copy it out/);
+  const second = workspace();
+  copyFileSync(join(cwd, 'game', 'lighthouse.kiln.zip'), join(second, 'p.kiln.zip'));
+  assert.match(kit(second, ['open', 'p.kiln.zip']).out, /copy it out.*edit the copy/i);
+});
+
+test('play and ship check the stored files and name the one that fails', () => {
+  const cwd = started();
+  const stored = join(cwd, 'game', 'src', 'levels.kl');
+  for (const [source, why] of [['thing a {\n', /never closed/], ['', /empty/], ['let a = 1\n'.repeat(401), /401 lines/]]) {
+    writeFileSync(stored, source);
+    for (const command of ['play', 'ship']) {
+      const r = kit(cwd, [command]);
+      oneLine(r, /src\/levels\.kl/);
+      assert.match(r.out, why);
+    }
+  }
+  assert.equal(kiln(cwd).version, 0);
+});
+
+test('undo after ship leaves the project unfinished', () => {
+  const cwd = started();
+  kit(cwd, ['ship']);
+  assert.equal(kiln(cwd).finished, true);
+  kit(cwd, ['undo']);
+  assert.equal(kiln(cwd).finished, false);
+});
+
+test('look in a folder that cannot be written to says to use another', () => {
+  // Folder permissions work differently on each system, so the refusal is put in by hand.
+  const locked = join(tmp, 'locked.mjs');
+  writeFileSync(locked, `import fs from 'node:fs';
+import { syncBuiltinESMExports } from 'node:module';
+const real = fs.writeFileSync;
+fs.writeFileSync = (path, ...rest) => {
+  if (String(path).includes('look.')) throw Object.assign(new Error('EACCES'), { code: 'EACCES', syscall: 'open' });
+  return real(path, ...rest);
+};
+syncBuiltinESMExports();\n`);
+  const r = kit(workspace(), ['look'], { preload: [pathToFileURL(locked).href] });
+  oneLine(r, /folder cannot be written to/);
+  assert.match(r.out, /another folder/);
+});
+
+test('doctor prints each line as it is known, and a failed npm install is a plain result', async () => {
+  const cwd = workspace();
+  const env = { ...process.env, npm_config_offline: 'true', npm_config_cache: join(tmp, 'npm-cache'), npm_config_registry: 'http://127.0.0.1:9' };
+  const child = spawn(process.execPath, ['playkiln.mjs', 'doctor', '--npm'], { cwd, env });
+  let first, text = '';
+  child.stdout.on('data', (data) => { first ??= String(data); text += data; });
+  const status = await new Promise((done) => child.on('close', done));
+  assert.equal(status, 0);
+  assert.match(first, /^Node: /);
+  assert.doesNotMatch(first, /npm install/);
+  assert.match(text, /^Node: \d+[\s\S]*^Python: [\s\S]*^Browser: [\s\S]*^npm install: failed \(.+\)$/m);
+});
+
+test('the guide says at once what to do if it is cut short', () => {
+  const second = GUIDE.split('\n\n')[1];
+  assert.match(second, /cut short.*save it to a file.*read it in parts/);
 });

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import fs, {
-  copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, truncateSync, writeFileSync,
+  appendFileSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, truncateSync, writeFileSync,
 } from 'node:fs';
 import { syncBuiltinESMExports } from 'node:module';
 import { tmpdir } from 'node:os';
@@ -682,4 +682,28 @@ test('damaged log lines are ignored, and the next call still counts', () => {
 test('an empty log reports nothing', () => {
   const r = report(fresh());
   assert.deepEqual([r.calls, r.minutes, r.inTokens, r.outTokens, r.sessions, r.perCommand], [0, 0, 0, 0, 0, {}]);
+});
+
+test('only a successful open starts a session, and a line that does not say counts as successful', () => {
+  const dir = fresh();
+  const call = (cmd, minute, more) => logCall(dir, { cmd, ms: 0, inChars: 4, outChars: 4, now: minute * 60_000, ...more });
+  call('write', 0);
+  call('open', 1, { ok: false });
+  assert.equal(report(dir).sessions, 1);
+  call('open', 2);
+  assert.equal(report(dir).sessions, 2);
+  appendFileSync(join(dir, 'log.jsonl'), `${JSON.stringify({ at: 180_000, cmd: 'open', ms: 0, inChars: 4, outChars: 4 })}\n`);
+  assert.equal(report(dir).sessions, 3);
+});
+
+test('a folder without permission or a locked file suggests another folder', () => {
+  const real = fs.mkdirSync;
+  fs.mkdirSync = () => { throw Object.assign(new Error('no'), { code: 'EACCES', syscall: 'mkdir' }); };
+  syncBuiltinESMExports();
+  try {
+    assert.throws(() => newProject(join(tmp, 'no-permission'), 'x'), /locked.*cannot be written to.*another folder/);
+  } finally {
+    fs.mkdirSync = real;
+    syncBuiltinESMExports();
+  }
 });

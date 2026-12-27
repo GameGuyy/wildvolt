@@ -50,8 +50,8 @@ const REASONS = {
   ENOENT: 'something is not there. Check the name and try again',
   ENOSPC: 'the disk is full. Free some space and try again',
   EDQUOT: 'the disk is full. Free some space and try again',
-  EACCES: 'a file is locked or not allowed. Close whatever is using it and try again',
-  EPERM: 'a file is locked or not allowed. Close whatever is using it and try again',
+  EACCES: 'a file is locked, or this folder cannot be written to. Close whatever is using it, or use another folder',
+  EPERM: 'a file is locked, or this folder cannot be written to. Close whatever is using it, or use another folder',
   EBUSY: 'a file is locked or not allowed. Close whatever is using it and try again',
   EROFS: 'this place is read-only. Use another folder',
   ENOTDIR: 'a file is where a folder is needed. Use another folder',
@@ -60,7 +60,7 @@ const REASONS = {
 };
 
 /** Runs file work, turning a system error into one plain line. */
-function plainly(doing, work) {
+export function plainly(doing, work) {
   try {
     return work();
   } catch (error) {
@@ -385,8 +385,8 @@ function appendLines(path, calls) {
   });
 }
 
-const logLine = ({ cmd, ms, inChars, outChars, joined, now = Date.now() }) => (
-  { at: now, cmd, ms, inChars, outChars, ...(joined && { joined }) }
+const logLine = ({ cmd, ms, inChars, outChars, ok = true, joined, now = Date.now() }) => (
+  { at: now, cmd, ms, inChars, outChars, ok, ...(joined && { joined }) }
 );
 
 /** Adds one command to the log. `now` is the time the call ended, for tests. */
@@ -429,8 +429,8 @@ function readCalls(path) {
 }
 
 /**
- * What the log adds up to. A new session starts at an `open` (or at the calls made just before it in
- * a new chat), or after 30 minutes without a call; the time between sessions is not counted.
+ * What the log adds up to. A new session starts at an `open` that succeeded (or at the calls made just
+ * before it in a new chat), or after 30 minutes without a call; the time between sessions is not counted.
  */
 export function report(dir) {
   const sessions = [];
@@ -439,7 +439,7 @@ export function report(dir) {
   for (const call of readCalls(join(dir, LOG_FILE))) {
     const start = call.at - call.ms;
     const session = sessions.at(-1);
-    const opens = call.fresh || (call.cmd === 'open' && !call.joined);
+    const opens = call.fresh || (call.cmd === 'open' && call.ok !== false && !call.joined);
     if (!session || opens || start - session.end >= SESSION_GAP) {
       sessions.push({ start, end: call.at });
     } else {

@@ -1,12 +1,14 @@
 This is a test kit, not the finished engine. Your job is to work as if it were real, so we can measure how long a real session takes. The playtest results are simulated. The file it makes is always the same demo board, whatever you write. Tell the person this.
 
+If this text is cut short where you are reading it, save it to a file and read it in parts: `node playkiln.mjs guide > guide.txt`.
+
 # Playkiln guide
 
 Read all of this once, then follow "Working steps" in order. Playkiln is meant to become a game engine that an AI uses to make a whole small game: the AI writes the game in a short language, playtests it, fixes what the playtest finds, and hands the person one web file that plays on their phone.
 
 What is real in this kit: your source files are stored and lightly checked, the project file carries the work to a new chat, and `ship` writes a playable web file. What is not real: your game is never run. `play` makes up its results and draws the same demo board. Say so plainly whenever you report a result. Do not tell the person that their game was tested, or that the web file is their game.
 
-You need Node 18 or later and nothing else. No install and no internet. Run every command from the same folder. If the kit was installed with npm, type `playkiln` wherever this guide says `node playkiln.mjs`.
+You need Node 18 or later and nothing else. No install and no internet. Work in a folder you can write to, which may not be the one the kit was uploaded to, and run every command from that same folder. The commands below are written the way to type them from there. If a command says there is no project, the current folder may have changed: go back to the folder you started in.
 
 ## The commands
 
@@ -43,7 +45,7 @@ Keep messages to the person short and plain. Carry on from one step to the next 
    - `screens.kl`: title menu, level map, tutorial, story lines, pause, win and lose screens, settings
    - `feel.kl`: effects, sounds, music, vibration, saves and unlocks
 6. **Write one file, then play.** Write the file yourself, in full, with real content: do not generate it with a script, repeat one block to fill space, or leave parts out. Then run `node playkiln.mjs write game.kl`, then `node playkiln.mjs play`. Open the picture that `play` names and look at it. Do this for each of the four files in turn.
-7. **Fix what `play` reports.** Once all four files are in, `play` lists problems as `FAIL` and `WARN` lines. Each ends with `->` and the change that fixes it. Put that change into the source file where it belongs, run `write` on that file again, then `play` again. Repeat until no `FAIL` or `WARN` line is left.
+7. **Fix what `play` reports.** Once all four files are in, `play` lists problems as `FAIL` and `WARN` lines. Each ends with `->` and the change that fixes it. Put that change into the source file where it belongs (your own copy, never the one in `game/src`), run `write` on it again, then `play` again. Repeat until no `FAIL` or `WARN` line is left.
 8. **Ship.** Run `node playkiln.mjs ship`. It prints two paths: the web file (`.html`) and the project file (`.kiln.zip`). Give the person both files. Tell them the web file is the demo board, and that the project file lets them continue in a new chat.
 9. **Report.** Run `node playkiln.mjs report` and show the person the result.
 
@@ -65,7 +67,7 @@ If a command fails, it prints one line saying what to do. Do that and continue.
 
 Comments are `//` to the end of a line, or `/* ... */`. Strings use double or single quotes and stay on one line. Brackets inside strings and comments do not count. In this kit nothing else is checked. The finished engine would also refuse unknown names, wrong types, missing files, and a crash or endless loop.
 
-To change a file, write the whole file again with the same name. `undo` takes back the last write only.
+To change a stored file, copy it out of `game/src` first, edit the copy and `write` the copy, under the same name. Never edit the files in `game/src` themselves: `write` refuses them, and `undo` could not bring the old text back. `play` and `ship` run these checks on the stored files too. `undo` takes back the last write only.
 
 ## Playtest and fix
 
