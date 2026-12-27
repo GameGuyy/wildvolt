@@ -52,7 +52,7 @@ const app = {
   nextRace() { menu.race = (state.raceIndex + 1) % game.races.length; startRace(menu.race, progress.car); },
 };
 const menu = new Menu(app);
-const run = new Run({ stage, camera, racers, sound, hud, input, quality, settings: progress.settings, whenFinished, tall: () => innerHeight > innerWidth });
+const run = new Run({ stage, camera, racers, sound, hud, input, quality, settings: progress.settings, vibrate: page.buzz, whenFinished, tall: () => innerHeight > innerWidth });
 
 const life = new Life(page, { stage, camera, quality, sound, menu }, {
   playing: 'race',

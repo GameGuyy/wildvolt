@@ -14,7 +14,7 @@ const TRICKS = { flat: 'spin', roll: 'roll', flip: 'flip' };
 const TIMES = ['', '', 'Double ', 'Triple '];
 
 export class Run {
-  /** `parts`: stage, racers, camera, sound, hud, input, settings, and what to do at the end. */
+  /** `parts`: stage, racers, camera, sound, hud, input, settings, vibrate, and what to do at the end. */
   constructor(parts) {
     Object.assign(this, parts);
     this.scene = { camera: this.camera, views: [], time: 0, dt: 0, blur: 0, rush: 0, floor: 0, velocity: [0, 0, 0] };
@@ -157,7 +157,7 @@ export class Run {
   }
 
   shake(power) { if (!this.settings.calm) this.camera.jolt(power); }
-  buzz(ms) { if (this.settings.vibration && !this.driver) navigator.vibrate?.(ms); }
+  buzz(ms) { if (!this.driver) this.vibrate(ms); }
   slowly(seconds) { if (!this.settings.calm && !this.driver) this.slowFor = Math.max(this.slowFor, seconds); }
 
   happen(event) {

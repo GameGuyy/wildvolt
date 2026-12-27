@@ -1,56 +1,18 @@
 // Thumbs, keys and tilting, turned into { steer, brake, nitro }.
 
+import { Controls } from '../../../core/page/controls.js';
 import { clamp } from '../../../core/page/gl.js';
 
 const $ = (id) => document.getElementById(id);
 const DRAG = 62; // px of drag for full steering
-const TILT = 24; // degrees for full steering
-const SILENT = 1000; // ms without a reading: this phone cannot feel tilting
 
-export class Input {
+export class Input extends Controls {
   constructor() {
+    super({ steer: $('steer'), act: $('act') });
     this.now = { steer: 0, brake: false, nitro: false };
-    this.touches = new Map(); // pointer number: what it holds
-    this.keys = new Set();
     this.mode = 'buttons';
-    this.tilt = 0;
     this.shown = '';
     this.parts = { left: $('left'), right: $('right'), drift: $('drift'), nitro: $('nitro'), knob: $('slide').firstElementChild };
-    for (const zone of ['steer', 'act']) {
-      const el = $(zone);
-      el.addEventListener('pointerdown', (e) => {
-        e.preventDefault();
-        try { el.setPointerCapture(e.pointerId); } catch { /* a pointer made by a script */ }
-        this.touches.set(e.pointerId, { zone, from: e.clientX, x: e.clientX, holds: '' });
-        this.place(e);
-      });
-      el.addEventListener('pointermove', (e) => { if (this.touches.has(e.pointerId)) this.place(e); });
-      for (const end of ['pointerup', 'pointercancel', 'lostpointercapture']) {
-        el.addEventListener(end, (e) => { if (this.touches.delete(e.pointerId)) this.read(); });
-      }
-      el.addEventListener('contextmenu', (e) => e.preventDefault());
-    }
-    addEventListener('keydown', (e) => { if (!e.repeat) { this.keys.add(e.code); this.read(); } });
-    addEventListener('keyup', (e) => { this.keys.delete(e.code); this.read(); });
-    addEventListener('blur', () => this.clear());
-    this.onTilt = (e) => {
-      const turned = screen.orientation?.angle ?? window.orientation ?? 0;
-      const lean = turned === 90 ? e.beta : turned === 270 || turned === -90 ? -e.beta : e.gamma;
-      if (lean === null || lean === undefined) return;
-      this.felt = true;
-      const part = clamp(lean / TILT, -1, 1);
-      this.tilt = Math.abs(part) < 0.07 ? 0 : part;
-      this.read();
-    };
-  }
-
-  /** Without any reading, tilting would leave the car without steering: `onNoTilt` is told. */
-  listen() {
-    this.waiting = setTimeout(() => {
-      if (this.felt || this.mode !== 'tilt') return;
-      if (document.hidden) this.listen();
-      else this.onNoTilt?.();
-    }, SILENT);
   }
 
   /** Chooses a way to steer. Tilting may have to be allowed, from a touch. */
@@ -59,15 +21,7 @@ export class Input {
     this.mode = mode;
     document.body.classList.toggle('drag', mode === 'drag');
     document.body.classList.toggle('tilt', mode === 'tilt');
-    removeEventListener('deviceorientation', this.onTilt);
-    clearTimeout(this.waiting);
-    this.tilt = 0;
-    if (mode === 'tilt') {
-      addEventListener('deviceorientation', this.onTilt);
-      this.felt = false;
-      // Where it has to be allowed, the wait starts after the answer.
-      Promise.resolve(window.DeviceOrientationEvent?.requestPermission?.()).catch(() => {}).then(() => { if (this.mode === 'tilt') this.listen(); });
-    }
+    this.feelTilt(mode === 'tilt');
     this.clear();
   }
 
@@ -77,22 +31,20 @@ export class Input {
     this.spots = { left: middle(this.parts.left), right: middle(this.parts.right), drift: middle(this.parts.drift), nitro: middle(this.parts.nitro) };
   }
 
-  place(e) {
-    const touch = this.touches.get(e.pointerId);
-    touch.x = e.clientX;
+  down(touch) { this.move(touch); }
+
+  /** What a finger holds, by the button that it is nearest to. */
+  move(touch) {
+    const [x, y] = touch.at;
     if (!this.spots) this.measure();
-    if (touch.zone === 'act') {
+    if (touch.area === 'act') {
       const [dx, dy] = this.spots.drift;
       const [nx, ny] = this.spots.nitro;
-      const holds = Math.hypot(e.clientX - nx, e.clientY - ny) * 0.86 <= Math.hypot(e.clientX - dx, e.clientY - dy) ? 'nitro' : 'drift';
-      touch.holds = holds;
+      touch.holds = Math.hypot(x - nx, y - ny) * 0.86 <= Math.hypot(x - dx, y - dy) ? 'nitro' : 'drift';
     } else if (this.mode === 'buttons') {
-      touch.holds = e.clientX < (this.spots.left[0] + this.spots.right[0]) / 2 ? 'left' : 'right';
+      touch.holds = x < (this.spots.left[0] + this.spots.right[0]) / 2 ? 'left' : 'right';
     } else touch.holds = this.mode === 'tilt' ? 'drift' : 'drag';
-    this.read();
   }
-
-  clear() { this.touches.clear(); this.keys.clear(); this.read(); }
 
   read() {
     let steer = 0;
@@ -101,7 +53,7 @@ export class Input {
     for (const touch of this.touches.values()) {
       if (touch.holds === 'left') steer -= 1;
       else if (touch.holds === 'right') steer += 1;
-      else if (touch.holds === 'drag') steer += clamp((touch.x - touch.from) / DRAG, -1, 1);
+      else if (touch.holds === 'drag') steer += clamp((touch.at[0] - touch.from[0]) / DRAG, -1, 1);
       else if (touch.holds === 'drift') brake = true;
       else if (touch.holds === 'nitro') nitro = true;
     }

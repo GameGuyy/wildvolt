@@ -1,6 +1,7 @@
 // Starts an example game and moves between the menu, a level and the cards.
 import { Camera } from '../../../core/page/camera.js';
 import { h, openCard } from '../../../core/page/cards.js';
+import { Controls } from '../../../core/page/controls.js';
 import { Life, openPage, tint } from '../../../core/page/life.js';
 import { Menus } from '../../../core/page/menus.js';
 import { Quality } from '../../../core/page/quality.js';
@@ -31,6 +32,12 @@ const stage = new LanternStage($('view'), game);
 const camera = new Camera({ long: 1.8, wide: 1.8 });
 const quality = new Quality();
 const sound = new Sound(game, progress.settings);
+/** A finger anywhere, or the space bar, counts once. */
+class Touch extends Controls {
+  down() { touched = true; }
+  read() { if (this.keys.delete('Space')) touched = true; }
+}
+const controls = new Touch({ all: $('touch') });
 const scene = { camera, time: 0, place: [0, 0, 0], bright: 0 };
 let [index, round, touched, driver, left] = [0, createRound(game.levels[0]), false, null, 0];
 
@@ -83,7 +90,7 @@ const life = new Life(page, { stage, camera, quality, sound, menu }, {
     if (state.at === 'level') play(dt);
     look(dt);
   },
-  quiet() { touched = false; },
+  quiet() { controls.clear(); touched = false; },
   resumed() { touched = false; },
   resized() {},
   async restore(step) { await stage.prepare(step); await stage.enter(game.levels[index].look); },
@@ -91,7 +98,7 @@ const life = new Life(page, { stage, camera, quality, sound, menu }, {
   test() { driver = driverOf('average', 7); return start(); },
   counts: () => true,
   say(words) { $('hint').textContent = words; },
-  hooks: { round: () => round, drive(style) { driver = driverOf(style, 7); } },
+  hooks: { controls, buzz: page.buzz, enter: (wish, make) => life.enter(wish, make), round: () => round, drive(style) { driver = driverOf(style, 7); } },
 });
 const { state } = life;
 
@@ -128,6 +135,7 @@ function play(dt) {
     stepRound(round, driver ? driver(round) : touched);
     touched = false;
     if (round.event) sound.play(round.event === 'lit' ? 'star' : 'down');
+    if (round.event === 'lit' && !driver) page.buzz(20);
   }
   $('count').textContent = `${round.lit} / ${round.level.need}`;
   if (!round.over) return;
@@ -147,7 +155,6 @@ function play(dt) {
   ], { label: won ? 'Lit' : 'Still dark' });
 }
 
-$('hud').addEventListener('pointerdown', (e) => { if (!e.target.closest('#pause')) touched = true; });
 $('go').addEventListener('click', () => { sound.play('go2'); start(); });
 $('openSettings').addEventListener('click', () => { sound.play('click'); menu.settings(); });
 $('levelNext').addEventListener('click', () => { index = (index + 1) % game.levels.length; sound.play('click'); goTo(); menu.write(); });

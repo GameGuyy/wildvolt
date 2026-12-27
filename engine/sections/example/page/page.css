@@ -4,7 +4,7 @@
 #menu .panel { width: min(340px, 100%); align-self: center; }
 #menu .main { margin-top: 10px; }
 #name { font-size: clamp(22px, 7.4vmin, 40px); }
-#hud { touch-action: none; }
+#touch { position: absolute; inset: 0; touch-action: none; }
 #count { position: absolute; left: var(--l); top: var(--t); font-size: 30px; font-weight: 800; text-shadow: 0 1px 3px rgba(0,0,0,.65); }
 #hint { position: absolute; left: 0; right: 0; bottom: calc(var(--b) + 10px); text-align: center; font-size: 17px; text-shadow: 0 1px 3px rgba(0,0,0,.65); }
 #pause { position: absolute; right: var(--r); top: var(--t); }
