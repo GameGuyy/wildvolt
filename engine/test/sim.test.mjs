@@ -423,11 +423,55 @@ test('three minutes of random thumbs: never stuck, never off the road, never a b
   }
 });
 
+test('slowest and fastest cars all finish on made-up roads at the limits of the language', () => {
+  const random = randomFrom(3);
+  const between = (low, high) => Math.round(low + random() * (high - low));
+  const pick = (list) => list[Math.floor(random() * list.length)];
+  let roads = 0;
+  for (let tried = 0; tried < 200 && roads < 14; tried++) {
+    const width = pick([8, 10, 14, 20, 30]);
+    const loop = random() < 0.5;
+    const pieces = Array.from({ length: between(2, 9) }, () => {
+      const kind = pick(['straight', 'turn', 'turn', 'ramp', 'fork']);
+      if (kind === 'straight') return `straight ${between(20, 400)} climb ${between(-4, 4)}`;
+      if (kind === 'turn') return `turn ${loop ? 'right' : pick(['left', 'right'])} ${between(20, 130)} radius ${between(width / 2 + 8, 160)} bank ${between(0, 30)}`;
+      if (kind === 'ramp') return `ramp ${between(12, 40)} height 3 spin ${pick(['none', 'flat', 'roll', 'flip'])}`;
+      return `fork ${pick(['left', 'right'])} ${between(100, 400)} { width: ${between(5, Math.min(12, width))}, boost at 50 }`;
+    });
+    const { game: made } = compile([{ name: 'game.kl', text: `game "T" { kind: racing }
+look noon { time: day }
+car "Slow" { speed: 180, pull: 0, grip: 1 }
+car "Fast" { speed: 450, pull: 1, grip: 0, drift: 1, nitro: 1 }
+race "One" { track: "T", rivals: 7, level: 1 }
+track "T" { look: noon, width: ${width}, loop: ${loop ? 'yes' : 'no'}
+straight ${between(100, 300)}
+${pieces.join('\n')}
+straight 140
+}` }]);
+    if (!made) continue;
+    roads++;
+    for (const car of ['Slow', 'Fast']) {
+      const race = createRace(made, 0, { seed: tried, car });
+      let k = 0;
+      while (race.cars.some((c) => !c.finishedAt) && k++ < 60 * 200) {
+        stepRace(race, drive(race, 0, 'hurried'));
+        assertSound(race);
+      }
+      assert.ok(race.cars.every((c) => c.finishedAt), `someone never came in: ${pieces.join(', ')}`);
+    }
+  }
+  assert.equal(roads, 14);
+});
+
 test('odd input cannot break a race', () => {
   const { race, me } = alone(['straight 1500']);
   for (const press of [{ steer: NaN }, { steer: Infinity }, { steer: -9, brake: 1, nitro: 'yes' }, {}, undefined]) go(race, 0.5, press);
   assertSound(race);
   assert.ok(Math.abs(me.steer) <= 1);
+  const early = createRace(game, 0, { seed: 1 });
+  for (const press of [{ steer: NaN }, {}]) go(early, 2, press);
+  assertSound(early);
+  assert.ok(Number.isFinite(early.cars[0].steer), 'nor during the countdown');
   assert.throws(() => drive(race, 0, 'reckless'), /There is no driver called reckless/);
 });
 
