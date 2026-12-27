@@ -93,7 +93,7 @@ export function menuScreen(ctx, facts, places = {}) {
         { name: 'back', place: 'left', make: () => side('carBack', 'back', 'Car before') },
         { name: 'next', place: 'right', make: () => side('carNext', 'next', 'Next car') },
         { name: 'race', place: tall ? 'bottom' : 'bottom_right', make: () => (tall ? raceBox() : row([raceBox()], {})) },
-        { name: 'go', place: tall ? { under: 'race' } : { beside: 'gauges' }, make: () => go(tall ? { h: 62, w: 326 } : { round: true, w: 104, h: 104, pad: 14, type: 'button' }) },
+        { name: 'go', place: tall ? { under: 'race' } : { beside: 'gauges' }, make: () => go(tall ? { h: 62, w: 326 } : { round: true, w: 104, h: 104, pad: 19 }) },
         { name: 'gauges', place: tall ? { over: 'race' } : 'bottom_left', make: () => row(facts.stats.map(gauge), { gap: tall ? 18 : 9 }) },
         ...notice,
       ], places) };

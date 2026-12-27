@@ -46,7 +46,7 @@ export function startScreen({ style, tall, h, unit, arrange = 'poster' }, { titl
     badge() {
       return { shade: { way: 'down', stops: [[0, 0.55], [0.45, 0.05], [0.7, 0.1], [1, 0.6]] }, parts: [
         { name: 'title', place: 'top', make: () => col([words({ w: tall ? 320 : 620, align: 'center', ink: 'bright' }), { skin: 'title', w: tall ? 210 : 380, h: 3, align2: 'center' }], { align: 'center', gap: 12, pad: [tall ? 70 : 22, 0, 0, 0] }) },
-        { name: 'start', place: 'bottom', make: () => ({ dir: 'over', kids: [wait, go(button('start', [say(touch, 'button', { lines: 3, align: 'center', w: 66, least: 0.6 })], { id: 'start', skin: 'main', round: true, w: 112, h: 112, pad: 10 }))], pad: [0, 0, tall ? 70 : 4, 0] }) },
+        { name: 'start', place: 'bottom', make: () => ({ dir: 'over', kids: [wait, go(button('start', [say(touch, 'main', { lines: 3, align: 'center', w: 72, least: 0.5 })], { id: 'start', skin: 'main', round: true, w: 112, h: 112, pad: 10 }))], pad: [0, 0, tall ? 70 : 4, 0] }) },
       ] };
     },
     ']start:badge': 0,
