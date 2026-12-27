@@ -110,22 +110,26 @@ test('a build in pieces gives the same bytes as the direct one, and equal models
 
 // ---- What a page carries ----
 
-test('a game carries only the families that it uses', async (t) => {
-  let esbuild;
-  try { esbuild = await import('esbuild'); } catch (e) { if (e.code !== 'ERR_MODULE_NOT_FOUND') throw e; t.skip('esbuild is not installed'); return; }
+test('a page grows only by the families that it uses, and never by the reader', async (t) => {
+  let esbuild; let shortShaders;
+  try { esbuild = await import('esbuild'); ({ shortShaders } = await import('../build/page.mjs')); } catch (e) { if (e.code !== 'ERR_MODULE_NOT_FOUND') throw e; t.skip('esbuild is not installed'); return; }
   const size = async (...families) => {
-    const contents = `export { buildModel } from './build.mjs'; export { Mover } from './move.mjs'; export { startDrawing } from './viewer/draw.js';${families.map((f) => ` import './ready/${f}.mjs';`).join('')}`;
-    const { outputFiles, metafile } = await esbuild.build({ stdin: { contents, resolveDir: fileURLToPath(at('.')) }, bundle: true, minify: true, format: 'esm', write: false, metafile: true });
+    const models = families.length ? "export { Cast, atPoint, stand, startModelPrograms } from './core/page/models.js'; export { Mover, slideHeight, speedOf } from './core/models/move.mjs';" : '';
+    const contents = `import './sections/example/page/main.js'; ${models} ${families.map((f) => `import './core/models/${f}/index.mjs';`).join(' ')}`;
+    const { outputFiles, metafile } = await esbuild.build({ stdin: { contents, resolveDir: fileURLToPath(at('../../')) }, bundle: true, minify: true, format: 'iife', globalName: 'made', target: 'es2020', legalComments: 'none', write: false, metafile: true, plugins: [shortShaders] });
     return { bytes: outputFiles[0].contents.length, files: Object.keys(metafile.inputs).join(' ') };
   };
-  const [person, both] = [await size('person'), await size('person', 'dog')];
-  t.diagnostic(`one person ${person.bytes} bytes, person and dog ${both.bytes} bytes`);
-  assert.ok(person.bytes < 140_000, `one person: ${person.bytes}`); assert.ok(both.bytes < 175_000, `person and dog: ${both.bytes}`);
-  assert.doesNotMatch(person.files, /beasts|beast-moves|crawl|weapons|vehicles|buildings|lang\.mjs/); assert.doesNotMatch(both.files, /crawl|weapons|vehicles|buildings|lang\.mjs/);
+  const [none, person, both] = [await size(), await size('person'), await size('person', 'beasts')];
+  const [one, two] = [person.bytes - none.bytes, both.bytes - none.bytes];
+  t.diagnostic(`a page grows by ${one} bytes with a person, by ${two} with a person and the dog`);
+  assert.ok(one <= 135 * 1024, `one person: ${one}`); assert.ok(two <= 170 * 1024, `person and dog: ${two}`);
+  assert.doesNotMatch(none.files, /core\/models/); assert.doesNotMatch(person.files, /models\/beasts/);
+  assert.doesNotMatch(both.files, /unready|lang\.mjs|offer\.mjs|fields\.mjs/);
 });
 
-test('nothing but the list of what is not ready brings in the other families', async () => {
-  const files = (await readdir(at('.'), { recursive: true })).map((f) => f.replaceAll('\\', '/')).filter((f) => /\.m?js$/.test(f) && f !== 'unready.mjs');
-  for (const file of files) assert.doesNotMatch(await read(file), /from '\.+\/(\w+\/)*(unready|crawlers|crawler-moves|weapons|sports|furniture|nature|buildings|vehicles)\.mjs'/, file);
+test('nothing outside its own folder brings in what is not ready', async () => {
+  for (const folder of ['core', 'sections']) {
+    const root = new URL(`../../${folder}/`, import.meta.url);
+    for (const file of (await readdir(root, { recursive: true })).filter((f) => /\.m?js$/.test(f) && !/[\\/]?test[\\/]/.test(f))) assert.doesNotMatch(await readFile(new URL(file.replaceAll('\\', '/'), root), 'utf8'), /(from|import) ?\(?'[^']*models-unready/, file);
+  }
 });
-
