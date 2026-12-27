@@ -4,7 +4,9 @@ import { buildGame } from './page.mjs';
 import { judge } from './kit/checks.mjs';
 import guide from './guide.md';
 import { MOST_MAPS, carSheet, drivingSheet, mapSheet } from './kit/pictures.mjs';
-import { LONGEST, STYLES, middle, playtest, starsFor } from './kit/playtest.mjs';
+import { LONGEST, STYLES, middle, playtest } from './kit/playtest.mjs';
+import { tables } from './kit/tables.mjs';
+import { starsFor } from './rules/plan.mjs';
 import { compileAll, makeFinder, mistakesIn } from './kit/source.mjs';
 import { starter } from './kit/starter.mjs';
 
@@ -24,8 +26,9 @@ function partsOf(game) {
 
 function tell(game, results) {
   const races = results.races.reduce((sum, { runs }) => sum + runs.length, 0);
+  const more = results.races.reduce((sum, { extra = {} }) => sum + Object.values(extra).reduce((all, list) => all + list.length, 0), 0);
   const lines = [
-    `Really raced: ${races} races with the rules and physics of the finished game. ${count(game.races.length, 'race')}, each ${count(results.rounds, 'time')} by 3 test drivers:`,
+    `Really raced: ${races} races with the rules and physics of the finished game. ${count(game.races.length, 'race')}, each ${count(results.rounds, 'time')} by 3 test drivers${more ? `, and ${more} more for the tables of coins below` : ''}:`,
     'careful stands for a good player, average for most people, hurried for a beginner who goes too fast.',
     ...(results.rounds === 1 ? ['This game is so large that each driver drove each race only once: a win or a loss may be luck.'] : []),
   ];
@@ -50,6 +53,7 @@ function tell(game, results) {
   lines.push(`The average driver ends with about ${stars} of ${game.races.length * starsFor(1)} stars.`);
   const raced = results.races.findIndex(({ runs }) => runs.length);
   if (raced >= 0) lines.push(`Race ${raced + 1} by the careful driver in each car: ${game.cars.map(({ name }, i) => `${q(name)} ${results.solo[i]} s`).join(', ')}.`);
+  if (game.rewards) lines.push(...tables(game, results));
   return lines;
 }
 

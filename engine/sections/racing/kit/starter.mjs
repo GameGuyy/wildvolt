@@ -21,7 +21,7 @@ look plain_day {
 
 car "Second Car" {
   body: wedge, paint: #3a5f8a
-  speed: 315, pull: 0.7, grip: 0.7, drift: 0.6, nitro: 0.6, stars: 3
+  speed: 315, pull: 0.7, grip: 0.7, drift: 0.6, nitro: 0.6, stars: 2
 }
 ` },
   { name: 'tracks.wv', text: `track "Plain Loop" {
@@ -35,7 +35,9 @@ car "Second Car" {
   straight 240
 }
 ` },
-  { name: 'races.wv', text: `race "First Race" { track: "Plain Loop", laps: 2, rivals: 4, level: 0.2 }
+  { name: 'races.wv', text: `race "First Race" { track: "Plain Loop", laps: 1, rivals: 4, level: 0.2 }
 race "Second Race" { track: "Plain Loop", laps: 3, rivals: 5, level: 0.65 }
+
+rewards { on: yes, coins: normal }
 ` },
 ];
