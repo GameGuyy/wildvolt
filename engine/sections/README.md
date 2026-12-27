@@ -25,7 +25,8 @@ anything from a section. A test checks both.
 | `sample/*.wv` | A good game that the build compiles and builds |
 | `test/*.test.mjs`, `test/browser.mjs` | Its tests. `npm test` and `npm run test:browser` find them by themselves |
 
-Keep shaders in files that lie directly in `page`: the build shortens them there.
+Keep shaders in files that lie directly in `page`: the build shortens them there. It takes a text for a shader when it starts with
+`#version`, `${FRAME}`, `uniform` or `layout`, and has a `void main` or a `vec`.
 
 ## The object in `index.mjs`
 
@@ -71,9 +72,18 @@ then a playtest would not be the game on the phone. Chance comes from `randomFro
 
 ## Pictures without a browser
 
-`core/kit/studio.mjs` has the light, sky and haze of the page: `Studio` with `lit`, `raster`, `drawShade`, `shade` (extend it for painted
-surfaces) and `develop`, and `shapeOf`, which gives the page's own shapes as numbers. `core/kit/picture.mjs` has `Canvas`, `write`, `paste` and
-`drawInTime` to put sheets together.
+`core/kit/studio.mjs` has the light, sky and haze of the page. `new Studio(look, airOf(look))`, then:
+
+| Name | What it does |
+|---|---|
+| `raster(width, height, camera)` | An empty picture, seen by a `Camera` of the page |
+| `drawShape(raster, kind, place, tint)` | One thing, as `drawShape` of the page draws it |
+| `drawCopies(raster, kinds, packed)` | Many things, as `drawCopies` of the page draws them |
+| `drawShade(raster, things, wide, long)` | The soft shadow under each of `{ pos, forward, up, height }` |
+| `shade(...)` | How a surface is painted. Extend it for layers of your own, end with `paint(...)`, and leave the rest to `super.shade(...)` |
+| `develop(raster)` | Adds sky and haze. Gives the bytes for `paste` |
+
+`shapeOf` gives a shape of the page as numbers. `core/kit/picture.mjs` has `Canvas`, `write`, `paste` and `drawInTime` to put sheets together.
 
 ## The page
 
@@ -91,18 +101,128 @@ life.boot(performance.now());
   `enter(...)`, makes a place and sets `world` and `ready`; `draw(scene, level)` starts with `begin(...)`.
 - `camera` is a `Camera`, `quality` a `Quality`, `sound` a `Sound`; extend them where the game needs more.
 - `menu` extends `Menus`: `write()` fills the menu, and `ownSettings()` gives rows of its own. Settings, moving progress, pause and the phone test are there.
-- To go to a place: `life.enter(wish, make)`. To start a game: `if (!life.starting()) return;`, get everything ready, then `life.started()`. When it is over: `life.ended()`.
+- To go to a place: `await life.enter(wish, make)`. `wish` is anything that tells places apart. `make` is async and builds the place; it may return
+  a function, which runs only when no newer wish has come since. Change what is on the screen there, not in `make`.
+- To start a game: `if (!life.starting()) return;`, get everything ready, `if (life.state.lost) return;`, then `life.started()`. When it is over: `life.ended()`.
+- `page.buzz(ms)` shakes the phone, unless the person turned that off. Do not call `navigator.vibrate`.
+- `progress.settings.calm` is the person's wish for less movement, and set from the start where the phone asks for it. Obey it: no shaking
+  camera, no slow motion, slower turns, less rushing air. The core cannot do this for you.
 
-What there is to draw and to hear with, all in `core/page`:
+What there is to draw, hear and play with, all in `core/page`:
 
 | File | What it gives |
 |---|---|
+| `controls.js` | Fingers, keys and tilting |
+| `callouts.js` | Words over the game: `say`, `count`, `hint`, and `set`, which writes a value only when it changed. They need `#say`, `#big` and `#hint` |
 | `shape.js`, `gl.js` | Shapes made of points, shader programs, and `FRAME`, the numbers that every shader starts with |
-| `sky.js`, `bake.js`, `far.js` | The air of a look, and its sky, ground, mirrors and horizon |
+| `lit.js` | The light on solid things: `drawShape` for one, and the program for many copies |
+| `scenery.js` | Ready things: `PALM`, `PINE`, `TREE`, `ROCK`, `OFFICE`, `GLASS`, `NEON_HOUSE`, `STAND`, `LAMP`, `BOARD`, `TUFT`, `BARN` |
 | `copies.js` | Many copies of a few shapes in one call, simpler from far away |
-| `stack.js` | Pictures with words, windows and patterns, in one texture |
-| `effects.js` | Shadows, lamps, smoke, sparks, flames, rain and snow |
+| `stack.js`, `painters.js` | `paintStack`: pictures with words, windows and patterns in one texture, and what paints them |
+| `sky.js`, `bake.js`, `far.js` | The air of a look, and its sky, ground, mirrors and horizon |
+| `effects.js` | Shadows, light on the ground, smoke, sparks, flames, rain and snow |
 | `music.js`, `noises.js` | The music of a game, and tools for sounds of its own |
+
+A page holds only what its section imports. Two things are missing, and a kind that needs them must bring them: light from a torch or a lamp that
+moves, and a camera that looks round freely. `Camera` only circles a thing or stands round it.
+
+### Fingers, keys and tilting
+
+Extend `Controls` of `controls.js` and give it the parts of the screen that feel fingers: `super({ look: $('look'), move: $('move') })`. Put them beside
+the buttons, not round them, with `touch-action: none`. A finger stays with its area, `{ area, from, at, since }`, until it is lifted.
+
+| To feel | Do this |
+|---|---|
+| Buttons that are held | In `read()`, go through `this.touches` and `this.keys`, whose names are those of `KeyboardEvent.code` |
+| A stick | In `read()`: `at` less `from`, over the px that count as all the way, kept from -1 to 1 |
+| Dragging to look round | In `move(touch, dx, dy)`, add `dx` and `dy` to the angles |
+| A touch or a swipe | In `up(touch, ms)`: a short time, and `at` near `from` or far from it |
+| Tilting | `feelTilt(true)`, from a touch, as some phones ask first; then `this.tilt` from -1 to 1. `onNoTilt()` says that the phone feels nothing |
+
+Call `clear()` in `quiet()` and `resumed()`, or a finger that was down goes on pressing.
+
+### Shapes
+
+In a `Shape`, x is right, y up and **z ahead**, and corners go anticlockwise as seen from outside. In the world **ahead is -z**: a thing with heading 0
+looks along -z, and its heading turns it to the right. `standing(to, place, heading, sizes)` makes the matrix for `drawShape`.
+
+A look is what a triangle is made of. `skin(colour, { layer, shine, tint, moves })` gives one for the shared light. For a shader of your own it is
+four numbers from 0 to 1 and, if you like, a whole one up to 127. `finish()` makes 28 bytes for each corner:
+
+| Where | What | In `skin` |
+|---|---|---|
+| `layout(location=0) in vec3` | Place in metres | |
+| `layout(location=1) in vec4` | Normal, and the fifth number over 127 | `moves`: 0, `WINDY`, `STORMY`, `RUNS` (its picture runs on) or `COVERED` (no snow) |
+| `layout(location=2) in vec4` | The four numbers | Colour as a square root of light, and layer, shine and tint in one byte |
+| `layout(location=3) in vec2` | Place on the picture | From 0 to 1, bottom to top |
+
+A kind, as in `scenery.js`, is `[near, far, crease, change, end]`: its shape from near and from far, the cosine below which an edge stays sharp, the metres
+where one becomes the other, and where it ends.
+
+### Many copies
+
+`packCopies` sorts them, `copyMeshes` makes the meshes and `drawCopies` draws those in sight. Use `startCopyProgram` of `lit.js`, or a shader of your
+own that starts with `FRAME` and reads, besides the four above:
+
+| Where | What |
+|---|---|
+| `layout(location=4) in vec4` | Place, heading |
+| `layout(location=5) in vec4` | Sizes to the right, up and ahead; slope ahead |
+| `layout(location=6) in vec4` | Colour, and a number of its own from 0 to 1: other windows lit, another sway. For `STAND` add 64 times how loud its people are, below 1, and 64 more when it is near |
+
+### Pictures in shaders
+
+`startPrograms` ties these names to fixed places. Before drawing, put a texture there: `useTexture(gl, PICTURE_PLACES.uSkyArt, texture)`.
+
+| Name | What belongs there |
+|---|---|
+| `uOwnArt` | One of the section's own |
+| `uGroundArt`, `uDetail` | The ground from `groundPicture`, and fine grain |
+| `uWalls` | The stack from `paintStack`, a `sampler2DArray`. The light of `lit.js` needs it, with at least `[LAYER.plain, plain]` |
+| `uReflect`, `uSkyArt`, `uFar` | What wet and shiny things mirror, the sky, and the horizon |
+
+Layers 0 to 6 of the stack are in `LAYER`; a section's own are 7 to 31. A painter is `(g, rnd, words, accent) => (x, y) => shine`: it draws on `g`, and
+gives how much each place shines by itself, from 0 to 1.
+
+### The air: `airOf(look)`
+
+Colours are three amounts of light, not of a screen; `light('#rrggbb')` makes them, and `show()` in a shader turns them back.
+
+| Name | What it is |
+|---|---|
+| `top`, `horizon`, `ground`, `glow` | The colours of the look |
+| `sunAt` | The way to the sun, or the moon |
+| `sunColour`, `direct` | The sun as it is seen, and its light on things |
+| `ambient`, `bounce` | Light from the sky, and from the ground |
+| `haze`, `hazeSun`, `thick` | The colour of far air, the same towards the sun, and how thick it is |
+| `night` | 1 at night, 0.45 at dusk, 0 by day |
+| `wet`, `snow`, `lamps` | How wet the ground is, whether snow lies, how bright lamps are |
+| `air` | Four numbers for the painted sky: clouds, haze, night, and a spare one |
+
+### The camera
+
+`new Camera({ long, wide })`: half the length and half the width in metres of the thing it looks at, so that all of it fits on a narrow screen.
+
+| Name | What it does |
+|---|---|
+| `circle(view, angle, back, height, wide, dt, look, middle)` | Goes round something: `view` has `pos`, `baseForward` and `baseUp`; an angle of 0 is behind it. A greater `wide` sees more |
+| `aim(angle, back, height, look, ahead, middle)` | The same, at once, round `place`, `way` and `lean` |
+| `room(angle)` | The least distance at which the whole thing fits |
+| `jolt(power)` | Sets `shake`, from 0 to 1. The section lets it fade and hands it to `tremble` |
+| `tremble(amount)` | Moves the eye by some metres, for this frame |
+
+For a view of your own, extend it and set `eye`, `forward`, `right`, `up` and `wide`: half the height of what is seen one metre ahead. `aspect`, the width
+of the picture against its height, is set for you.
+
+### What `Menus` needs
+
+`new Menus(app, home)`: `home` is the word for the menu, as on a button. `app` has `progress`, `store` and `sound`, and:
+
+| Name | What it does |
+|---|---|
+| `settingsChanged()` | Obeys the settings and keeps them |
+| `line()`, `takeLine(line)` | Progress as one line, and back: false when it is wrong. `sealLine` and `openLine` of `store.js` do most of it |
+| `again()`, `resume()`, `toMenu()`, `testPhone()` | The game once more, and the same as in `life` |
 
 `play` is what the section does:
 
