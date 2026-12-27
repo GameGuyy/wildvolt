@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { MOODS, castFor, saysOf } from '../rules/cast.mjs';
 import { drive } from '../rules/drivers.mjs';
 import { compile } from '../rules/lang.mjs';
@@ -85,8 +86,15 @@ test('all that the kit works out is the same each time, and plain data', () => {
     const { game: one, problems } = compile(files);
     assert.deepEqual(problems, []);
     assert.deepEqual(JSON.parse(JSON.stringify(one)), one);
-    assert.deepEqual(compile(files).game, one);
+    assert.deepEqual(compile(files, { kept: new Map() }).game, one, 'driven once more');
   }
+});
+
+test('another run of the program works out the same', () => {
+  const [name] = Object.keys(SIZES);
+  const at = (file) => JSON.stringify(new URL(file, import.meta.url).href);
+  const code = `const [{ compile }, { SIZES }] = await Promise.all([import(${at('../rules/lang.mjs')}), import(${at('./sizes.mjs')})]); console.log(JSON.stringify(compile(SIZES[${JSON.stringify(name)}]).game));`;
+  assert.equal(execFileSync(process.execPath, ['--input-type=module', '-e', code], { encoding: 'utf8' }).trim(), JSON.stringify(compile(SIZES[name]).game));
 });
 
 test('coins come at one pace: few and many change it by less than 30 percent', () => {

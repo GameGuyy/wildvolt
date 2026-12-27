@@ -114,10 +114,14 @@ function checkRaces(game, results, find, tell) {
     const { name } = game.races.at(-1);
     tell('WARN', `the last race ${q(name)} has level ${game.races.at(-1).level}, no higher than the first`, `let level rise from race to race, as from 0.2 to 0.9 (${at(find.at('race', name, 'level'))})`);
   }
-  for (const [a, b] of pairs(game.races)) {
-    if (a.track === b.track && a.laps === b.laps && a.rivals === b.rivals && Math.abs(a.level - b.level) < 0.1) {
-      tell('WARN', `races ${q(a.name)} and ${q(b.name)} are the same race`, `another track, or other laps, rivals and level (${at(find.at('race', b.name))})`);
-    }
+  const told = new Set();
+  for (const a of game.races) {
+    const alike = game.races.filter((b) => !told.has(b) && a.track === b.track && a.laps === b.laps && a.rivals === b.rivals && Math.abs(a.level - b.level) < 0.1);
+    if (told.has(a) || alike.length < 2) continue;
+    for (const race of alike) told.add(race);
+    const names = alike.map(({ name }) => q(name));
+    const which = names.length > 4 ? `${names.slice(0, 3).join(', ')} and ${names.length - 3} more` : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
+    tell('WARN', `races ${which} are the same race`, `another track, or other laps, rivals and level (${at(find.at('race', alike[1].name))})`);
   }
 }
 

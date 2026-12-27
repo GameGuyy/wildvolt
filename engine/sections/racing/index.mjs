@@ -20,7 +20,8 @@ function partsOf(game) {
   return [
     ...Object.values(game.looks).map(bare('look')), ...game.cars.map(bare('car')),
     ...game.tracks.map(({ name, look, ...road }) => `track ${JSON.stringify(road)}`),
-    ...game.races.map(({ name, track, ...rest }) => `race ${JSON.stringify(rest)}`),
+    // Not what the kit works out: that changes with any car.
+    ...game.races.map(({ name, track, share, pace, gear, goals, ...rest }) => `race ${JSON.stringify(rest)}`),
   ];
 }
 

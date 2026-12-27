@@ -16,6 +16,7 @@ import { compileAll, makeFinder, mistakesIn } from '../kit/source.mjs';
 import { starter } from '../kit/starter.mjs';
 import { MOODS } from '../rules/cast.mjs';
 import { GOALS, PAINTS } from '../rules/plan.mjs';
+import section from '../../../dist/racing.section.mjs';
 
 const ROOT = fileURLToPath(new URL('../../../', import.meta.url));
 const OFFLINE = new URL('../../../core/test/offline.mjs', import.meta.url).href;
@@ -179,6 +180,20 @@ describe('what play finds', () => {
     has(list, /^WARN all tracks use the look "salt"/);
     has(list, /^WARN races "Dusk Run" and "Again" are the same race -> .*"races\.wv" line 2/);
     has(list, /^WARN the last race "Other" has level 0.3, no higher than the first/);
+  });
+
+  test('races that are all alike take one line, whatever their number', () => {
+    const ten = Array.from({ length: 10 }, (_, i) => `race "Run ${i + 1}" { track: "Pan", laps: 2, rivals: 3, level: 0.3 }`);
+    const alike = findings({ 'races.wv': [...ten.slice(0, 8), 'race "Else" { track: "Pan", laps: 1, rivals: 3, level: 0.9 }', ...ten.slice(8)].join('\n') }).filter((line) => line.includes('same race'));
+    assert.equal(alike.length, 1, alike.join('\n'));
+    assert.match(alike[0], /^WARN races "Run 1", "Run 2", "Run 3" and 7 more are the same race -> .*"races\.wv" line 2/);
+  });
+
+  test('a part that nobody changed still counts as the starter, whatever the kit works out for it', () => {
+    const files = starter('Plain');
+    const { game } = compileAll(files.map((file) => ({ ...file, text: file.text.replace(/speed: \d+/, 'speed: 311') })));
+    const { same, all } = section.plain(game, 'Plain');
+    assert.equal(all - same, 1, 'only the car');
   });
 
   test('a race that is far too long is a FAIL, and one that is over at once a WARN', () => {
