@@ -1,22 +1,36 @@
-// The blocks of the game language that make a game somebody's own: `words { ... }` for every section, `style { ... }` and
-// `screen playing { ... }` for those that have styles.
-import { fillOrUsual, onlyBlock, place, quote, suggest, text, word } from '../lang.mjs';
+// The blocks of the game language that make a game somebody's own: `words`, `controls` and `feel` for every section,
+// `style` and `screen playing` for those that have styles.
+import { dial, fillOrUsual, onlyBlock, place, quote, suggest, text, word, yesNo } from '../lang.mjs';
 import { styleFields, styleNotes, wholeStyle } from './style.mjs';
 import { TEXTS } from './texts.mjs';
+import { MIDDLE } from './tune.mjs';
 
-/** The fields of the blocks that every section has. `texts` are the words that the section adds, as in texts.mjs. */
-export const ownFields = (texts) => ({
+const BUTTONS = { S: 'S', M: 'M', L: 'L', small: 'S', medium: 'M', big: 'L', large: 'L' };
+/** `steers`: the ways to steer, the usual one first. */
+const controlFields = (steers) => ({
+  steer: word(steers, steers[0]), buttons: word(Object.keys(BUTTONS), 'M'), buttons_see: dial(0, 1, MIDDLE), left_handed: yesNo(false),
+});
+
+/**
+ * The fields of the blocks that every section has. `own` is what the section says of itself: `texts`, the words that it
+ * adds, as in texts.mjs; `feels`, which words of `feel` it obeys; and `steers`, its ways to steer, when parts are held.
+ */
+export const ownFields = ({ texts, feels, steers }) => ({
+  ...(steers ? { controls: controlFields(steers) } : {}),
+  feel: Object.fromEntries(feels.map((key) => [key, dial(0, 1, MIDDLE)])),
   words: Object.fromEntries(Object.entries({ ...TEXTS, ...texts }).map(([key, [usual, most]]) => [key, text(usual, most)])),
 });
 /** Their names: a game has one of each, and it needs no name of its own. */
-export const OWN = ['words'];
+export const OWN = ['words', 'controls', 'feel'];
 
-/** { words } of a game, with every value filled in. */
-export function ownOf(blocks, texts, reportIn) {
-  const fields = ownFields(texts);
+/** { words, controls, feel } of a game, with every value filled in. */
+export function ownOf(blocks, own, reportIn) {
+  const fields = ownFields(own);
   const read = (type) => { const block = onlyBlock(blocks, type, reportIn); return fillOrUsual(block, fields[type], () => {}); };
-  return { words: joined(read('words')) };
+  return { words: joined(read('words')), feel: read('feel'), ...(own.steers ? { controls: buttonsIn(read('controls')) } : {}) };
 }
+
+const buttonsIn = (read) => ({ ...read, buttons: BUTTONS[read.buttons] });
 
 /** Puts the names of words in: {nitro} becomes the game's word for it. */
 function joined(words) {

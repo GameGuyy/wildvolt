@@ -3,14 +3,14 @@ import {
   LOOK, MUSIC, Reader, compileWith, fill, fillOrUsual, name, named, namedBlocks, number, onlyBlock, quote, readBlocks, word,
 } from '../../../core/lang.mjs';
 import { OWN, ownFields, ownOf } from '../../../core/ui/words.mjs';
-import { WORDS } from './words.mjs';
+import { OURS } from './words.mjs';
 
 const FIELDS = {
   game: { kind: word(['example']) },
   look: LOOK,
   level: { look: name('look'), swings: number(3, 20, 6, true), need: number(1, 20, 4, true), speed: number(0, 1, 0.4) },
   music: MUSIC,
-  ...ownFields(WORDS),
+  ...ownFields(OURS),
 };
 const LANGUAGE = { fields: FIELDS, nameless: ['music', ...OWN], example: 'level "First Light" { ... }' };
 
@@ -29,7 +29,7 @@ function assemble(blocks, reportIn) {
     looks: Object.fromEntries(looks.map(({ value }) => [value.name, value])),
     levels: levels.map(({ value }) => value),
     music: fillOrUsual(music, FIELDS.music, (line, text) => reportIn(music.file, line, text)),
-    ...ownOf(blocks, WORDS, reportIn),
+    ...ownOf(blocks, OURS, reportIn),
   };
 }
 

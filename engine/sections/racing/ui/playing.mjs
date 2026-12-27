@@ -8,6 +8,12 @@ import { outline } from './outline.mjs';
 /** Where the player's own car is while racing, in parts of the screen. Nothing may cover it. */
 const CAR = { wide: [0.42, 0.5, 0.16, 0.2], tall: [0.3, 0.53, 0.4, 0.17] };
 
+/** The same for a camera that stands closer or further away. */
+function carBox({ tall, near = 1 }) {
+  const [x, y, w, h] = CAR[tall ? 'tall' : 'wide'];
+  return [x - (w * (near - 1)) / 2, y, w * near, h * near];
+}
+
 const live = (id, text, type, sample, more = {}) => say(text, type, { id, sample, live: true, tight: true, ...more });
 
 // ---- What the player reads ----
@@ -77,8 +83,11 @@ function mapOf({ track, dots }, { surface }, p, unit) {
 
 const pad = (id, way, kids, w, h, more) => ({ dir: 'over', id, way, w, h, skin: 'pad', cls: 'pad', kids, ...more });
 
-function steering(surface, tall) {
-  const [w, h] = tall ? [76, surface === 'glass' ? 88 : 82] : surface === 'glass' ? [86, 82] : [86, 80];
+/** Upright both thumbs share the width of a hand, so there large buttons grow in height, not all round. */
+const UPRIGHT = { S: 0.8, M: 1, L: 1 };
+
+function steering(surface, tall, size) {
+  const [w, h] = tall ? (size === 'L' ? [80, 116] : [76, surface === 'glass' ? 88 : 82]) : surface === 'glass' ? [86, 82] : [86, 80];
   return { dir: 'over', id: 'steerBox', w: w * 2 + 8, h, kids: [
     { ...pad('left', 'left', [icon('left', 38)], w, h), at: [0, 1] },
     { ...pad('right', 'right', [icon('right', 38)], w, h), at: [1, 1] },
@@ -86,10 +95,11 @@ function steering(surface, tall) {
   ] };
 }
 
-function actions(words, nitro, tall) {
-  const [big, less] = [94, 76];
+function actions(words, nitro, tall, size) {
+  const large = tall && size === 'L';
+  const [big, less] = large ? [104, 88] : [94, 76];
   const word = (text) => say(text, 'button', { align: 'center', sure: true });
-  const [a, b, w, h] = tall ? [[0.2, 1], [1, 0], 110, 172] : [[0, 1], [1, 0], big + less + 12, big + 12];
+  const [a, b, w, h] = tall ? [[0.2, 1], [1, 0], large ? 118 : 110, big + less + 2] : [[0, 1], [1, 0], big + less + 12, big + 12];
   return { dir: 'over', w, h, kids: [
     { ...pad('drift', 'small', [word(words.drift)], less, less), at: a },
     { ...pad('nitro', 'large', [{ kind: 'ring', way: 'large', w: big, h: big, value: nitro }, word(words.nitro)], big, big), at: b },
@@ -109,8 +119,8 @@ export function playingScreen(ctx, now, places = {}) {
   const together = surface !== 'metal' && !places.lap && !places.clock;
   const [w, h, pieces] = BARS[surface];
   const all = [
-    { name: 'steering', held: 'steer', make: () => steering(surface, tall) },
-    { name: 'buttons', held: 'act', make: () => actions(words, now.nitro, tall) },
+    { name: 'steering', held: 'steer', scales: tall && UPRIGHT, make: (size) => steering(surface, tall, size) },
+    { name: 'buttons', held: 'act', mirrors: true, scales: tall && UPRIGHT, make: (size) => actions(words, now.nitro, tall, size) },
     { name: 'pause', first: true, make: () => iconButton('pause', 'pause', words.pause, { id: 'pause' }) },
     { name: 'place', first: true, make: () => placeOf[surface](now) },
     { name: 'lap', also: together ? 'clock' : undefined, make: () => timesOf[surface](together ? [lap(), clock()] : [lap()], tall) },
@@ -121,7 +131,7 @@ export function playingScreen(ctx, now, places = {}) {
   ].map((part) => ({ ...part, place: usual[part.name] }));
   return {
     shade: surface === 'glass' ? { way: 'down', stops: [[0, 0.55], [tall ? 0.24 : 0.34, 0], [1, 0]] } : null,
-    keep: { what: 'the player\'s car', box: CAR[tall ? 'tall' : 'wide'] },
+    keep: { what: 'the player\'s car', box: carBox(ctx) },
     parts: [...placedAs(all, places), { name: 'hint', place: 'top', last: true, make: () => hintOf(now.hint, words, style, tall) }],
   };
 }

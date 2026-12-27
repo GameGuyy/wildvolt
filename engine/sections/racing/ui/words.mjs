@@ -1,6 +1,10 @@
 // The words of racing that a player reads, beside those of the core: see core/ui/texts.mjs for what a line holds.
 // `testing` stands there too, and says here who plays.
 
+import { FEELS } from '../../../core/ui/tune.mjs';
+
+export const STEERS = ['buttons', 'drag', 'tilt'];
+
 export const WORDS = {
   // The garage
   garage: ['Garage', 9], race: ['Race', 8], locked: ['Locked', 8], speed: ['Speed', 9], grip: ['Grip', 9], nitro: ['Nitro', 9], drift: ['Drift', 9],
@@ -23,3 +27,6 @@ export const WORDS = {
   // Ways to steer
   steering: ['Steering', 14], by_buttons: ['Buttons', 10], by_drag: ['Drag', 9], by_tilt: ['Tilt', 9],
 };
+
+/** What the blocks `words`, `feel` and `controls` of a racing game can hold. */
+export const OURS = { texts: WORDS, feels: FEELS, steers: STEERS };

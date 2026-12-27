@@ -6,6 +6,7 @@ import { moveCard, noPictureCard, testedCard, testStoppedCard } from '../../../c
 import { pauseScreen, settingsScreen, startScreen } from '../../../core/ui/parts.mjs';
 import { written } from '../../../core/ui/texts.mjs';
 import { Chase } from '../page/chase.js';
+import { OWN } from '../../../core/ui/words.mjs';
 import { frameAt } from '../rules/track.mjs';
 import { outline } from '../ui/outline.mjs';
 import { countWord, finishScreen, menuFacts, menuScreen, playingScreen, saidWord } from '../ui/screens.mjs';
@@ -77,13 +78,16 @@ export function wordScreens(game) {
 const glowOf = (game) => game.looks[game.tracks.find(({ name }) => name === game.races[0].track).look].glow;
 const placed = (game, screens, size) => screens.map(([name, build]) => placeScreen(game, name, build, size, glowOf(game)));
 
+/** Blocks without a name, of which a game has one. */
+const PLAIN_BLOCKS = ['style', ...OWN];
+
 /** The line of the game that a finding is about, in words. `key` is as in screenFindings. */
 function lineOf(key, find, title) {
   const [type, name, part] = key.split(' ');
   const rest = key.slice(type.length + 1);
-  const { file, line } = ['style', 'words'].includes(type) ? find.at(type, '', name) : type === 'screen' ? find.at('screen', name, part) : find.at(type, type === 'game' ? title : rest);
+  const { file, line } = PLAIN_BLOCKS.includes(type) ? find.at(type, '', name) : type === 'screen' ? find.at('screen', name, part) : find.at(type, type === 'game' ? title : rest);
   if (file) return `${JSON.stringify(file)} line ${line}`;
-  return ['style', 'words'].includes(type) ? `add a line "${name}: ..." to a ${type} block` : `add a block: screen ${name} { ... }`;
+  return PLAIN_BLOCKS.includes(type) ? `add a line "${name}: ..." to a ${type} block` : `add a block: screen ${name} { ... }`;
 }
 
 /** What is wrong with the screens, and what is only told: { findings, notes }, both { level, text }[], each with the line to change. `find` is from makeFinder. */

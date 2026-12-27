@@ -3,6 +3,7 @@
 import { isTall, Layout, placeParts, reachOf, SWIPE, TOUCH, unitFor, walk } from '../ui/layout.mjs';
 import { dialMiddle, iconOf, inkOf, needleAngle, shapesOf } from '../ui/paint.mjs';
 import { partOf, poly } from '../ui/lines.mjs';
+import { heldAs, tuned } from '../ui/tune.mjs';
 import { contrast, paletteOf, READABLE } from '../ui/style.mjs';
 import { Painting } from './draw.mjs';
 import { fontsFor, measurer } from './fonts.mjs';
@@ -14,13 +15,14 @@ export const SIZES = { wide: [800, 360], tall: [360, 800] };
 /** What screens are judged on: those, and small phones. */
 export const JUDGED = [...Object.values(SIZES), [667, 320], [360, 640]];
 
-/** Places the parts of one screen: { name, about, shade, placed }. `build` and `asked` are as for the page's Screens. */
-export function placeScreen(game, name, build, [w, h], glow) {
-  const { style } = game;
+/** Places the parts of one screen: { name, about, shade, placed }. `build` and `asked` are as for the page's Screens, `settings` what a player chose. */
+export function placeScreen(game, name, build, [w, h], glow, settings) {
+  const now = tuned(game, settings);
+  const style = { ...game.style, accent: now.accent };
   const asked = game.screens[name];
-  const about = { style, words: game.words, p: paletteOf(style, glow), w, h, tall: isTall(w, h), unit: unitFor(w, h), arrange: asked?.arrange, places: asked?.usual ?? {} };
+  const about = { style, words: game.words, see: now.see, near: 1 / now.feel.far, p: paletteOf(style, glow), w, h, tall: isTall(w, h), unit: unitFor(w, h), arrange: asked?.arrange, places: asked?.usual ?? {} };
   const { shade, parts, keep } = build(about);
-  return { name, about, shade, keep, placed: placeParts(new Layout(style, about.unit, measurer(fontsFor(style))), parts, { w, h, keep }) };
+  return { name, about, shade, keep, placed: placeParts(new Layout(style, about.unit, measurer(fontsFor(style))), heldAs(parts, now), { w, h, keep }) };
 }
 
 // ---- Drawing ----
@@ -44,7 +46,7 @@ function drawNode(painting, node, skins, about, fonts) {
   }
   const drawn = shapesOf(node, about);
   paint(drawn.back);
-  if (drawn.icon) paint([iconOf(node, about.style, inkOf(node, own, about).colour)]);
+  if (drawn.icon) paint(iconOf(node, about.style, inkOf(node, own, about)));
   drawn.stars?.forEach(paint);
   if (drawn.front) cutAt(painting, [x - 3, y - 3, x + w * node.value, y + h + 3], () => paint(drawn.front));
   if (drawn.needle) {
@@ -139,7 +141,7 @@ export function screenFindings({ name, about, keep, placed }) {
     const pushing = placed.parts.filter((part) => part.asked && (y - part.box[1]) * way > 0 && part.box[0] < x + pw && x < part.box[0] + part.box[2]);
     return those.find((part) => part.asked) ?? pushing.sort((a, b) => (b.box[1] - a.box[1]) * way)[0] ?? those[0];
   };
-  const keyOf = (part) => (part.asked ? `screen ${name} ${part.name}` : `screen ${name}`);
+  const keyOf = (part) => part.from ?? (part.asked ? `screen ${name} ${part.name}` : `screen ${name}`);
   /** What can be done about a part that is in the way. */
   const advice = (part) => (part.wants === 'L' ? `Give ${list([part.name])} the size M, or another place` : part.size === 'S' ? `Give ${list([part.name])} another place` : `Give ${list([part.name])} another place, or the size S`);
 
@@ -164,7 +166,7 @@ export function screenFindings({ name, about, keep, placed }) {
   for (const part of placed.parts) {
     const key = keyOf(part);
     const [bx, by, bw, bh] = part.box;
-    if (part.asked && part.wants && part.size !== part.wants) say(part.name, key, `${list([part.name])} is ${part.wants} but there is only room for ${part.size} when ${held}`, { note: true });
+    if ((part.asked || part.from) && part.wants && part.size !== part.wants) say(part.name, key, `${list([part.name])} is ${part.wants} but there is only room for ${part.size} when ${held}`, { note: true });
     if (part.way && part.asked) say(part.name, key, `${list([part.name])} makes way for ${list([part.way])}, which a thumb holds in the same corner`, { note: true, once: `way ${part.name}` });
     if (part.held && (bx < SWIPE - 1 || bx + bw > w - SWIPE + 1)) say(part.name, key, `${list([part.name])} is so near the edge that a swipe would leave the game`);
     if (bx < -1 || by < -1 || bx + bw > w + 1 || by + bh > h + 1) say(part.name, key, `${list([part.name])} is cut off by the edge of the screen when ${held}`);

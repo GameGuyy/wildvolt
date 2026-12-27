@@ -142,7 +142,7 @@ test('large buttons never lie on the car: there they get smaller, and the author
     const text = `style { base: ${base} }\nscreen playing {\n  buttons: L\n}`;
     const { findings, notes } = section.screens(made(text).game, withLines(text));
     assert.deepEqual(findings, [], base);
-    assert.match(notes.map((one) => one.text).join('\n'), /buttons is L but there is only room for [MS] when the phone is held upright -> "style\.wv" line 3/, base);
+    assert.match(notes.map((one) => one.text).join('\n'), /buttons is L but there is only room for [MS] when a small phone is held upright -> "style\.wv" line 3/, base);
   }
 });
 

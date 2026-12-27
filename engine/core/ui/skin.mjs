@@ -204,7 +204,7 @@ const SURFACES = {
       const d = SURFACES.paper.padLine(w, h, how);
       if (on) return [{ d, fill: p.button.fill }, { d, stroke: p.dark, width: 2.4 * u }];
       return [
-        { d: moved(d, (x, y) => [x + 3 * u, y + 5 * u]), fill: SHADOW, alpha: 0.36 },
+        { d: moved(d, (x, y) => [x + 3 * u, y + 5 * u]), fill: SHADOW, alpha: 0.36, cast: true },
         { d, fill: way === 'small' ? STICKY : PAPER, alpha: 0.95 }, { d, stroke: p.dark, width: 2.2 * u },
       ];
     },
@@ -303,7 +303,7 @@ const SURFACES = {
       const ribs = way === 'small' ? [15, 22, h / u - 22, h / u - 15].flatMap((y) => rib(17 * u, y * u, w - 17 * u, y * u))
         : way === 'large' ? [] : [0, 1, 2].flatMap((i) => rib(from + side * (14 + i * 6) * u, h * (0.4 - i * 0.05), from + side * (14 + i * 6) * u, h * (0.6 + i * 0.05)));
       return [
-        { d: moved(line(0), (x, y) => [x, y + 3 * u]), fill: '#05080d', alpha: 0.36 },
+        { d: moved(line(0), (x, y) => [x, y + 3 * u]), fill: '#05080d', alpha: 0.36, cast: true },
         { d: line(3), fill: on ? p.button.fill : down(h, [0, '#222b36'], [1, NIGHT]), alpha: on ? 1 : 0.92 },
         ...(ribs.length ? [{ d: ribs, stroke: on ? p.onAccent : '#8b95a1', width: 2.6 * u, alpha: on ? 0.4 : 0.6 }] : []),
         ...(on ? [{ d: line(7), stroke: '#000000', width: 4 * u, alpha: 0.28 }] : []),

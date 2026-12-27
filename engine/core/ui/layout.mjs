@@ -264,7 +264,7 @@ function homeOf(part, parts, given) {
  * takes: [top, right, bottom, left]. `keep`: { box: [x, y, w, h] in parts of the screen }, what the player must see: parts
  * stay off it as long as there is another way. `also` is a second name of a part, for others to hang on.
  * Parts that share a place stand in a column, but what is held has its corner for itself, and others there make way
- * (`way`: for which part); a group that would lie on another moves towards the middle, and when there
+ * (`way`: for which part); `scales` when a part makes its own tree for a size, from `make(size)`; a group that would lie on another moves towards the middle, and when there
  * is no room, it gets smaller. Gives { parts, unit, clashes }; every part then has a `box`.
  */
 export function placeParts(layout, given, { w, h, safe = [0, 0, 0, 0], keep = null }) {
@@ -299,7 +299,7 @@ export function placeParts(layout, given, { w, h, safe = [0, 0, 0, 0], keep = nu
     const held = list.some((part) => part.held);
     const [l, r] = held ? [Math.max(SWIPE, room.l), Math.max(SWIPE, room.r)] : [room.l, room.r];
     for (let tries = 0; ; tries++) {
-      for (const part of all) { part.node = scaled(part.make(), SCALE[part.size]); part.node.part = part; }
+      for (const part of all) { part.node = scaled(part.make(part.size), (part.scales || SCALE)[part.size]); part.node.part = part; }
       const trees = list.map((part) => family(part, parts, side));
       const tree = trees.length === 1 ? trees[0] : { dir: 'col', gap: GAP, align: side === 0 ? 'start' : side === 1 ? 'end' : 'center', kids: trees };
       const wide = list.some(({ wide: whole }) => whole);
@@ -327,6 +327,12 @@ export function placeParts(layout, given, { w, h, safe = [0, 0, 0, 0], keep = nu
         for (const part of all) if (part.size === largest && !part.fixed) { part.shrunk ??= part.size; part.size = SMALLER[part.size]; }
         continue;
       }
+      // Two that are held share the width: where the second has no room at all, the first gets smaller too.
+      const beside = held && !fits && done.find((one) => one.held && overlap(box, one.box) && one.held.some(({ size, fixed }) => size !== 'S' && !fixed));
+      if (beside) {
+        const less = new Map(beside.held.map(({ name, size }) => [name, SMALLER[size]]));
+        return placeParts(layout, given.map((part) => (less.has(part.name) ? { ...part, size: less.get(part.name) } : part)), { w, h, safe, keep });
+      }
       if (!fits && around.some((one) => one.keep)) { // there is no room beside it: then over it
         around = done.filter((one) => !one.keep);
         for (const part of all) if (part.shrunk) { part.size = part.shrunk; part.shrunk = undefined; }
@@ -335,7 +341,7 @@ export function placeParts(layout, given, { w, h, safe = [0, 0, 0, 0], keep = nu
       }
       if (!fits) clashes.push({ parts: all.map(({ name }) => name), with: around.filter((other) => overlap(box, other.box)).flatMap(({ names }) => names) });
       layout.put(tree, ...box.map((v) => Math.round(v)));
-      done.push({ box, names: all.map(({ name }) => name) });
+      done.push({ box, names: all.map(({ name }) => name), held: held && all });
       break;
     }
   }

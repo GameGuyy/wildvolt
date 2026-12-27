@@ -4,6 +4,7 @@
 import { isTall, Layout, openMiddle, placeParts, reachOf, TOUCH, unitFor } from '../ui/layout.mjs';
 import { dialMiddle, iconOf, inkOf, needleAngle, shapesOf } from '../ui/paint.mjs';
 import { startScreen } from '../ui/parts.mjs';
+import { heldAs, tuned } from '../ui/tune.mjs';
 import { marks, poly } from '../ui/lines.mjs';
 import { paletteOf, PLAIN } from '../ui/style.mjs';
 import { answer, comeIn } from './motion.js';
@@ -47,7 +48,10 @@ export const setNeedle = (el, value) => { if (el) el.lastElementChild.style.tran
 
 export class Screens {
   /** `style` and `places` are what the game was compiled with; without them the page is plain. */
-  constructor({ style = PLAIN, screens = {}, title, words }) {
+  constructor(game) {
+    const { style = PLAIN, screens = {}, title, words } = game;
+    this.game = game;
+    this.now = tuned(game);
     this.style = style;
     this.asked = screens;
     this.title = title;
@@ -74,10 +78,19 @@ export class Screens {
     this.again();
   }
 
+  /** What the player chose counts from now on, also for the screens that are shown. Gives what counts: see core/ui/tune.mjs. */
+  tune(settings) {
+    const { accent } = this.now;
+    this.now = tuned(this.game, settings);
+    this.style = { ...this.style, accent: this.now.accent };
+    if (this.now.accent !== accent) { this.painted = false; this.paint(this.glow); } else this.again();
+    return this.now;
+  }
+
   /** What the builders of screens get to know. */
   about(name) {
     const [w, h] = [innerWidth, innerHeight];
-    return { style: this.style, words: this.words, p: this.p, w, h, tall: isTall(w, h), unit: unitFor(w, h), arrange: this.asked[name]?.arrange, places: this.asked[name]?.usual ?? {} };
+    return { style: this.style, words: this.words, see: this.now.see, near: 1 / this.now.feel.far, p: this.p, w, h, tall: isTall(w, h), unit: unitFor(w, h), arrange: this.asked[name]?.arrange, places: this.asked[name]?.usual ?? {} };
   }
 
   /** Draws one tree into `el`, which is no part of a screen, in the middle and `top(w, h, about)` points from the top. */
@@ -174,7 +187,7 @@ export class Screens {
     const about = this.about(one.name);
     const { shade, parts, keep } = one.build(about);
     const layout = new Layout(this.style, about.unit, measure);
-    one.placed = placeParts(layout, parts, { w: about.w, h: about.h, safe: this.notch(), keep });
+    one.placed = placeParts(layout, heldAs(parts, this.now), { w: about.w, h: about.h, safe: this.notch(), keep });
     one.middle = null;
     one.about = about;
     const wanted = new Set();
@@ -265,10 +278,10 @@ export class Screens {
     if (drawn.back) kids.push(this.svg(one, wanted, `${key}/b`, drawn.back, drawn.lit ? 'idle' : ''));
     if (drawn.lit) kids.push(this.svg(one, wanted, `${key}/l`, drawn.lit, 'lit'));
     if (drawn.icon) {
-      const { colour } = inkOf(node, own, about);
+      const ink = inkOf(node, own, about);
       const pad = own.at(-1)?.skin === 'pad';
-      kids.push(this.svg(one, wanted, `${key}/i`, [iconOf(node, about.style, colour)], pad ? 'idle' : ''));
-      if (pad) kids.push(this.svg(one, wanted, `${key}/j`, [iconOf(node, about.style, about.p.onAccent)], 'lit'));
+      kids.push(this.svg(one, wanted, `${key}/i`, iconOf(node, about.style, ink), pad ? 'idle' : ''));
+      if (pad) kids.push(this.svg(one, wanted, `${key}/j`, iconOf(node, about.style, { colour: about.p.onAccent }), 'lit'));
     }
     drawn.stars?.forEach((shapes, i) => {
       const star = this.svg(one, wanted, `${key}/s${i}`, shapes, i < node.won ? 'won' : '');

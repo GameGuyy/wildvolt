@@ -2,7 +2,7 @@
 import { iconShape, STAR } from './icons.mjs';
 import { bow, circle, moved, poly } from './lines.mjs';
 import { barLook, barShape, inkOn, padEdge, skin, switchShapes } from './skin.mjs';
-import { blend, readable } from './style.mjs';
+import { blend, contrast, readable } from './style.mjs';
 
 /** The name of the skin that a box has now: a button that cannot be used is quiet, a chosen one is bright. */
 export const skinOf = (node) => (node.off ? 'quiet' : node.on && node.skin === 'quiet' ? 'main' : node.skin);
@@ -10,17 +10,26 @@ export const skinOf = (node) => (node.off ? 'quiet' : node.on && node.skin === '
 /** The same box always gets the same edge, wherever it stands. */
 const seedOf = ([, , w, h]) => Math.round(w * 7 + h * 13);
 
+/** Below this a button that is held is only a hint of itself, and its word is white with a dark edge, as on the open game. */
+const FAINT = 0.35;
+/**
+ * How strongly a button that is held shows, for `see` from 0 to 1: in the middle as drawn, never quite gone. Between
+ * the two is a step, because half a plate has no colour that words can be read on.
+ */
+const seen = (alpha, see) => (see < FAINT ? alpha * (0.1 + 0.7 * see) : see < 0.5 ? alpha * (1 - 1.8 * (0.5 - see)) : 1 - (1 - alpha) * (2 - 2 * see));
+
 /**
  * { back, lit, front, needle }: the shapes behind a box, those while it is pressed (for what is held), the full part of
  * a bar, and what turns on a dial. `u` is the size of the screen.
  */
-export function shapesOf(node, { style, p, unit: u }) {
+export function shapesOf(node, { style, p, unit: u, see = 0.5 }) {
   const [, , w, h] = node.box;
   const how = { round: node.round, on: node.on, way: node.way, tone: node.tone, seed: seedOf(node.box) % 97 };
   const out = {};
   const name = skinOf(node);
   if (name && !node.bare) {
     out.back = skin(style, p, name, w, h, u, how);
+    if (name === 'pad' && see !== 0.5) out.back = out.back.map((shape) => (shape.cast && see > 0.5 ? shape : { ...shape, alpha: seen(shape.alpha ?? 1, see) }));
     if (name === 'pad') out.lit = skin(style, p, name, w, h, u, { ...how, on: true });
   }
   if (node.kind === 'icon') out.icon = node.name;
@@ -87,18 +96,24 @@ function dial(style, p, w, h, u, half) {
   };
 }
 
-export const iconOf = (node, style, colour) => iconShape(style, node.name, Math.min(node.box[2], node.box[3]), colour);
+/** An icon as shapes. `halo` is the dark edge that inkOf gives. */
+export function iconOf(node, style, { colour, halo }) {
+  const px = Math.min(node.box[2], node.box[3]);
+  const shape = iconShape(style, node.name, px, colour);
+  return halo ? [{ d: shape.d, stroke: halo, width: (shape.width ?? 0) + px * 0.1, alpha: 0.6 }, shape] : [shape];
+}
 
 /**
  * The colour of a text or an icon: { colour, on, halo }. `skins` are the boxes round it that have a skin, the nearest
  * last, `on` the colours that may be behind it, and `halo` a dark edge for what stands on the game itself.
  */
-export function inkOf(node, skins, { style, p }, on = false) {
+export function inkOf(node, skins, { style, p, see = 0.5 }, on = false) {
   const box = skins.at(-1);
   if (!box || node.ink === 'bright' || node.ink === 'goldBright') return { colour: node.ink === 'goldBright' ? '#ffd75e' : '#ffffff', on: [], halo: '#06080e' };
   const skinned = skinOf(box);
   const [name, grounds] = inkOn(style, p, skinned, on || Boolean(box.on));
   const base = p[name];
+  if (box.skin === 'pad' && see < 0.5 && !on && !box.on && (see < FAINT || contrast(base, '#000000') > 10)) return { colour: '#ffffff', on: [], halo: '#06080e' };
   if (box.off) return { colour: readable(blend(base, grounds[0], 0.35), grounds, base), on: grounds };
   if (skinned === 'main') return { colour: base, on: grounds };
   const wish = node.tone ?? { dim: blend(base, grounds[0], 0.28), accentInk: p.accent, goldInk: '#ffc93c' }[node.ink];
