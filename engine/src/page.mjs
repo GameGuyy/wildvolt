@@ -1,6 +1,5 @@
 import { page } from '../dist/page.generated.mjs';
-
-const ENTITIES = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+import { fillPage } from '../../phase0/kit/lib/fill.mjs';
 
 /**
  * A finished game: one web page with everything inside it.
@@ -8,12 +7,4 @@ const ENTITIES = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '
  * @param {{ gameId: string, version: number }} about
  * @returns {string}
  */
-export function buildGame(game, { gameId, version }) {
-  const places = {
-    TITLE: String(game.title).replace(/[&<>"']/g, (c) => ENTITIES[c]),
-    // JSON inside a script element: only `<` could end it early.
-    GAME: JSON.stringify({ gameId, version, game }).replaceAll('<', '\\u003c'),
-  };
-  // One pass, so a title that looks like a place is left as it is.
-  return page.replace(/__PK_(TITLE|GAME)__/g, (_, name) => places[name]);
-}
+export const buildGame = (game, { gameId, version }) => fillPage(page, game.title, { gameId, version, game });

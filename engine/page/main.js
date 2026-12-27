@@ -3,13 +3,13 @@
 import { Stage } from './stage.js';
 import { Camera } from './camera.js';
 import { Racers, groundCar } from './racers.js';
-import { Quality } from './quality.js';
+import { Quality, runsWell } from './quality.js';
 import { Sound } from './sound.js';
 import { Input } from './input.js';
 import { Hud } from './hud.js';
 import { Menu } from './menu.js';
 import { Run } from './race.js';
-import { Store, allStars, clean, emptyProgress, noteRace } from './save.js';
+import { Store, allStars, better, clean, emptyProgress, noteRace } from './save.js';
 import { closeCard, h, openCard } from './cards.js';
 import { createRace, fingerprint } from '../src/sim.mjs';
 import { frameAt } from '../src/track.mjs';
@@ -36,13 +36,13 @@ const input = new Input();
 const hud = new Hud();
 
 const measured = { gl: false, saves: 'new', ready: 0, fps: 0, p95: 0, opens: progress.opens };
-const state = { at: 'boot', paused: false, hidden: document.hidden, lost: false, ready: false, busy: false, race: null, raceIndex: 0, test: null };
+const state = { at: 'boot', paused: false, hidden: document.hidden, lost: false, ready: false, busy: false, race: null, raceIndex: 0, test: null, making: false, resized: false, guarded: Boolean(history.state?.pkr), backed: false };
 
 const app = {
   game, gameId, progress, store, sound,
   save() { store.save(progress); measured.saves = store.state; },
   settingsChanged() { input.setMode(progress.settings.steering); sound.apply(); app.save(); },
-  takeProgress(found) { Object.assign(progress, found, { settings: Object.assign(progress.settings, found.settings), opens: Math.max(progress.opens, found.opens) }); app.settingsChanged(); show(found.car); },
+  takeProgress(found) { Object.assign(progress.settings, found.settings); Object.assign(progress, better(progress, found)); app.settingsChanged(); show(found.car); },
   showCar(index) { show(index); },
   showRace() { clearTimeout(app.waiting); app.waiting = setTimeout(() => visit(), 260); },
   startRace, again: () => startRace(state.raceIndex, progress.car), toMenu, resume, testPhone,
@@ -128,7 +128,11 @@ async function boot() {
     $('progress').hidden = true;
     $('start').hidden = false;
   }
-  if (!app.heard) { app.heard = true; sound.prepare(() => new Promise((next) => setTimeout(next, 8))); }
+  if (!app.heard) {
+    app.heard = true;
+    state.making = true;
+    sound.prepare(() => new Promise((next) => setTimeout(next, 8))).catch(() => {}).then(() => { state.making = false; });
+  }
 }
 
 function refuse() {
@@ -206,6 +210,9 @@ $('start').addEventListener('click', () => {
 async function startRace(index, car) {
   if (state.at === 'starting') return;
   state.at = 'starting';
+  state.backed = false;
+  fillScreen();
+  guard();
   closeCard();
   $('shade').className = 'on';
   menu.race = index;
@@ -220,15 +227,15 @@ async function startRace(index, car) {
   input.clear();
   input.measure();
   hud.begin(race, race.laps);
-  run.begin(race, game, { teach: !state.test && allStars(progress, game) === 0 });
+  run.begin(race, game, { teach: !state.test && allStars(progress, game) === 0, trial: Boolean(state.test) });
   state.at = 'race';
   state.paused = false;
-  if (state.hidden) stop();
+  if (app.toSay) { hud.hint(app.toSay, 5200); app.toSay = ''; }
+  if (state.hidden || state.backed) stop();
   $('shade').className = '';
 }
 
 function whenFinished(place, seconds) {
-  if (state.test) return;
   const race = game.races[state.raceIndex];
   const stars = Math.max(0, 4 - place);
   const had = allStars(progress, game);
@@ -249,11 +256,12 @@ function whenFinished(place, seconds) {
 
 function stop() {
   if (state.at !== 'race' || state.paused) return;
+  if (state.test) { toMenu(); menu.stopped(); return; } // half a test says nothing
   state.paused = true;
   input.clear();
   sound.drive(QUIET, true, 0, 0);
   sound.setMusic('menu');
-  if (!state.test) menu.pause();
+  menu.pause();
 }
 
 function resume() {
@@ -263,10 +271,34 @@ function resume() {
   sound.play('click');
   sound.setMusic('race');
   fillScreen();
+  guard();
   input.clear();
   state.paused = false;
   before = 0;
 }
+
+/** Gives the phone's Back something to take away, so that it pauses the race before it leaves the game. */
+function guard() {
+  if (state.guarded) return;
+  try { history.pushState({ pkr: true }, ''); state.guarded = true; } catch { /* a page inside an app may not */ }
+}
+addEventListener('popstate', () => {
+  if (!state.guarded) return;
+  state.guarded = false;
+  if (state.at === 'race') stop();
+  else if (state.at === 'starting') state.backed = true;
+  else history.back(); // no race to protect: leave, as was asked
+});
+
+input.onNoTilt = () => {
+  const words = "This phone can't feel tilting here. Steering is back to buttons.";
+  progress.settings.steering = 'buttons';
+  app.settingsChanged();
+  if (state.at === 'race') hud.hint(words, 5200);
+  else if (state.at === 'starting') app.toSay = words;
+  else menu.say(words);
+};
+
 // Browsers drop a click that comes right after a swipe, so lifting the finger counts too.
 for (const kind of ['pointerup', 'click']) $('pause').addEventListener(kind, () => { sound.play('click'); stop(); });
 addEventListener('keydown', (e) => { if (e.key === 'Escape' || e.key === 'p') stop(); });
@@ -275,7 +307,7 @@ addEventListener('keydown', (e) => { if (e.key === 'Escape' || e.key === 'p') st
 
 let before = 0;
 let asked = 0;
-let angle = 0.7;
+let angle = 2.5; // the front of the car, and its side
 
 function tick(now) {
   asked = requestAnimationFrame(tick);
@@ -286,13 +318,15 @@ function frame(now) {
   const gap = before ? now - before : 16.7;
   before = now;
   if (state.lost || state.busy || !stage.world || !state.race || state.paused || state.hidden || state.at === 'starting') return;
+  if (state.resized) applySize();
   const work = performance.now();
   const dt = Math.min(0.1, Math.max(0.001, gap / 1000));
   if (state.at === 'race' || state.at === 'end') run.advance(dt);
   else garage(dt);
   stage.draw(run.scene, quality.level);
   if (state.test) sample(gap);
-  if (quality.note(gap, performance.now() - work)) fit();
+  if (state.making) quality.forget(); // slow for another reason
+  else if (quality.note(gap, performance.now() - work)) fit();
 }
 
 function garage(dt) {
@@ -303,7 +337,7 @@ function garage(dt) {
   run.time += dt;
   racers.blend(race, 1, dt, camera.eye, stage.world.parts.tile, stage.air.night > 0.2 ? 1 : 0);
   const view = racers.shown[0];
-  camera.circle(view, angle, tall ? 8.6 : 7.4, 1.35, tall ? 0.62 : 0.36, dt, tall ? -1.6 : low ? -0.25 : 0.1);
+  camera.circle(view, angle, tall ? 7 : 7.4, tall ? 2 : 1.35, tall ? 0.86 : 0.36, dt, tall ? -1.6 : low ? -0.25 : 0.1, tall ? 0 : 0.1); // clear of the panels
   stage.effects.begin();
   groundCar(stage.effects, view, 0, stage.air);
   stage.effects.update(dt);
@@ -311,12 +345,17 @@ function garage(dt) {
   scene.time = run.time; scene.dt = dt; scene.blur = 0; scene.rush = 0; scene.floor = view.pos[1]; scene.velocity.fill(0);
 }
 
+/** Asks for a new drawing size. It empties the picture, so it is done right before the next one is drawn. */
 function fit() {
+  state.resized = true;
+  input.spots = null;
+  if (state.paused && stage.world && !state.lost) { applySize(); stage.draw(run.scene, quality.level); }
+}
+function applySize() {
+  state.resized = false;
   const [w, tall] = quality.size(innerWidth, innerHeight, devicePixelRatio);
   stage.resize(w, tall);
-  input.spots = null;
-  // A stopped game must not show an empty picture.
-  if (state.paused && stage.world && !state.lost) stage.draw(run.scene, quality.level);
+  camera.aspect = w / tall;
 }
 addEventListener('resize', fit);
 
@@ -366,26 +405,21 @@ async function testPhone() {
   state.test = { gaps: new Float32Array(6000), count: 0, time: 0 };
   run.driver = 'average';
   await startRace(menu.race, progress.car);
-  hud.hint('Testing. The game drives by itself for a moment.', 6000);
+  if (state.test) hud.hint('Testing. The game drives by itself for a moment.', 6000);
 }
 
 function sample(gap) {
   const { test, race } = state;
-  if (race.phase === 'countdown' || state.at !== 'race' || gap > 1000) return;
+  if (race.phase === 'countdown' || state.at !== 'race' || state.making || gap > 1000) return;
   test.time += gap / 1000;
   if (test.count < test.gaps.length) test.gaps[test.count++] = gap;
   if (test.time < TEST_SECONDS) return;
   const sorted = test.gaps.slice(0, test.count).sort();
   measured.fps = 1000 / sorted[test.count >> 1];
   measured.p95 = sorted[Math.min(test.count - 1, Math.floor(test.count * 0.95))];
-  state.test = null;
-  run.driver = null;
-  state.at = 'end';
-  $('hud').hidden = true;
-  sound.setMusic('menu');
-  sound.drive(QUIET, true, 0, 0);
-  const r = result();
-  menu.tested(r.fps >= 28 && r.p95 <= 50 && r.gl, resultLine());
+  const line = resultLine();
+  toMenu(); // the race ends here: nothing goes on behind the card
+  menu.tested(runsWell(measured.fps, measured.p95), line);
 }
 
 function result() {
