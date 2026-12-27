@@ -96,10 +96,13 @@ test('the whole session works from the one file, alone in an empty folder', () =
   for (const [i, file] of FOUR.entries()) {
     assert.equal(give(cwd, file, plain(i)).status, 0);
     const played = run('play').out;
-    assert.equal(played.trimEnd().split('\n').length, 12, played);
+    const lines = played.trimEnd().split('\n').length;
+    assert.ok(lines >= 10 && lines <= 14, played);
     assert.match(played, /SIMULATED/);
     if (i < 3) {
       assert.match(played, new RegExp(`${i + 1} of 4 files written`));
+      assert.match(played, /looked for once all 4 files are written/);
+      assert.doesNotMatch(played, /nothing to fix|no problems/i);
       assert.doesNotMatch(played, /^(WARN|FAIL)/m);
       oneLine(run('ship'), new RegExp(`${i + 1} of 4 files written`));
     } else {
@@ -111,7 +114,7 @@ test('the whole session works from the one file, alone in an empty folder', () =
   assert.equal(give(cwd, 'feel.kl', FIXED).status, 0);
   const played = run('play').out;
   assert.doesNotMatch(played, /WARN|FAIL/);
-  assert.match(played, /level 7/);
+  assert.match(played, /^OK  levels 5-8: /m);
   const picture = played.match(/^PICTURE (.*)$/m)[1];
   const png = readFileSync(picture);
   assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [1024, 1024]);
@@ -730,4 +733,97 @@ test('a kit folder with shell characters in its name is quoted so the command st
 test('an ordinary kit path stays in plain double quotes', () => {
   const { script, run } = apart();
   assert.ok(run().includes(`\n  node "${script}" guide\n`));
+});
+
+/** How many of the planted problems are open when the fourth file holds `source`. */
+function openWith(cwd, source) {
+  assert.equal(give(cwd, 'feel.kl', source).status, 0, source);
+  return kit(cwd, ['inspect', 'warnings']).out.match(/^(WARN|FAIL)/gm)?.length ?? 0;
+}
+
+test('a fix counts with more arguments after it, and hit with any size from 1.5', () => {
+  const cwd = started({ fixed: false });
+  for (const source of [
+    'play(fanfare, pitch=vary(0.03))', 'play(low_bell , 0.5)', 'play(\n  clink, pitch=vary(0.03))',
+    'give(single, 2)', 'hit(1.5)', 'hit(2)', 'hit( 1.75, from=center )', 'hit(12)',
+  ]) assert.equal(openWith(cwd, `${source}\n`), 4, source);
+  for (const source of [
+    'play(clinking)', 'play(clink_two)', 'play(fanfares, 1)', 'give(singles)', 'hit(1.05)', 'hit(1.4, 2)', 'hit(size)',
+    'my.hit(2)', 'replay(clink)',
+  ]) assert.equal(openWith(cwd, `${source}\n`), 5, source);
+});
+
+test('a reply names no level and covers all twelve', () => {
+  for (const fixed of [true, false]) {
+    const out = kit(started({ fixed }), ['play']).out;
+    assert.doesNotMatch(out, /level \d+ "/);
+    const covered = [...out.matchAll(/^OK {2}levels? (\d+)(?:-(\d+))?: won 20\/20, median \d+ to \d+s$/gm)]
+      .flatMap(([, from, to = from]) => Array.from({ length: to - from + 1 }, (_, i) => Number(from) + i));
+    const all = Array.from({ length: 12 }, (_, i) => i + 1);
+    assert.deepEqual(covered, fixed ? all : all.filter((n) => n !== 7), out);
+    assert.ok(out.trimEnd().split('\n').length >= 10);
+  }
+});
+
+test('warnings on a short project do not read as a pass', () => {
+  const cwd = workspace();
+  kit(cwd, ['new', 'Lighthouse']);
+  give(cwd, 'a.kl', 'let a = 1\n');
+  assert.match(kit(cwd, ['inspect', 'warnings']).out, /looked for once all 4 files are written \(1 of 4 so far\)/);
+});
+
+test('the guide explains the words a reply uses, without handing over the fixes', () => {
+  assert.match(GUIDE, /`lamp`, `win`, `lose` and `place` in a reply mean the main light, winning, losing and placing a piece/);
+  assert.match(GUIDE, /whatever you called them/);
+  assert.match(GUIDE, /look only for the named words/);
+  const examples = [...GUIDE.matchAll(/^```kl\n([\s\S]*?)^```$/gm)].map((found) => found[1]);
+  const uses = [/sound fanfare \{/, /sound low_bell \{/, /sound clink \{/, /\bhit\(/, /\bgive\(/, /thing lamp \{/, /\bsingle\b/];
+  for (const used of uses) assert.ok(examples.some((example) => used.test(example)), `${used}`);
+  // Copying the examples clears nothing: every one of them is written above, within the other three files.
+  const cwd = started({ fixed: false });
+  const half = Math.ceil(examples.length / 2);
+  give(cwd, 'game.kl', examples.slice(0, half).join(''));
+  give(cwd, 'levels.kl', examples.slice(half).join(''));
+  assert.equal(openWith(cwd, 'let a = 1\n'), 5);
+});
+
+test('the guide settles the project files, the look and the handover', () => {
+  assert.match(GUIDE, /`\.kiln` and `\.kiln\.zip` are the same file/);
+  assert.match(GUIDE, /pick one, tell the person which, and carry on/);
+  assert.doesNotMatch(GUIDE, /or ask which/);
+  const last = GUIDE.match(/^9\. .*$/m)[0];
+  assert.match(last, /say plainly that the web file is the demo board and not their game/);
+});
+
+test('open says where the work stopped', () => {
+  const reopen = (from) => {
+    const cwd = workspace();
+    copyFileSync(join(from, 'game', 'lighthouse.kiln.zip'), join(cwd, 'p.kiln.zip'));
+    return kit(cwd, ['open', 'p.kiln.zip']).out;
+  };
+  const cwd = workspace();
+  kit(cwd, ['new', 'Lighthouse']);
+  give(cwd, 'game.kl', 'let a = 1\nlet b = 2\n');
+  let out = reopen(cwd);
+  assert.match(out, /^Files: game\.kl \(2 lines\)\.$/m);
+  assert.match(out, /looked for once all 4 files are written \(1 of 4 so far\)/);
+  assert.match(out, /^Not shipped yet\.$/m);
+  assert.match(out, /has not read the guide.*node playkiln\.mjs guide.*node playkiln\.mjs play/);
+  assert.doesNotMatch(out, /Nothing is left/);
+
+  FOUR.forEach((file, i) => give(cwd, file, plain(i)));
+  assert.match(reopen(cwd), /^Problems open: 5\./m);
+
+  give(cwd, 'feel.kl', FIXED);
+  kit(cwd, ['ship']);
+  out = reopen(cwd);
+  assert.match(out, /game\.kl \(\d+ lines\), levels\.kl/);
+  assert.match(out, /^Problems open: 0\./m);
+  assert.match(out, /^Shipped as version 1\.$/m);
+  assert.match(out, /Nothing is left to do/);
+
+  give(cwd, 'game.kl', 'let a = 3\n');
+  out = reopen(cwd);
+  assert.match(out, /^Shipped as version 1; the source has changed since\.$/m);
+  assert.doesNotMatch(out, /Nothing is left/);
 });

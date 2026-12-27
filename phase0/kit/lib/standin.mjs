@@ -11,18 +11,27 @@ const MAX_FILE_NAME = 80;
 const MAX_FILES = 50;
 const UNDO_FILE = 'last.json';
 
+/** A test for the word `call`, used with `argument` first: more arguments may follow. */
+const uses = (call, argument) => {
+  const pattern = new RegExp(`(?<![\\w.])${call}\\s*\\(\\s*${argument}\\s*[,)]`);
+  return (code) => pattern.test(code);
+};
+
+const bigEnough = (code) => [...code.matchAll(/(?<![\w.])hit\s*\(\s*(\d+(?:\.\d+)?)\s*[,)]/g)]
+  .some(([, size]) => Number(size) >= 1.5);
+
 const PROBLEMS = [
   {
-    fix: /(?<![\w.])hit\s*\(\s*1\.5\s*\)/,
+    fixed: bigEnough,
     line: 'WARN lamp: tap area 31px on a 360px-wide phone, needs 44 -> add hit(1.5)',
   },
   {
-    fix: /(?<![\w.])give\s*\(\s*single\s*\)/,
+    fixed: uses('give', 'single'),
     line: 'FAIL level 7: can get stuck after move 9 -> add a spare piece with give(single)',
   },
-  { fix: /(?<![\w.])play\s*\(\s*fanfare\s*\)/, line: 'WARN win: no sound -> add play(fanfare)' },
-  { fix: /(?<![\w.])play\s*\(\s*low_bell\s*\)/, line: 'WARN lose: no sound -> add play(low_bell)' },
-  { fix: /(?<![\w.])play\s*\(\s*clink\s*\)/, line: 'WARN place: no sound -> add play(clink)' },
+  { fixed: uses('play', 'fanfare'), line: 'WARN win: no sound -> add play(fanfare)' },
+  { fixed: uses('play', 'low_bell'), line: 'WARN lose: no sound -> add play(low_bell)' },
+  { fixed: uses('play', 'clink'), line: 'WARN place: no sound -> add play(clink)' },
 ];
 
 const PAIRS = { ')': '(', ']': '[', '}': '{' };
@@ -54,7 +63,7 @@ const tidy = (source) => source.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n');
 /** Why the source cannot be taken, or null. */
 function faultIn(source) {
   if (source.includes('\0')) return 'it is not a text file';
-  const lines = source.replace(/\n$/, '').split('\n').length;
+  const lines = lineCount(source);
   if (lines > MAX_LINES) return `it has ${lines} lines and the limit is ${MAX_LINES}. Split it into two files`;
   const { code, open } = codeOf(source);
   if (open) return open;
@@ -86,11 +95,26 @@ export function progress(dir) {
 
 export const isShort = (dir) => sourceFiles(dir).length < WANTED_FILES;
 
+/** What to say instead of a result while files are missing, so that silence is not read as a pass. */
+export const notLookedFor = (dir) => `Problems are looked for once all ${WANTED_FILES} files are written `
+  + `(${sourceFiles(dir).length} of ${WANTED_FILES} so far).`;
+
+export const lineCount = (source) => source.replace(/\n$/, '').split('\n').length;
+
+/** "game.kl (251 lines), levels.kl (260 lines)", or "none yet". */
+export function describeFiles(dir) {
+  const described = sourceFiles(dir).map((name) => {
+    const lines = lineCount(readFileSync(join(dir, 'src', name), 'utf8'));
+    return `${name} (${lines} line${lines === 1 ? '' : 's'})`;
+  });
+  return described.join(', ') || 'none yet';
+}
+
 /** The planted problems still in the project. They only show once all the files are there. */
 export function openProblems(dir) {
   if (isShort(dir)) return [];
   const code = sourceFiles(dir).map((name) => codeOf(readFileSync(join(dir, 'src', name), 'utf8')).code).join('\n');
-  return PROBLEMS.filter(({ fix }) => !fix.test(code)).map(({ line }) => line);
+  return PROBLEMS.filter(({ fixed }) => !fixed(code)).map(({ line }) => line);
 }
 
 /** Refuses a file name that the project file could not hold. */
@@ -182,9 +206,25 @@ export function undoWrite(dir) {
     : `Restored: src/${last.name} is as it was before the last write.`;
 }
 
-const LEVELS = [
-  'First Light', 'Low Tide', 'Two Gulls', 'The Stair', 'Driftwood', 'Fog Bank',
-  'Broken Lens', 'Night Ferry', 'High Water', 'The Squall', 'Lamp Oil', 'Last Beacon',
+const LEVELS = 12;
+const medianOf = (level) => 18 + (((level - 1) * 13) % 37);
+
+/** One line for a run of levels that were all won. */
+function levelGroup(from, to) {
+  const medians = Array.from({ length: to - from + 1 }, (_, i) => medianOf(from + i));
+  return `OK  levels ${from}-${to}: won 20/20, median ${Math.min(...medians)} to ${Math.max(...medians)}s`;
+}
+
+// Made-up findings that are true whatever problems are open, to fill a reply to its length.
+const OTHER_CHECKS = [
+  'OK  screen: no overlaps on small phone, large phone, tablet and desktop',
+  'OK  speed: about 60 fps (estimate)',
+  'OK  difficulty: no sudden jumps between levels',
+  'OK  text: readable, contrast passed',
+  'OK  menus: every screen can be left',
+  'OK  saves: progress kept after closing',
+  'OK  tutorial: finished by the hurried beginner',
+  'OK  memory: within the budget for a slow phone (estimate)',
 ];
 
 /** A made-up playtest reply: always 12 lines. */
@@ -192,19 +232,19 @@ export function playReply(dir, picture) {
   const problems = openProblems(dir);
   const short = isShort(dir);
   const stuck = problems.some((line) => line.startsWith('FAIL level 7'));
-  const levels = LEVELS.map((name, i) => `OK  level ${i + 1} "${name}": won 20/20, median ${18 + ((i * 13) % 37)}s`)
-    .filter((_, i) => !(stuck && i === 6));
-  if (!stuck && !short) levels.unshift(levels.splice(6, 1)[0]); // show that level 7 now passes
-  const notes = short ? [`NOTE ${progress(dir)}; problems are looked for when all ${WANTED_FILES} are in`] : [];
+  const levels = (stuck ? [[1, 6], [8, LEVELS]] : [[1, 4], [5, 8], [9, LEVELS]]).map(([from, to]) => levelGroup(from, to));
+  const notes = short ? [`NOTE ${progress(dir)}`] : [];
   const fails = problems.filter((line) => line.startsWith('FAIL')).length;
-  const total = problems.length
-    ? `${problems.length} open: ${fails} FAIL, ${problems.length - fails} WARN. Fix them, then play again.`
-    : short ? 'Nothing to fix so far. Write the next file.' : 'No problems open. You can ship.';
+  const total = short
+    ? `${notLookedFor(dir)} Write the next file.`
+    : problems.length
+      ? `${problems.length} open: ${fails} FAIL, ${problems.length - fails} WARN. Fix them, then play again.`
+      : 'No problems open. You can ship.';
+  const found = [...problems, ...notes, ...levels];
   return [
     'SIMULATED playtest: this test kit does not run your game.',
-    ...problems,
-    ...notes,
-    ...levels.slice(0, 9 - problems.length - notes.length),
+    ...found,
+    ...OTHER_CHECKS.slice(0, 9 - found.length),
     `PICTURE ${picture}`,
     total,
   ].join('\n');
@@ -225,7 +265,8 @@ export function inspectReply(guide, topic, dir, self) {
   if (topic === 'warnings') {
     if (!dir) throw new Error(`There is no project yet, so there are no warnings. Start one with: ${self} new "Name"`);
     const open = openProblems(dir);
-    return open.length ? open.join('\n') : `No warnings open (${progress(dir)}).`;
+    if (isShort(dir)) return notLookedFor(dir);
+    return open.join('\n') || 'No warnings open.';
   }
   const text = topics.get(topic.toLowerCase());
   if (!text) {

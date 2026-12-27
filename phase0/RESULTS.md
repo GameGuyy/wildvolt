@@ -68,7 +68,29 @@ and restarting, and moves to the new file by copy and paste. A phone miss does n
 
 ## Rehearsal
 
-Not run yet. A rehearsal is a practice run on a computer, not a result.
+A practice run on a computer, **not a result**: it says nothing about the phone apps or about phones.
+
+Two chats with Claude agents, each given only the kit and the person's messages.
+
+| What | What happened |
+|---|---|
+| `doctor` | Run without `--npm` |
+| 4-digit code | Read at the first try |
+| `wait 120` | Ran to the end |
+| Chat 1 | Wrote four files, 1,050 lines, with 7 writes and none refused, and reached version 1 |
+| Chat 2 | Opened the project file under a changed name, gave the right secret word and made version 2 |
+| `report` | 43 calls, 2 sessions, 8 minutes, about 16,500 tokens sent and 13,000 printed |
+
+What confused them, all fixed in the kit since:
+
+- A correct fix with more arguments, such as `play(clink, pitch=...)`, was not accepted.
+- `play` used level names of its own, which looked like the AI's, and never showed levels 10 to 12.
+- The guide did not explain the words a reply uses, such as `lamp`, `give(single)` and `fanfare`.
+- "Nothing to fix so far" with fewer than four files read as a pass.
+- `open` did not say where the work had stopped or point to the guide.
+- There are two copies of the project file and nothing said which to hand over.
+- The guide said both to carry on without waiting and to ask the person which look they want.
+- The last step did not say to tell the person that the web file is the demo board, not their game.
 
 ## Emulator
 

@@ -13,7 +13,8 @@ import {
   slugFor, writeProject,
 } from './lib/project.mjs';
 import {
-  checkStored, inspectReply, isShort, openProblems, playReply, progress, readSource, sourceFiles, undoWrite, writeSource,
+  checkStored, describeFiles, inspectReply, isShort, lineCount, notLookedFor, openProblems, playReply, progress, readSource,
+  undoWrite, writeSource,
 } from './lib/standin.mjs';
 
 /**
@@ -230,7 +231,7 @@ const COMMANDS = {
     sent(file.source.length);
     const { replaced } = writeSource(dir, file);
     if (current.finished) writeProject(dir, { ...current, finished: false });
-    const lines = file.source.replace(/\n$/, '').split('\n').length;
+    const lines = lineCount(file.source);
     say(`OK  ${replaced ? 'replaced' : 'added'} src/${file.name}: ${lines} lines. ${progress(dir)}.`);
     say(`Next: ${SELF} play`);
   },
@@ -309,10 +310,17 @@ const COMMANDS = {
     const file = need(args[0], 'open lighthouse.kiln.zip');
     if (!existsSync(file)) throw new Error(`There is no file at ${resolve(file)}. Give the path of the project file.`);
     const opened = openProject(file, dir);
-    say(`Opened "${opened.name}" (version ${opened.version}) into ${dir}. ${sourceFiles(dir).length} source files.`);
+    say(`Opened "${opened.name}" into ${dir}.`);
     say(`The secret word is "${opened.secret}". Tell the person this word.`);
+    say(`Files: ${describeFiles(dir)}.`);
+    const short = isShort(dir);
+    const open = openProblems(dir).length;
+    say(short ? notLookedFor(dir) : `Problems open: ${open}.`);
+    if (!opened.version) say('Not shipped yet.');
+    else say(`Shipped as version ${opened.version}${opened.finished ? '' : '; the source has changed since'}.`);
+    if (opened.finished && !short && !open) say('Nothing is left to do unless the person asks for a change.');
     say(`To change a stored file, copy it out of ${join(dir, 'src')} first, edit the copy and write the copy.`);
-    say(`Next: ${SELF} play, then carry on where the work stopped.`);
+    say(`Next: if this chat has not read the guide, run: ${SELF} guide. Then run: ${SELF} play`);
   },
 
   report({ dir, say }) {

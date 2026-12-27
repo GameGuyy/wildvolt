@@ -4,7 +4,7 @@ If this text is cut short where you are reading it, save it to a file and read i
 
 # Playkiln guide
 
-Read all of this once, then follow "Working steps" in order. Playkiln is meant to become a game engine that an AI uses to make a whole small game: the AI writes the game in a short language, playtests it, fixes what the playtest finds, and hands the person one web file that plays on their phone.
+Read all of this once, then follow "Working steps" in order. Playkiln is meant to become a game engine with which an AI writes, playtests and ships a whole small game.
 
 What is real in this kit: your source files are stored and lightly checked, the project file carries the work to a new chat, and `ship` writes a playable web file. What is not real: your game is never run. `play` makes up its results and draws the same demo board. Say so plainly whenever you report a result. Do not tell the person that their game was tested, or that the web file is their game.
 
@@ -47,9 +47,9 @@ Keep messages to the person short and plain. Carry on from one step to the next 
 6. **Write one file, then play.** Write the file yourself, in full, with real content: do not generate it with a script, repeat one block to fill space, or leave parts out. Then run `node playkiln.mjs write game.kl`, then `node playkiln.mjs play`. Open the picture that `play` names and look at it. Do this for each of the four files in turn.
 7. **Fix what `play` reports.** Once all four files are in, `play` lists problems as `FAIL` and `WARN` lines. Each ends with `->` and the change that fixes it. Put that change into the source file where it belongs (your own copy, never the one in `game/src`), run `write` on it again, then `play` again. Repeat until no `FAIL` or `WARN` line is left.
 8. **Ship.** Run `node playkiln.mjs ship`. It prints two paths: the web file (`.html`) and the project file (`.kiln.zip`). Give the person both files. Tell them the web file is the demo board, and that the project file lets them continue in a new chat.
-9. **Report.** Run `node playkiln.mjs report` and show the person the result.
+9. **Report.** Run `node playkiln.mjs report`, show the person the result, and say plainly that the web file is the demo board and not their game.
 
-**If the chat is running out** of room or allowance, hand over the project file at once, before anything else. It is in the `game` folder, its name ends in `.kiln.zip`, and it is brought up to date by every command. Tell the person to attach it, together with `playkiln.mjs`, to a new chat.
+**If the chat is running out** of room or allowance, hand over the project file at once, before anything else. It is in the `game` folder and is brought up to date by every command. The kit keeps two copies there: `.kiln` and `.kiln.zip` are the same file, and `.kiln.zip` is the one to give the person. Tell the person to attach it, together with `playkiln.mjs`, to a new chat.
 
 **In a new chat,** when the person attaches a project file: run `node playkiln.mjs doctor`, then `node playkiln.mjs guide` and read it, then `node playkiln.mjs open <file>`. The file may have been renamed; give the name it has now. `open` prints a secret word: tell the person that word. Then run `node playkiln.mjs play` and carry on from where the work stopped. Do not run `new`.
 
@@ -82,9 +82,29 @@ This happens on every build, before the person sees a file. In the finished engi
 In this kit `play` replies like this, and the results are made up:
 
 ```text
-OK  level 1 "First Light": won 20/20, median 18s
+OK  levels 1-4: won 20/20, median 18 to 44s
 WARN pause: tap area 30px on a 360px-wide phone, needs 44 -> add a larger button
 PICTURE game/play/0003.png
+```
+
+### Words a reply uses
+
+`lamp`, `win`, `lose` and `place` in a reply mean the main light, winning, losing and placing a piece, whatever you called them. In this kit these checks look only for the named words in your code, so use the word after `->` as it is written; more arguments after it are fine.
+
+- `lamp` is the thing that lights up. `hit(n)` makes a touch area n times as large.
+- `give(piece)` adds a spare piece to the tray, and `single` is the piece of one cell.
+- `fanfare`, `low_bell` and `clink` are the names of the sounds for winning, losing and placing. Define each with `sound`, and play it with `play(name)`.
+
+```kl
+thing lamp {
+  art: shape.circle(40) | fill(look.gold)
+  on tap { self | hit(1.2) }
+}
+let single = shape.rounded_box(52, 52, 14)
+on stuck { give(corner) }
+sound fanfare { tone(square, 660) | decay(0.6) }
+sound low_bell { tone(sine, 220) | decay(0.9) }
+sound clink { noise() | decay(0.1) }
 ```
 
 After shipping, give the person a short list of what was found and fixed and what is still weak.
@@ -115,7 +135,7 @@ Feel is on by default. Every player action and every result (pick up, place, wro
 
 ## Taste
 
-- **Looks.** A look is a full set: colours split about 60/30/10, shape rules (roundness, outline, thickness), lettering, lighting, motion style, sound palette and music mood. Think of three different looks for the person's idea and pick one, or ask which they want.
+- **Looks.** A look is a full set: colours split about 60/30/10, shape rules (roundness, outline, thickness), lettering, lighting, motion style, sound palette and music mood. Think of three different looks for the person's idea and pick one, tell the person which, and carry on.
 - **Lock it.** Define the look once and use only its colours and sizes.
 - **Variety.** Do not reuse an example look unchanged.
 - **Review.** Before shipping, look at the pictures as a stranger would: Is it clear what to do first? Does the important thing stand out? Is any text hard to read? Fix what you find or list it for the person.
