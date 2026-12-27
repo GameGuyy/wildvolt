@@ -71,7 +71,7 @@ export class RaceStage extends Stage {
     const placed = placeProps(track, look, this.air, land, seed);
     await step();
     copyMeshes(gl, this.props, PROPS, Object.keys(placed.packed));
-    this.world = { name, parts, placed, place, track };
+    this.world = { name, parts, placed, place };
     this.effects.clear();
     await step();
     this.ready = true;
@@ -121,9 +121,7 @@ export class RaceStage extends Stage {
       gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     }
     effects.drawPuffs(gl, programs, stats);
-    const s = scene.views[0].s * world.parts.tile;
-    const roof = world.track.scenery.some((part) => part.kind === 'tunnel' && s > part.from && s < part.to);
-    effects.drawAir(gl, programs, this.weather(), camera.forward, scene.velocity, scene.dt, scene.rush, roof ? 0 : keep.rain, 1 - air.night * 0.45, stats);
+    effects.drawAir(gl, programs, this.weather(), camera.forward, scene.velocity, scene.dt, scene.rush, scene.views[0].roof ? 0 : keep.rain, 1 - air.night * 0.45, stats);
     gl.disable(gl.BLEND);
     gl.depthMask(true);
   }

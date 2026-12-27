@@ -8,7 +8,7 @@ import { frameAt, newFrame } from '../rules/track.mjs';
 const STEP = 1 / 60;
 
 const makeView = () => ({
-  shown: true, car: 0, s: 0, far: 0, paint: null, road: newFrame(),
+  shown: true, car: 0, s: 0, roof: false, far: 0, paint: null, road: newFrame(),
   pos: [0, 0, 0], right: [1, 0, 0], up: [0, 1, 0], forward: [0, 0, -1],
   baseRight: [1, 0, 0], baseUp: [0, 1, 0], baseForward: [0, 0, -1],
   travel: [0, 0, -1], velocity: [0, 0, 0],
@@ -18,6 +18,9 @@ const makeView = () => ({
 
 // For a second car of the same kind.
 const OTHER_PAINTS = ['#f2f2f0', '#1f7ae0', '#f5b81f', '#18a56b', '#7a3cd6', '#23262e', '#ff6a1f', '#19b7c4'].map((c) => vivid(light(c)));
+
+/** Whether a place on a road, or on a way of its own beside it, lies in a tunnel. */
+const roofAt = (road, s) => road.scenery.some(({ kind, from, to }) => kind === 'tunnel' && s > from && s < to);
 
 export class Racers {
   /** `carsOf` finds a car's place in the game's list. */
@@ -78,7 +81,10 @@ export class Racers {
         for (let k = 0; k < 3; k++) view.travel[k] = (b[n + k] - a[n + k]) / moved;
       }
       const { fork } = car;
-      frameAt(fork < 0 ? race.track : race.track.forks[fork].path, fork < 0 ? car.s : car.along, car.x, view.road);
+      const road = fork < 0 ? race.track : race.track.forks[fork].path;
+      const along = fork < 0 ? car.s : car.along;
+      frameAt(road, along, car.x, view.road);
+      if (!i) view.roof = roofAt(road, along); // rain and snow stay outside
       crossInto(view.baseRight, normalise(view.baseForward), view.baseUp);
       normalise(view.baseRight);
       crossInto(view.baseUp, view.baseRight, view.baseForward);
