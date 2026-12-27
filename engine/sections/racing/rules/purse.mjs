@@ -10,7 +10,9 @@ export const MOST_BEAT = 3;
 /** What the shop sells for good, one bit each in `goods`; the paints of missed goals are in `paid`. New ones go to the end. */
 export const RIVAL_PAINT = 'rival.3';
 export const GOODS = ['flame.1', 'flame.2', 'flame.3', 'smoke.1', 'smoke.2', 'smoke.3', RIVAL_PAINT];
-export const goodPrice = ({ rewards: { shop } }, id) => (id === RIVAL_PAINT ? shop?.rival : shop?.glow) ?? 0;
+/** What things in the shop cost, or did before the author closed it: what was bought there still counts in a purse. */
+const costsIn = ({ rewards: { shop, closed } }) => shop ?? closed;
+export const goodPrice = (game, id) => costsIn(game)[id === RIVAL_PAINT ? 'rival' : 'glow'];
 const owns = ({ goods }, id) => Boolean(goods & (1 << GOODS.indexOf(id)));
 const KEY = /^[0-9a-z]{1,8}$/;
 const whole = (value, most) => (Number.isFinite(value) ? Math.max(0, Math.min(most, Math.floor(value))) : 0);
@@ -79,8 +81,10 @@ export function cleanPurse(data, game, keys) {
   purse.wins = whole(wins, MOST_WINS);
   purse.duel = { met: whole(duel?.met, MOST_MET - 1), won: whole(duel?.won, MOST_MET - 1), beat: whole(duel?.beat, MOST_BEAT) };
   purse.goods = whole(goods, 1e6) & ((1 << GOODS.length) - 1);
-  if (owns(purse, `flame.${flame}`)) purse.flame = flame;
-  if (owns(purse, `smoke.${smoke}`)) purse.smoke = smoke;
+  // The author may name fewer colours now, or close the shop.
+  const { flames = [], smokes = [] } = game.rewards.shop ?? {};
+  if (owns(purse, `flame.${flame}`) && flames[flame - 1]) purse.flame = flame;
+  if (owns(purse, `smoke.${smoke}`) && smokes[smoke - 1]) purse.smoke = smoke;
   for (const key of keys) {
     const met = goals && Object.hasOwn(goals, key) ? whole(goals[key], 3) : 0;
     if (met) purse.goals[key] = met;
@@ -101,11 +105,11 @@ export function cleanPurse(data, game, keys) {
 
 /** What the steps of a purse and its things from the shop have cost. */
 function paidFor(purse, game) {
-  const { prices, shop } = game.rewards;
+  const { prices } = game.rewards;
   let all = 0;
   for (const line of LINES) for (let step = 0; step < purse.steps[line]; step++) all += prices[step];
   for (const id of GOODS) if (owns(purse, id)) all += goodPrice(game, id);
-  for (const rounds of Object.values(purse.paid)) all += (rounds === 3 ? 2 : 1) * (shop?.paint ?? 0);
+  for (const rounds of Object.values(purse.paid)) all += (rounds === 3 ? 2 : 1) * costsIn(game).paint;
   return all;
 }
 
@@ -138,7 +142,7 @@ export function packPurse({ coins, steps, paint, goals, again, misses, wins, due
     return `${key}.${(goals[key] ?? 0) + 4 * (paid[key] ?? 0)}.${stars}.${Math.round(best * 1000).toString(36)}.${misses[`${key}.1`] ?? 0}${misses[`${key}.2`] ?? 0}`;
   });
   const bought = LINES.map((line) => steps[line]).join('');
-  if (!coins && !races.length && !Number(bought)) return '';
+  if (!coins && !races.length && !Number(bought) && !goods) return '';
   return [`${coins.toString(36)}.${bought}.${paint || '0.0'}.${duel.met}.${duel.won}.${wins}.${duel.beat}.${goods.toString(36)}.${flame}.${smoke}`, ...races].join('_');
 }
 
