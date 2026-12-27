@@ -1,9 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import {
-  copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync,
+import fs, {
+  copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, truncateSync, writeFileSync,
 } from 'node:fs';
+import { syncBuiltinESMExports } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { deflateRawSync } from 'node:zlib';
@@ -301,7 +302,7 @@ test('every unsafe or unknown name is refused before anything is written', () =>
   for (const name of [
     '/evil', '//host/share', 'src/../../evil', '..', 'C:/evil', 'src/c:evil', 'src\\evil', '..\\evil',
     'src/a\u0000b', 'src/a\nb', 'src/a\u007fb', 'src//a', 'src/./a', 'src/a.', 'src/a ', 'src/nul', 'undo/COM1.txt',
-    'evil.txt', 'src', 'lib/a.kl', 'kiln.json/a', '__MACOSX/src/a', 'log.jsonl/', 'other/',
+    'evil.txt', 'src', 'lib/a.kl', 'kiln.json/a', '__MACOSXX/src/a', 'log.jsonl/', 'other/',
   ]) {
     const dir = fresh();
     assert.throws(() => openProject(zipWith(name), dir), refused, JSON.stringify(name));
@@ -329,7 +330,6 @@ test('a wrong file gives a plain reason', () => {
   for (const file of [
     fileOf(B('')),
     fileOf(B('PK')),
-    join(tmp, 'no-such-file'),
     zipOf(),
     zipOf(entry('readme.txt')),
     zipOf(entry('src/a')),
@@ -406,6 +406,211 @@ test('the same project in the folder is replaced completely', () => {
 
   openProject(zipOf({ name: 'kiln.json', data: readFileSync(join(a, 'kiln.json')) }), dir);
   assert.deepEqual(tree(dir), ['kiln.json', 'picture.png']);
+});
+
+// --- hostile and untidy files, and a failing file system ---
+
+const deep = (parts) => `src/${'a/'.repeat(parts - 2)}f`;
+
+test('very long or very deep names are refused at once', () => {
+  openProject(zipWith(deep(10)), fresh());
+  openProject(zipWith(`src/${'a'.repeat(196)}`), fresh());
+  for (const name of [deep(11), `src/${'a'.repeat(197)}`, deep(1002), `src/${'a/'.repeat(32000)}f`]) {
+    for (const file of [
+      zipWith(name),
+      zipOf({ name: 'a.kiln', data: writeZip([kilnEntry(), entry(name)]) }),
+      zipOf({ ...kilnEntry(), name: 'w/kiln.json' }, entry(`w/${name}`)),
+    ]) {
+      const dir = fresh();
+      const started = Date.now();
+      assert.throws(() => openProject(file, dir), (e) => refused.test(e.message) && e.message.length < 200);
+      assert.ok(Date.now() - started < 1000);
+      assert.deepEqual(readdirSync(dir), []);
+    }
+  }
+  const dir = project();
+  mkdirSync(join(dir, 'src', ...'abcdefghi'), { recursive: true });
+  writeFileSync(join(dir, 'src', ...'abcdefghi', 'f'), '');
+  assert.throws(() => saveProject(dir), /cannot be saved: .*too deep/);
+});
+
+test('names Windows cannot write are refused, opening and saving', (t) => {
+  for (const mark of '<>"|?*') {
+    const name = `src/a${mark}b`;
+    assert.throws(() => openProject(zipWith(name), fresh()), /not a Playkiln project: .*unsafe file name/, name);
+    // Windows cannot make such a file, so the save side is shown the name by a stand-in listing.
+    const dir = project();
+    const real = fs.readdirSync, realStat = fs.lstatSync;
+    t.mock.method(fs, 'readdirSync', (path, ...rest) =>
+      (path === join(dir, 'src') ? [`a${mark}b`] : real(path, ...rest)));
+    t.mock.method(fs, 'lstatSync', (path, ...rest) =>
+      realStat(path.endsWith(`a${mark}b`) ? join(dir, 'kiln.json') : path, ...rest));
+    t.mock.method(fs, 'readFileSync', ((read) => (path, ...rest) =>
+      read(String(path).endsWith(`a${mark}b`) ? join(dir, 'kiln.json') : path, ...rest))(fs.readFileSync));
+    syncBuiltinESMExports();
+    try {
+      assert.throws(() => saveProject(dir), /cannot be saved: it holds an unsafe file name/, name);
+    } finally {
+      t.mock.restoreAll();
+      syncBuiltinESMExports();
+    }
+  }
+});
+
+test('a replacement stopped partway leaves the old project whole', () => {
+  const a = project();
+  const [file] = saveProject(a);
+  const dir = fresh();
+  openProject(file, dir);
+  writeFileSync(join(dir, 'src', 'main.kl'), 'newer work');
+  writeFileSync(join(dir, 'undo', 'src', 'main.kl'), 'newer undo');
+  writeProject(dir, { ...loadProject(dir), version: 7 });
+  logCall(dir, { cmd: 'write', ms: 1, inChars: 1, outChars: 1 });
+  const snapshot = () => tree(dir).map((name) => [name, readFileSync(join(dir, name), 'utf8')]);
+  const before = snapshot();
+  for (const failAt of ['kiln.json', 'src', 'undo', 'log.jsonl']) {
+    assert.throws(() => openProject(file, dir, { failAt }), /stopped at/);
+    assert.deepEqual(snapshot(), before, failAt);
+    assert.deepEqual(readdirSync(dir).sort(), ['kiln.json', 'log.jsonl', 'src', 'undo']);
+  }
+  assert.deepEqual(openProject(file, dir), loadProject(a));
+  assert.deepEqual(readdirSync(dir).sort(), ['kiln.json', 'log.jsonl', 'src', 'undo']);
+
+  const empty = fresh();
+  assert.throws(() => openProject(file, empty, { failAt: 'log.jsonl' }));
+  assert.deepEqual(readdirSync(empty), []);
+});
+
+/** Runs `work` while one fs function fails the way the system would. */
+function failing(t, method, code, work) {
+  t.mock.method(fs, method, () => {
+    throw Object.assign(new Error(`${code}: ${method} 'x.tmp'`), { code, syscall: method });
+  });
+  syncBuiltinESMExports();
+  try {
+    work();
+  } finally {
+    t.mock.restoreAll();
+    syncBuiltinESMExports();
+  }
+}
+
+const plain = (says) => (error) => {
+  assert.match(error.message, says);
+  assert.doesNotMatch(error.message, /\n|\bE[A-Z]{3,}\b|\.tmp|\.opening-/);
+  return true;
+};
+
+test('a full disk or a locked file gives one plain line', (t) => {
+  const dir = project();
+  const [file] = saveProject(dir);
+  const target = fresh();
+  openProject(file, target);
+  failing(t, 'writeFileSync', 'ENOSPC', () => {
+    assert.throws(() => saveProject(dir), plain(/disk is full/));
+    assert.throws(() => writeProject(dir, loadProject(dir)), plain(/disk is full/));
+    assert.throws(() => openProject(file, target), plain(/disk is full/));
+  });
+  failing(t, 'renameSync', 'EPERM', () => {
+    assert.throws(() => openProject(file, fresh()), plain(/locked/));
+    assert.throws(() => saveProject(dir), plain(/locked/));
+  });
+  failing(t, 'readFileSync', 'EBUSY', () => {
+    assert.throws(() => openProject(file, fresh()), plain(/locked/));
+    assert.throws(() => loadProject(dir), plain(/locked/));
+    assert.throws(() => report(dir), plain(/locked/));
+  });
+  failing(t, 'appendFileSync', 'EACCES', () =>
+    assert.throws(() => logCall(dir, { cmd: 'x', ms: 1, inChars: 1, outChars: 1 }), plain(/locked/)));
+  assert.deepEqual(loadProject(target), loadProject(dir));
+});
+
+test('a missing input file is named plainly', () => {
+  const missing = join(tmp, 'no-such-file');
+  assert.throws(() => openProject(missing, fresh()), plain(/Could not read .*no-such-file: .*not there\. Check/));
+  assert.throws(() => openProject(fresh(), fresh()), plain(/it is a folder/));
+});
+
+test('a file where the folder should be is named plainly', () => {
+  const [file] = saveProject(project());
+  const dir = fileOf(B('keep me'));
+  assert.throws(() => openProject(file, dir), plain(/is a file, not a folder\. Choose/));
+  assert.throws(() => newProject(dir, 'x'), plain(/is a file, not a folder/));
+  assert.throws(() => openProject(file, join(dir, 'game')), plain(/Could not open the project into/));
+  assert.throws(() => saveProject(dir), plain(/no kiln\.json/));
+  assert.equal(readFileSync(dir, 'utf8'), 'keep me');
+});
+
+test('a file over 25 MB is refused without being read', (t) => {
+  const huge = fileOf(B(''));
+  truncateSync(huge, 25 * 1024 * 1024 + 1);
+  failing(t, 'readFileSync', 'EBUSY', () =>
+    assert.throws(() => openProject(huge, fresh()), /not a Playkiln project: it is larger than 25 MB/));
+});
+
+const junk = ['__MACOSX/._kiln.json', '__MACOSX/src/._main.kl', '.DS_Store', 'src/.DS_Store', 'src/Thumbs.db',
+  'undo/desktop.ini'];
+
+test('files that systems add are ignored when opening', () => {
+  const inner = writeZip([kilnEntry(), entry('src/main.kl')]);
+  const extra = junk.map((name) => entry(name));
+  for (const file of [
+    zipOf(kilnEntry(), entry('src/main.kl'), entry('__MACOSX/', ''), ...extra),
+    zipOf({ ...kilnEntry(), name: 'game/kiln.json' }, entry('game/src/main.kl'), entry('game/.DS_Store'),
+      entry('game/__MACOSX/a'), ...extra),
+    zipOf({ name: 'lighthouse.kiln', data: inner }, ...extra),
+  ]) {
+    const dir = fresh();
+    assert.deepEqual(openProject(file, dir), kiln);
+    assert.deepEqual(tree(dir), ['kiln.json', 'src/main.kl']);
+  }
+});
+
+test('files that systems add are not saved and do not block opening', () => {
+  const dir = project();
+  for (const name of ['src/.DS_Store', 'src/Thumbs.db', 'undo/desktop.ini']) writeFileSync(join(dir, name), 'x');
+  mkdirSync(join(dir, 'src', '__MACOSX'));
+  writeFileSync(join(dir, 'src', '__MACOSX', 'a'), 'x');
+  const [file] = saveProject(dir);
+  assert.deepEqual([...readZip(readFileSync(file)).keys()],
+    ['kiln.json', 'log.jsonl', 'src/main.kl', 'undo/src/main.kl']);
+  const target = fresh();
+  mkdirSync(join(target, 'src'));
+  writeFileSync(join(target, 'src', '.DS_Store'), 'x');
+  openProject(file, target);
+});
+
+test('files that systems add still count and must still be safe', () => {
+  const many = Array.from({ length: 500 }, () => 0).map((_, i) => entry(`__MACOSX/${i}`, ''));
+  assert.throws(() => openProject(zipOf(kilnEntry(), ...many), fresh()), /500/);
+  const big = { name: '.DS_Store', data: Buffer.alloc(21 * 1024 * 1024) };
+  assert.throws(() => openProject(zipOf(kilnEntry(), big), fresh()), /20 MB/);
+  for (const name of ['__MACOSX/../evil', '../.DS_Store']) {
+    assert.throws(() => openProject(zipWith(name), fresh()), /unsafe file name/);
+  }
+  const dir = project();
+  writeFileSync(join(dir, 'src', '.DS_Store'), Buffer.alloc(21 * 1024 * 1024));
+  assert.throws(() => saveProject(dir), /20 MB/);
+});
+
+test('a title from someone else is cleaned, and the other fields are checked', () => {
+  const dir = fresh();
+  const opened = openProject(zipOf(kilnEntry({ name: `\u202e Light\u0000house${'!'.repeat(60)}` })), dir);
+  assert.equal(opened.name, `Lighthouse${'!'.repeat(20)}`);
+  assert.deepEqual(loadProject(dir), opened);
+  for (const change of [
+    { name: 'x'.repeat(1001) }, { name: 7 }, { version: 1.5 }, { version: 2_000_000 }, { secret: 'a\nb' },
+    { secret: 'a'.repeat(21) }, { secret: 7 }, { finished: 'yes' }, { notes: 'x' }, { notes: [7] },
+    { notes: ['x'.repeat(2001)] }, { notes: Array(201).fill('') },
+  ]) assert.throws(() => openProject(zipOf(kilnEntry(change)), fresh()), refused, JSON.stringify(change));
+
+  for (const name of [`a${'\u0301'.repeat(2000)}`, `ab${'\u0301'.repeat(600)}`, ' \u0301 x', '👨‍👩‍👧'.repeat(40)]) {
+    const made = join(fresh(), 'game');
+    const fromNew = newProject(made, name);
+    const [file] = saveProject(made);
+    assert.deepEqual(loadProject(made), fromNew);
+    assert.deepEqual(openProject(file, fresh()), fromNew);
+  }
 });
 
 // --- session log ---

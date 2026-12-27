@@ -4,8 +4,8 @@
 // and undo/ (one step back).
 import { randomBytes, randomInt } from 'node:crypto';
 import {
-  appendFileSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync,
-  writeFileSync,
+  appendFileSync, copyFileSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync,
+  rmSync, statSync, writeFileSync,
 } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { MAX_BYTES, MAX_ENTRIES, readZip, writeZip } from './zip.mjs';
@@ -19,6 +19,12 @@ const PROJECT_FILE = 'kiln.json';
 const LOG_FILE = 'log.jsonl';
 const FOLDERS = ['src', 'undo'];
 const SESSION_GAP = 30 * 60_000;
+// A project of 20 MB unpacked is never this big as a file.
+const MAX_FILE = 25 * 1024 * 1024;
+const MAX_NAME = 200;
+const MAX_PARTS = 10;
+// Files that systems and unzip programs add by themselves.
+const JUNK = /(^|\/)__MACOSX\/|(^|\/)(\.DS_Store|Thumbs\.db|desktop\.ini)$/i;
 
 const WORDS = (
   'acorn almond amber anchor apple apricot arrow autumn badger bamboo banana basil basket beacon beaver berry ' +
@@ -38,6 +44,36 @@ const WORDS = (
 
 const LETTERS = 'abcdefghijklmnopqrstuvwxyz';
 
+const REASONS = {
+  ENOENT: 'something is not there. Check the name and try again',
+  ENOSPC: 'the disk is full. Free some space and try again',
+  EDQUOT: 'the disk is full. Free some space and try again',
+  EACCES: 'a file is locked or not allowed. Close whatever is using it and try again',
+  EPERM: 'a file is locked or not allowed. Close whatever is using it and try again',
+  EBUSY: 'a file is locked or not allowed. Close whatever is using it and try again',
+  EROFS: 'this place is read-only. Use another folder',
+  ENOTDIR: 'a file is where a folder is needed. Use another folder',
+  EEXIST: 'a file is where a folder is needed. Use another folder',
+  EISDIR: 'a folder is where a file is needed. Move it away and try again',
+};
+
+/** Runs file work, turning a system error into one plain line. */
+function plainly(doing, work) {
+  try {
+    return work();
+  } catch (error) {
+    if (!error.syscall) throw error;
+    const reason = REASONS[error.code] ?? 'the system refused. Check the folder and try again';
+    throw new Error(`Could not ${doing}: ${reason}.`);
+  }
+}
+
+function checkFolder(dir) {
+  if (statSync(dir, { throwIfNoEntry: false })?.isFile()) {
+    throw new Error(`${dir} is a file, not a folder. Choose a folder.`);
+  }
+}
+
 export function newGameId() {
   const pick = (from) => from[randomInt(from.length)];
   return pick(LETTERS) + Array.from({ length: 11 }, () => pick(`${LETTERS}0123456789`)).join('');
@@ -51,7 +87,14 @@ export function titleFor(name) {
     .replace(/[\p{Cc}\p{Cs}\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/gu, '')
     .trim();
   const seen = new Intl.Segmenter('en', { granularity: 'grapheme' }).segment(text);
-  const title = Array.from(seen, (part) => part.segment).slice(0, 30).join('').trim();
+  let title = '';
+  let count = 0;
+  // The length limit is for characters piled high with marks, which count as one.
+  for (const { segment } of seen) {
+    if (count++ === 30 || title.length + segment.length > 500) break;
+    title += segment;
+  }
+  title = title.trim();
   return /[^\s\p{Default_Ignorable_Code_Point}]/u.test(title) ? title : 'My Game';
 }
 
@@ -63,6 +106,7 @@ function slugFor(title) {
   return /^(con|prn|aux|nul|com\d|lpt\d)$/.test(slug) ? `${slug}-game` : slug;
 }
 
+/** Reads kiln.json, which may come from someone else: the name is cleaned and the rest checked. */
 function parseProject(bytes) {
   let p;
   try {
@@ -70,14 +114,15 @@ function parseProject(bytes) {
   } catch {
     p = null;
   }
-  const valid = typeof p?.name === 'string'
+  const valid = typeof p?.name === 'string' && p.name.length <= 1000
     && typeof p.gameId === 'string' && /^[a-z][a-z0-9]{11}$/.test(p.gameId)
-    && Number.isSafeInteger(p.version) && p.version >= 0
-    && typeof p.secret === 'string'
+    && Number.isInteger(p.version) && p.version >= 0 && p.version <= 1_000_000
+    && typeof p.secret === 'string' && /^[a-z]{1,20}$/.test(p.secret)
     && typeof p.finished === 'boolean'
-    && Array.isArray(p.notes) && p.notes.every((note) => typeof note === 'string');
+    && Array.isArray(p.notes) && p.notes.length <= 200
+    && p.notes.every((note) => typeof note === 'string' && note.length <= 2000);
   if (!valid) throw new Error(`not a Playkiln project: ${PROJECT_FILE} is damaged`);
-  return p;
+  return { ...p, name: titleFor(p.name) };
 }
 
 /** Writes beside each target, then renames, so a stopped write leaves the old file whole. */
@@ -96,36 +141,42 @@ function replaceFiles(paths, data, { failBeforeRename } = {}) {
 export function writeProject(dir, project) {
   const text = `${JSON.stringify(project, null, 2)}\n`;
   parseProject(text);
-  replaceFiles([join(dir, PROJECT_FILE)], text);
+  plainly(`save the project in ${dir}`, () => replaceFiles([join(dir, PROJECT_FILE)], text));
 }
 
 /** @returns {Project} */
 export function newProject(dir, name) {
-  if (existsSync(join(dir, PROJECT_FILE))) {
-    throw new Error(`This folder already has a project: ${dir}. Start the new one in another folder.`);
-  }
-  mkdirSync(join(dir, 'src'), { recursive: true });
-  const project = {
-    name: titleFor(name),
-    gameId: newGameId(),
-    version: 0,
-    secret: WORDS[randomInt(WORDS.length)],
-    finished: false,
-    notes: [],
-  };
-  writeProject(dir, project);
-  return project;
+  return plainly(`start a project in ${dir}`, () => {
+    checkFolder(dir);
+    if (existsSync(join(dir, PROJECT_FILE))) {
+      throw new Error(`This folder already has a project: ${dir}. Start the new one in another folder.`);
+    }
+    mkdirSync(join(dir, 'src'), { recursive: true });
+    const project = {
+      name: titleFor(name),
+      gameId: newGameId(),
+      version: 0,
+      secret: WORDS[randomInt(WORDS.length)],
+      finished: false,
+      notes: [],
+    };
+    writeProject(dir, project);
+    return project;
+  });
 }
 
 /** @returns {Project} */
 export function loadProject(dir) {
-  let bytes;
-  try {
-    bytes = readFileSync(join(dir, PROJECT_FILE));
-  } catch {
-    throw new Error(`not a Playkiln project: there is no ${PROJECT_FILE} in ${dir}`);
-  }
-  return parseProject(bytes);
+  return plainly(`read the project in ${dir}`, () => {
+    let bytes;
+    try {
+      bytes = readFileSync(join(dir, PROJECT_FILE));
+    } catch (error) {
+      if (error.code !== 'ENOENT' && error.code !== 'ENOTDIR') throw error;
+      throw new Error(`not a Playkiln project: there is no ${PROJECT_FILE} in ${dir}. Open a project file or start one.`);
+    }
+    return parseProject(bytes);
+  });
 }
 
 const inLayout = (name) => name === PROJECT_FILE || name === LOG_FILE
@@ -133,8 +184,10 @@ const inLayout = (name) => name === PROJECT_FILE || name === LOG_FILE
 
 /** Refuses names that point outside the folder or cannot be written on every system. */
 function checkSafeName(name) {
-  const parts = name.replace(/\/$/, '').split('/');
-  const unsafe = /[\\:\p{Cc}]/u.test(name)
+  // First of all: later checks must never work through a huge name.
+  const parts = name.length <= MAX_NAME && name.replace(/\/$/, '').split('/');
+  if (!parts || parts.length > MAX_PARTS) throw new Error('it holds a file name that is too long or too deep');
+  const unsafe = /[\\:<>"|?*\p{Cc}]/u.test(name)
     || parts.some((part) => part === '' || /[. ]$/.test(part) || /^(con|prn|aux|nul|com\d|lpt\d)(\.|$)/i.test(part));
   if (unsafe) throw new Error(`it holds an unsafe file name, ${JSON.stringify(name)}`);
 }
@@ -155,7 +208,7 @@ function checkNoClash(names) {
   }
 }
 
-/** The files that travel in the project file, as `a/b` names. Anything else in the folder stays behind. */
+/** The files in the project's part of the folder, as `a/b` names. Anything else stays behind. */
 function projectFiles(dir) {
   const names = [];
   const add = (name) => {
@@ -175,20 +228,23 @@ function projectFiles(dir) {
  */
 export function saveProject(dir, options) {
   const project = loadProject(dir);
-  const entries = projectFiles(dir).map((name) => ({ name, data: readFileSync(join(dir, name)) }));
-  // Never write a file that openProject would refuse.
-  try {
-    if (entries.length > MAX_ENTRIES) throw new Error(`it has more than ${MAX_ENTRIES} files`);
-    if (entries.reduce((sum, e) => sum + e.data.length, 0) > MAX_BYTES) throw new Error('it is larger than 20 MB');
-    for (const { name } of entries) checkSafeName(name);
-    checkNoClash(entries.map((e) => e.name));
-  } catch (error) {
-    throw new Error(`The project cannot be saved: ${error.message}.`);
-  }
-  const slug = slugFor(project.name);
-  const paths = [join(dir, `${slug}.kiln`), join(dir, `${slug}.kiln.zip`)];
-  replaceFiles(paths, writeZip(entries), options);
-  return paths;
+  return plainly(`save the project in ${dir}`, () => {
+    const all = projectFiles(dir).map((name) => ({ name, data: readFileSync(join(dir, name)) }));
+    const entries = all.filter(({ name }) => !JUNK.test(name));
+    // Never write a file that openProject would refuse.
+    try {
+      if (all.length > MAX_ENTRIES) throw new Error(`it has more than ${MAX_ENTRIES} files`);
+      if (all.reduce((sum, e) => sum + e.data.length, 0) > MAX_BYTES) throw new Error('it is larger than 20 MB');
+      for (const { name } of all) checkSafeName(name);
+      checkNoClash(entries.map((e) => e.name));
+    } catch (error) {
+      throw new Error(`The project cannot be saved: ${error.message}.`);
+    }
+    const slug = slugFor(project.name);
+    const paths = [join(dir, `${slug}.kiln`), join(dir, `${slug}.kiln.zip`)];
+    replaceFiles(paths, writeZip(entries), options);
+    return paths;
+  });
 }
 
 /**
@@ -197,8 +253,9 @@ export function saveProject(dir, options) {
  * @returns {Map<string, Buffer>} files only, all inside the layout
  */
 function unpack(bytes, mayHoldKiln = true) {
-  const all = [...readZip(bytes)];
+  let all = [...readZip(bytes)];
   for (const [name] of all) checkSafeName(name);
+  all = all.filter(([name]) => !JUNK.test(name));
   let files = all.filter(([name]) => !name.endsWith('/'));
   let names = all.map(([name]) => name);
 
@@ -223,73 +280,115 @@ function checkTarget(dir, gameId) {
     let there;
     try {
       there = loadProject(dir).gameId;
-    } catch {
+    } catch (error) {
+      if (!error.message.startsWith('not a Playkiln project')) throw error;
       there = null;
     }
     if (there !== gameId) {
       throw new Error(`The folder ${dir} already holds another project. Open this one into an empty folder.`);
     }
-  } else if (projectFiles(dir).length) {
+  } else if (projectFiles(dir).some((name) => !JUNK.test(name))) {
     throw new Error(`The folder ${dir} already has files in src, undo or ${LOG_FILE}. Open into an empty folder.`);
+  }
+}
+
+/**
+ * Puts the unpacked files in place of the project's parts. The old parts wait in the staging folder
+ * until every new one is in, and go back if a step fails.
+ */
+function replaceParts(dir, files, failAt) {
+  mkdirSync(dir, { recursive: true });
+  const staging = mkdtempSync(join(dir, '.opening-'));
+  const fresh = join(staging, 'new');
+  const old = join(staging, 'old');
+  const undo = [];
+  let keepStaging = false;
+  try {
+    mkdirSync(old);
+    for (const [name, data] of files) {
+      mkdirSync(dirname(join(fresh, name)), { recursive: true });
+      writeFileSync(join(fresh, name), data);
+    }
+    // kiln.json goes first, and is never missing: if this is stopped dead, opening again finishes it.
+    for (const name of [PROJECT_FILE, ...FOLDERS, LOG_FILE]) {
+      const here = join(dir, name);
+      if (existsSync(here)) {
+        if (name === PROJECT_FILE) copyFileSync(here, join(old, name));
+        else renameSync(here, join(old, name));
+        undo.push(() => renameSync(join(old, name), here));
+      }
+      if (failAt === name) throw new Error(`stopped at ${name}`);
+      if (existsSync(join(fresh, name))) {
+        renameSync(join(fresh, name), here);
+        // Undone before the old part comes back, as the list runs backwards.
+        undo.push(() => renameSync(here, join(fresh, name)));
+      }
+    }
+    mkdirSync(join(dir, 'src'), { recursive: true });
+  } catch (error) {
+    try {
+      for (const step of undo.reverse()) step();
+    } catch {
+      keepStaging = true; // it may hold the only copy of an old file
+      throw new Error(`Could not finish opening into ${dir}. Open the project file there again.`);
+    }
+    throw error;
+  } finally {
+    try {
+      if (!keepStaging) rmSync(staging, { recursive: true, force: true });
+    } catch {
+      // A leftover folder does no harm and is never packed.
+    }
   }
 }
 
 /**
  * Restores a project file, recognised by its contents, not its name. Nothing is written unless the
  * whole file is good. A copy of the same game already in `dir` is replaced.
+ * @param {string} file
+ * @param {string} dir
+ * @param {{ failAt?: string }} [options] for the test of a stopped replacement
  * @returns {Project}
  */
-export function openProject(file, dir) {
+export function openProject(file, dir, { failAt } = {}) {
+  const refuse = (why) => new Error(`That file is not a Playkiln project: ${why}.`);
+  const bytes = plainly(`read ${file}`, () => {
+    const stat = statSync(file);
+    if (!stat.isFile()) throw new Error(`Could not read ${file}: it is a folder. Give the project file itself.`);
+    if (stat.size > MAX_FILE) throw refuse('it is larger than 25 MB');
+    return readFileSync(file);
+  });
   let files, project;
   try {
-    let bytes;
-    try {
-      bytes = readFileSync(file);
-    } catch {
-      throw new Error('that file cannot be read');
-    }
     files = unpack(bytes);
     if (!files.has(PROJECT_FILE)) throw new Error(`there is no ${PROJECT_FILE} inside`);
     project = parseProject(files.get(PROJECT_FILE));
   } catch (error) {
-    throw new Error(`That file is not a Playkiln project: ${error.message.replace(/^not a Playkiln project: /, '')}.`);
+    throw refuse(error.message.replace(/^not a Playkiln project: /, ''));
   }
-  checkTarget(dir, project.gameId);
-
-  // Unpack to one side first, so a full disk leaves the folder as it was.
-  mkdirSync(dir, { recursive: true });
-  const staging = mkdtempSync(join(dir, '.opening-'));
-  try {
-    for (const [name, data] of files) {
-      mkdirSync(dirname(join(staging, name)), { recursive: true });
-      writeFileSync(join(staging, name), data);
-    }
-    // kiln.json goes first: if the rest is stopped, opening again finds the same game and finishes.
-    renameSync(join(staging, PROJECT_FILE), join(dir, PROJECT_FILE));
-    for (const name of [...FOLDERS, LOG_FILE]) {
-      rmSync(join(dir, name), { recursive: true, force: true });
-      if (existsSync(join(staging, name))) renameSync(join(staging, name), join(dir, name));
-    }
-    mkdirSync(join(dir, 'src'), { recursive: true });
-  } finally {
-    rmSync(staging, { recursive: true, force: true });
-  }
+  plainly(`open the project into ${dir}`, () => {
+    checkFolder(dir);
+    checkTarget(dir, project.gameId);
+    replaceParts(dir, files, failAt);
+  });
   return project;
 }
 
 /** Adds one command to the log. `now` is the time the call ended, for tests. */
 export function logCall(dir, { cmd, ms, inChars, outChars, now = Date.now() }) {
   const path = join(dir, LOG_FILE);
-  const before = existsSync(path) ? readFileSync(path, 'utf8') : '';
-  // A line cut off by a stopped command must not swallow this one.
-  const newline = before && !before.endsWith('\n') ? '\n' : '';
-  appendFileSync(path, `${newline}${JSON.stringify({ at: now, cmd, ms, inChars, outChars })}\n`);
+  plainly(`write the log in ${dir}`, () => {
+    const before = existsSync(path) ? readFileSync(path, 'utf8') : '';
+    // A line cut off by a stopped command must not swallow this one.
+    const newline = before && !before.endsWith('\n') ? '\n' : '';
+    appendFileSync(path, `${newline}${JSON.stringify({ at: now, cmd, ms, inChars, outChars })}\n`);
+  });
 }
 
 function readLog(dir) {
   const path = join(dir, LOG_FILE);
-  if (!existsSync(path)) return [];
-  return readFileSync(path, 'utf8').split('\n').flatMap((line) => {
+  const text = plainly(`read the log in ${dir}`, () => (existsSync(path) ? readFileSync(path, 'utf8') : ''));
+  return text.split('\n').flatMap((line) => {
     try {
       const call = JSON.parse(line);
       const valid = typeof call?.cmd === 'string'
