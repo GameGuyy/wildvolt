@@ -50,7 +50,7 @@ The commands know nothing else about a kind.
 | `judge(game, results, files)` | `{ level: 'FAIL' or 'WARN', text }[]`, the worst first: what is wrong, then `->` and what to change, with file and line |
 | `parts(game)` | The names that `play "name"` takes a closer look at |
 | `pictures(game, results, files, part)` | `{ name, key, draw }[]`, the quickest first; of one part when `part` is given. The same `key` means the same picture, which is then not drawn again. `draw(until)` gives `{ png, about, whole }`, and `whole: false` when time ran out |
-| `screens(game, files)` | `{ findings, pictures }`: what is wrong with the start, menu and other screens, as `judge` tells it, and their pictures, as in `pictures`. Both empty for a section without styles. `play screens` shows only these, without a playtest |
+| `screens(game, files)` | `{ findings, notes, pictures }`: what is wrong with the start, menu and other screens, as `judge` tells it, what is only told, and their pictures, as in `pictures`. All empty for a section without styles. `play screens` shows only these, without a playtest |
 | `unknown` | One line: what its playtest cannot tell |
 | `page(game, { gameId, version })` | The finished web file, under 400 KB |
 
@@ -80,6 +80,11 @@ A screen is a list of parts, each a small tree of boxes and texts (`parts.mjs`).
 
 A section brings its own complete styles and arrangements: see `racing/ui`. It adds `uiFields(STYLES, SCREENS)` to the fields of its language and
 `uiOf(blocks, STYLES, SCREENS, reportIn)` to its game (`core/ui/words.mjs`), and gives `letterStyles(game)` to `fillPage`.
+
+- A screen is `{ shade, parts, keep }`. `keep: { box, what }` is what the player must see, such as their car, in shares of the screen: parts stay off it
+  while there is another way, and else the kit tells the author.
+- A part may have `after`, the seconds before it comes in, `held` when a thumb is on it all the time, and `home`, where it goes when the part it hangs on is off.
+- A text may have `from`, the block that it was written in, such as `'car Comet'`. A finding about it then names that line.
 
 ## Pictures without a browser
 
@@ -116,7 +121,8 @@ life.boot(performance.now());
   a function, which runs only when no newer wish has come since. Change what is on the screen there, not in `make`.
 - To start a game: `if (!life.starting()) return;`, get everything ready, `if (life.state.lost) return;`, then `life.started()`. When it is over: `life.ended()`.
 - `page.screens` puts screens and `page.cards` cards on the page, as in Styles and screens. Call `page.screens.paint(glow)` with the bright colour of a new
-  place. `page.screens.letter(el, type)` gives the letters of the style to an element of your own, such as `#say`.
+  place. `page.screens.sign(el, build, top)` draws a small tree into an element of your own, such as `#say`,
+  `top(w, h, about)` points from the top: see `put` in `racing/page/hud.js`.
 - `page.buzz(ms)` shakes the phone, unless the person turned that off. Do not call `navigator.vibrate`.
 - `progress.settings.calm` is the person's wish for less movement, and set from the start where the phone asks for it. Obey it: no shaking
   camera, no slow motion, slower turns, less rushing air. The core cannot do this for you.
