@@ -300,7 +300,8 @@ class Studio {
     const { air, ridges, farTone } = this;
     const { eye, right, up, forward } = camera;
     const out = Buffer.alloc(width * height * 3);
-    const [clouds] = air.air;
+    const [clouds, thickness, night] = air.air;
+    const cover = mix(0.63, 0.3, clouds);
     const tone = farTone.map((v, i) => v * 0.45 * (air.ambient[i] * 1.3 + air.direct[i] * 0.45));
     for (let y = 0, at = 0; y < height; y++) {
       for (let x = 0; x < width; x++, at++) {
@@ -321,12 +322,14 @@ class Studio {
         const turn = Math.atan2(dx, -dz) / (Math.PI * 2) + 0.5;
         const slope = dy / Math.sqrt(1 - dy * dy);
         const ridge = ridges.find(({ line, far, base }) => slope < (line[Math.floor(turn * line.length) % line.length] - base - eye[1] * 0.02) / far);
-        const rise = soft(0, 0.75, Math.max(0, dy));
-        const cloud = dy > 0.02 ? clouds * soft(0.45, 0.75, noise((dx / (dy + 0.13)) * 1.6 + 40, (dz / (dy + 0.13)) * 1.6 + 40)) * 0.6 * soft(0.015, 0.16, dy) : 0;
+        const rise = Math.max(0, dy);
+        const low = Math.exp(-rise * mix(5.5, 2.4, thickness));
+        const over = dy > 0.02 ? noise((dx / (rise + 0.13)) * 1.6 + 40, (dz / (rise + 0.13)) * 1.6 + 40) * 0.6 + noise((dx / (rise + 0.13)) * 4.1, (dz / (rise + 0.13)) * 4.1) * 0.4 : 0;
+        const cloud = soft(cover, cover + 0.2, over) * soft(0.015, 0.16, dy) * mix(0.72, 0.92, clouds);
         for (let i = 0; i < 3; i++) {
-          let v = mix(air.horizon[i], air.top[i], rise);
-          v += air.sunColour[i] * (towards * 0.16 + sun ** 300 * 1.2 + (sun > 0.9993 ? 5 : 0)) * (1 - clouds * 0.9);
-          v = mix(v, mix(air.horizon[i], air.sunColour[i], 0.3) * mix(1, 0.25, air.night), cloud);
+          let v = mix(air.top[i], air.horizon[i], low * 0.97) * mix(1, 0.72, rise * rise);
+          v += air.sunColour[i] * ((sun ** 7 * 0.22 * low + sun ** 42 * 0.3) * mix(1, 0.35, night) + (sun > 0.9995 ? 6 * (1 - clouds * 0.9) : 0));
+          v = mix(v, mix(air.horizon[i] * 0.75 + air.top[i] * 0.35, air.sunColour[i], 0.34 + 0.5 * sun ** 3) * mix(1.15, 0.2, night) * mix(1, 0.62, clouds), cloud);
           if (ridge) v = mix(tone[i], mix(air.haze[i], air.hazeSun[i], towards), ridge.veil);
           out[c + i] = show(v);
         }
@@ -589,7 +592,7 @@ export function carPicture(width, height, car) {
   const studio = new Studio(GARAGE);
   const view = { pos: [0, 0, 0], baseForward: [0, 0, -1], baseUp: [0, 1, 0] };
   const camera = new Camera();
-  camera.circle(view, 0.75, 6.6, 1.9, 0.27, 10, 0.55);
+  camera.circle(view, 0.75, 7.6, 2.1, 0.27, 10, 0.55);
   const cars = [{ car, pos: view.pos, forward: view.baseForward, up: view.baseUp }];
   const raster = studio.raster(width, height, camera);
   const floor = new Mesh();

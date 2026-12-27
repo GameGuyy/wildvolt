@@ -5,7 +5,7 @@ import { judge } from './checks.mjs';
 import guide from './guide.md';
 import { MOST_MAPS, carSheet, drivingSheet, mapSheet } from './pictures.mjs';
 import { LONGEST, STYLES, middle, playtest, starsFor } from './playtest.mjs';
-import { makeFinder, mistakesIn } from './source.mjs';
+import { compileAll, makeFinder, mistakesIn } from './source.mjs';
 import { starter } from './starter.mjs';
 
 const q = (text) => JSON.stringify(text);
@@ -72,7 +72,7 @@ export const racing = {
   guide,
   starter,
   mistakes: mistakesIn,
-  compile,
+  compile: compileAll,
   describe: (game) => [
     count(game.cars.length, 'car'), count(game.tracks.length, 'track'), count(Object.keys(game.looks).length, 'look'), count(game.races.length, 'race'),
   ].join(', '),

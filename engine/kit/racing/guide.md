@@ -28,7 +28,7 @@ Later wishes: edit, write, play, ship again. Progress in the game is kept when r
 | `write <file>` | Checks one `.kl` file and adds or replaces it |
 | `remove <file>` | Takes a file out of the project |
 | `undo` | Takes back the last `write` or `remove` (one step) |
-| `play` | Races everything, reports, draws pictures. Usually 10 to 40 s |
+| `play` | Races everything, reports, draws pictures. Usually 10 to 30 s. On a slow computer it may ask you to run it again to finish |
 | `play "<track>"` | Pictures of one track |
 | `ship` | Writes the web file and the project file. Refuses while anything is open |
 | `ship --keep-warnings` | Ships with WARN lines open. Only for ones that you looked at and want |
@@ -149,7 +149,7 @@ track "Dry River" {
 - `width` of a track: 8 to 30. 14 to 17 is good; under 12 is rough with rivals.
 - `loop: yes` closes the road by itself with a last stretch. It can only do that when the turns add up to about 360 degrees one way (right minus left) and the last piece ends some way behind the start line, heading towards it.
 
-**Making a loop close.** Draw it on paper as a rectangle with bumps: four sides, about 90 degrees at each corner. Every extra bend one way needs the same the other way. If `write` says it cannot be closed, it tells how far the end is from the start line: "300 behind and 80 to the right". Make the straight that runs in that direction longer or shorter by that much. Or start from the loop above and change it piece by piece.
+**Making a loop close.** Draw it on paper as a rectangle with bumps: four sides, about 90 degrees at each corner. Every extra bend one way needs the same the other way. If the road does not close, or the engine had to add a long plain stretch, `write` says how far the end is from the start line and mostly also what closes it: new lengths for two straights, or pieces to add at the end. Do what it says, then give the new pieces scenery and boosts. When it names nothing, first make the turns add up to 360.
 
 **Bridges.** A road may cross over itself if one part is 7 m or more higher. Climb before, come down after.
 
@@ -208,7 +208,7 @@ The last car should open with two or three races left to enjoy it. With 8 races 
 
 - First race: `level: 0.2`, 4 or 5 rivals, the widest and gentlest track. A beginner should come in the first three.
 - Then raise `level` by about 0.1 a race, up to 0.85 or 0.9 in the last. Use each track twice: later with more laps, more rivals and a higher level.
-- In `play`, the careful driver should win nearly always at first and sometimes at the end; the hurried one should win rarely after the first races.
+- Rivals adjust to the car the player drives, so a faster car helps, but does not make the late races a walk. In `play`, the careful driver should win nearly always, the average one most early races and fewer late ones, and the hurried one rarely after the start.
 
 ### Names and feeling
 

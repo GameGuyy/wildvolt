@@ -205,7 +205,8 @@ export function judge(game, results, find) {
   checkTracks(game, results, find, tell);
   checkLooks(game, find, tell);
   checkCars(game, results, find, tell);
-  const named = [['game', { name: game.title }], ...game.cars.map((car) => ['car', car]), ...game.tracks.map((track) => ['track', track]), ...game.races.map((race) => ['race', race])];
+  // Not tracks and races: a ford or a lotus there is mostly a real ford or lotus.
+  const named = [['game', { name: game.title }], ...game.cars.map((car) => ['car', car])];
   for (const [type, { name }] of named) {
     if (BRANDS.test(name)) tell('WARN', `${type} ${q(name)} is named after a real brand or game`, `a name of your own (${at(find.at(type, name))})`);
   }

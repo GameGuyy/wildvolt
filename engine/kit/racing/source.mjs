@@ -72,19 +72,44 @@ function fillerFor(blocks) {
 
 const alone = (name, text) => compile([{ name, text }, { name: FILLER, text: fillerFor(blocksOf(text)) }]);
 
-/** What to change so that the loop of the track round `line` closes, in words, or ''. */
+/** What closes the loop of a track, in words, or ''. `block` knows the lines of its pieces. */
+function closingOf(def, block) {
+  const found = findClosing(def);
+  if (!found) return '';
+  const words = [
+    ...found.change.map(({ index, length }) => `on line ${block.pieces[index]} write straight ${length} instead of ${def.pieces[index].length}`),
+    ...(found.add.length ? [`add at the end: ${found.add.join(', then ')}`] : []),
+  ];
+  return ` This closes it: ${words.join(', and ')}.`;
+}
+
+/** Compiles the whole game, and says how to close a loop that the engine had to finish with plain road. */
+export function compileAll(files) {
+  const { game, problems } = compile(files);
+  if (!game) return { game, problems };
+  return {
+    game,
+    problems: problems.map((problem) => {
+      if (!/ to close the loop/.test(problem.text)) return problem;
+      const text = files.find(({ name }) => name === problem.file)?.text ?? '';
+      const block = blocksOf(text).findLast(({ type, line }) => type === 'track' && line <= problem.line);
+      const def = game.tracks.find(({ name }) => name === block?.name);
+      return { ...problem, text: problem.text + (def ? closingOf(def, block) : '') };
+    }),
+  };
+}
+
+/** The same for the track round `line` of a file that does not compile yet. */
 function closingFor(text, line) {
   const blocks = blocksOf(text);
-  const n = blocks.findLastIndex((block) => block.type === 'track' && block.line <= line);
+  const n = blocks.findLastIndex(({ type, line: at }) => type === 'track' && at <= line);
   if (n < 0) return '';
   const block = blocks[n];
   // The track by itself as an open road, which needs no closing.
   const own = text.replace(/\r\n?/g, '\n').split('\n').slice(block.line - 1, blocks[n + 1] ? blocks[n + 1].line - 1 : undefined).join('\n');
   const open = block.lines.loop ? own.replace(/\bloop\s*:\s*yes\b/, 'loop: no') : own.replace('{', '{ loop: no,');
   const def = alone('track', open).game?.tracks.find(({ name }) => name === block.name);
-  const change = def && findClosing(def);
-  if (!change) return '';
-  return ` This closes it: ${change.map(({ index, length }) => `on line ${block.pieces[index]} straight ${length} instead of ${def.pieces[index].length}`).join(', and ')}.`;
+  return def ? closingOf(def, block) : '';
 }
 
 /** The mistakes that are in this file itself, whatever the other files hold: { line, text }[]. */
