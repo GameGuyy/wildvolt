@@ -64,7 +64,8 @@ function compiled(dir, section) {
   return {
     files, game,
     errors: once(problems.filter(({ level }) => level === 'error')).map((problem) => asLine('FAIL', problem)),
-    warnings: problems.filter(({ level }) => level !== 'error').map((problem) => ({ level: 'WARN', text: asLine('WARN', problem).slice(5) })),
+    notes: once(problems.filter(({ level }) => level === 'note')).map((problem) => asLine('NOTE', problem)),
+    warnings: problems.filter(({ level }) => level === 'warn').map((problem) => ({ level: 'WARN', text: asLine('WARN', problem).slice(5) })),
   };
 }
 
@@ -102,7 +103,7 @@ function tested(dir, section, { files, game, warnings }) {
     });
     if (Date.now() > TEST_UNTIL) break;
   }
-  return { results, now, findings: results.done ? [...section.judge(game, results, files), ...warnings] : null };
+  return { results, now, findings: results.done ? [...section.judge(game, results, files), ...warnings, ...section.screens(game, files).findings] : null };
 }
 
 /** Draws what has changed since the last time and says each picture as soon as its file is there. Gives whether all are whole. */
@@ -126,6 +127,7 @@ async function draw(dir, jobs, say) {
     const now = Date.now();
     const { png, about, whole } = make(i === jobs.length - 1 ? DRAW_UNTIL : now + (DRAW_UNTIL - now) / 4);
     plainly(`write the picture in ${dir}`, () => {
+      mkdirSync(join(dir, 'play'), { recursive: true });
       replaceFiles([path], png);
       // One that is not whole is drawn again the next time.
       kept = { ...kept, [name]: whole ? { hash, about } : undefined };
@@ -159,9 +161,10 @@ const starterLine = (section, game, title) => {
 const unfinish = (dir, current) => { if (current.finished) writeProject(dir, { ...current, finished: false }); };
 
 function together(dir, section, say) {
-  const { game, errors, warnings } = compiled(dir, section);
+  const { game, errors, warnings, notes } = compiled(dir, section);
   if (game) {
     say(`The whole game fits together: ${section.describe(game)}.`);
+    for (const text of shorten(notes)) say(text);
     for (const { text } of warnings.slice(0, 5)) say(`WARN ${text}`);
     say(`Next: ${SELF} play`);
   } else {
@@ -274,6 +277,13 @@ const COMMANDS = {
     const parts = section.parts(game);
     const wanted = args.join(' ');
     const part = parts.find((name) => name.toLowerCase() === wanted.toLowerCase());
+    if (wanted.toLowerCase() === 'screens' && !part) {
+      const { findings, pictures } = section.screens(game, files);
+      if (!pictures.length) throw new Error(`The screens of ${aGame(section.kind)} cannot be drawn alone. Run: ${SELF} play`);
+      await say([`SCREENS of ${q(game.title)}`, ...made.notes, ...findings.map(({ level, text }) => `${level} ${text}`), findings.length ? `${findings.length} open.` : 'Nothing open.'].join('\n'));
+      await draw(dir, pictures, say);
+      return;
+    }
     if (wanted && !part) throw new Error(`There is nothing called ${q(wanted.slice(0, 40))} to look at. Choose one: ${parts.map(q).join(', ')}.`);
     const { results, findings, now } = tested(dir, section, made);
     if (!findings) {
@@ -287,6 +297,7 @@ const COMMANDS = {
       await say([
         `PLAYTEST of ${q(game.title)}`,
         ...section.tell(game, results),
+        ...made.notes,
         ...findings.map(({ level, text }) => `${level} ${text}`),
         `NOT JUDGED: ${section.unknown}`,
         ...(reminder ? [reminder] : []),
@@ -295,7 +306,9 @@ const COMMANDS = {
           : `Nothing open. Look at the pictures below, improve what looks dull, then: ${SELF} ship`,
       ].join('\n'));
     }
-    if (await draw(dir, section.pictures(game, results, files, part), say)) return;
+    const pictures = section.pictures(game, results, files, part);
+    if (!part) pictures.splice(-1, 0, ...section.screens(game, files).pictures);
+    if (await draw(dir, pictures, say)) return;
     // Only advice that gets further: once nothing is left to test, the same command would draw the same again.
     if (now) await say(`This machine is slow, so there was no time for all pictures. ${section.words.tested}: for the rest, run it again: ${SELF} play${part ? ` ${q(part)}` : ''}`);
     else if (!part) await say(`This machine is too slow for all pictures at once. To look at ${section.words.part}: ${SELF} play ${q(parts[0])}`);

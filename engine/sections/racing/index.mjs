@@ -5,6 +5,7 @@ import { judge } from './kit/checks.mjs';
 import guide from './guide.md';
 import { MOST_MAPS, carSheet, drivingSheet, mapSheet } from './kit/pictures.mjs';
 import { LONGEST, STYLES, middle, playtest, starsFor } from './kit/playtest.mjs';
+import { judgeScreens, screenPictures } from './kit/screens.mjs';
 import { compileAll, makeFinder, mistakesIn } from './kit/source.mjs';
 import { starter } from './kit/starter.mjs';
 
@@ -121,6 +122,7 @@ export default {
   judge: (game, results, files) => judge(game, results, makeFinder(files)),
   parts: (game) => game.tracks.filter(({ name }) => game.races.some(({ track }) => track === name)).map(({ name }) => name),
   pictures,
+  screens: (game, files) => ({ findings: judgeScreens(game, makeFinder(files)), pictures: screenPictures(game) }),
   unknown: 'how the driving feels in the hand, how it looks, sounds and runs on the phone (frame rate), and whether it is fun. '
     + `The pictures are drawn by the kit, close to the phone's but simpler. No race over ${LONGEST} s is tested.`,
   page: buildGame,

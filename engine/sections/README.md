@@ -21,6 +21,7 @@ anything from a section. A test checks both.
 | `rules/` | The words of the language and the rules of play. The page and the kit run the same files, so a playtest is the real game |
 | `kit/` | Test drivers, checks, pictures and the starter. Runs only in Node |
 | `page.mjs` | `buildGame`: puts a game into `dist/<kind>.page.mjs`, which the build makes from `page/` |
+| `ui/` | Its complete styles, and its screens as parts that the core places: see Styles and screens. Optional |
 | `page/main.js`, `page/screens.html`, `page/page.css` | The game page. The build joins them with those of the core |
 | `sample/*.wv` | A good game that the build compiles and builds |
 | `test/*.test.mjs`, `test/browser.mjs` | Its tests. `npm test` and `npm run test:browser` find them by themselves |
@@ -48,6 +49,7 @@ The commands know nothing else about a kind.
 | `judge(game, results, files)` | `{ level: 'FAIL' or 'WARN', text }[]`, the worst first: what is wrong, then `->` and what to change, with file and line |
 | `parts(game)` | The names that `play "name"` takes a closer look at |
 | `pictures(game, results, files, part)` | `{ name, key, draw }[]`, the quickest first; of one part when `part` is given. The same `key` means the same picture, which is then not drawn again. `draw(until)` gives `{ png, about, whole }`, and `whole: false` when time ran out |
+| `screens(game, files)` | `{ findings, pictures }`: what is wrong with the start, menu and other screens, as `judge` tells it, and their pictures, as in `pictures`. Both empty for a section without styles. `play screens` shows only these, without a playtest |
 | `unknown` | One line: what its playtest cannot tell |
 | `page(game, { gameId, version })` | The finished web file, under 400 KB |
 
@@ -68,6 +70,15 @@ wrong with every line, and calls `assemble(blocks, reportIn, fine)` to make the 
 
 One fixed step at a time, with only `+ - * /` and `Math.sqrt`, or the functions in `core/maths.mjs`: other maths differs between machines, and
 then a playtest would not be the game on the phone. Chance comes from `randomFrom` there, never from `Math.random`.
+
+## Styles and screens: `core/ui`
+
+A screen is a list of parts, each a small tree of boxes and texts (`parts.mjs`). `layout.mjs` gives every box its place, for any size of screen;
+`skin.mjs` and `paint.mjs` say what it looks like; `style.mjs` has the words of `style { ... }` and picks colours that can be read. The page
+(`core/page/screens.js`) and the kit (`core/kit/screens.mjs`) both use these files, so the kit's pictures are what the player sees.
+
+A section brings its own complete styles and arrangements: see `racing/ui`. It adds `uiFields(STYLES, SCREENS)` to the fields of its language and
+`uiOf(blocks, STYLES, SCREENS, reportIn)` to its game (`core/ui/words.mjs`), and gives `letterStyles(game)` to `fillPage`.
 
 ## Pictures without a browser
 
