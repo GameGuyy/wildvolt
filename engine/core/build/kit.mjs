@@ -41,7 +41,8 @@ export async function buildKit({ dist = DIST, list = path('sections/index.mjs') 
     },
   });
   const program = await readFile(new URL('wildvolt.mjs', dist));
-  const licence = Buffer.from(await text('../LICENSE'));
+  // The program holds free fonts, whose licences go with them.
+  const licence = Buffer.from(`${await text('../LICENSE')}\n\n${await text('letters/LICENSES.txt')}`);
 
   // The guides that the program holds are those of its ready sections.
   const kinds = Object.keys(metafile.inputs).map((name) => name.match(/sections\/(\w+)\/guide\.md$/)?.[1]).filter(Boolean);
