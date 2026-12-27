@@ -11,6 +11,14 @@
     "test:browser": "npm run build && node --test sections/*/test/browser.mjs"
   },
   "devDependencies": {
+    "@fontsource/barlow-condensed": "^5.3.1",
+    "@fontsource/caveat-brush": "^5.3.1",
+    "@fontsource/fredoka": "^5.3.1",
+    "@fontsource/josefin-sans": "^5.3.1",
+    "@fontsource/michroma": "^5.3.1",
+    "@fontsource/patrick-hand": "^5.3.1",
+    "@fontsource/saira": "^5.3.1",
+    "@fontsource/saira-stencil-one": "^5.3.1",
     "esbuild": "^0.28.2",
     "playwright-core": "^1.66.1"
   }
