@@ -44,10 +44,10 @@ export async function sectionFolders() {
 async function joinPage(folder) {
   const core = new URL('core/page/', ENGINE);
   const own = new URL('page/', folder);
-  // The only comments that stay are the marks of onlyUsed in core/fill.mjs.
+  // The only comments that stay are the marks of onlyUsed in core/fill.mjs. What stands after `KIT:` is for authors, not for players.
   const { outputFiles } = await build({
     entryPoints: [fileURLToPath(new URL('main.js', own))],
-    bundle: true, write: false, format: 'iife', minify: true, target: 'es2020', legalComments: 'inline', plugins: [shortShaders],
+    bundle: true, write: false, format: 'iife', minify: true, target: 'es2020', legalComments: 'inline', dropLabels: ['KIT'], plugins: [shortShaders],
   });
   const { code: css } = await transform(await read(new URL('page.css', core)) + await read(new URL('page.css', own)), { loader: 'css', minify: true });
   const script = outputFiles[0].text.trim().replaceAll('</script', '<\\/script');

@@ -1,7 +1,9 @@
 // The parts of the page that need no browser: quality control and saves.
 
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import { page } from '../../../dist/racing.page.mjs';
 import * as control from '../../../core/page/quality.js';
 import { Racers } from '../page/racers.js';
 import * as saves from '../page/save.js';
@@ -121,4 +123,10 @@ race "One" { track: "Flat", rivals: 3 }
   assert.deepEqual(seen(), [true, false, true, true], 'gone, and it stays away');
   racers.enter(race, game);
   assert.deepEqual(seen(), [true, true, true, true], 'there again in the next race');
+});
+
+test('what only an author reads about a road stays in the kit, and is not in the game', () => {
+  const text = readFileSync(new URL('../rules/track.mjs', import.meta.url), 'utf8');
+  const said = ['The road runs into itself', 'Leave a straight of', 'The loop cannot be closed', 'which is too steep', 'Start with a straight'];
+  for (const some of said) { assert.ok(text.includes(some), some); assert.ok(!page.includes(some), some); }
 });

@@ -279,19 +279,22 @@ function closeLoop(def, sections, fault) {
   };
   const best = ways.slice(0, 12).find((way) => total(way.sections) <= longest && !crosses(way)) ?? ways[0];
   const added = best ? total(best.sections) : 0;
-  const ahead = end.z * cos(end.heading) - end.x * sin(end.heading);
-  const right = -end.x * cos(end.heading) - end.z * sin(end.heading);
-  const way = [
-    Math.abs(ahead) > 5 ? `${Math.round(Math.abs(ahead))} ${ahead > 0 ? 'ahead' : 'behind'}` : '',
-    Math.abs(right) > 5 ? `${Math.round(Math.abs(right))} to the ${right > 0 ? 'right' : 'left'}` : '',
-  ].filter(Boolean).join(' and ');
-  const gap = `Seen from the end of the last piece, the start line is ${Math.round(Math.sqrt(end.x * end.x + end.z * end.z))} m away${way ? ` (${way})` : ''}.`;
-  if (!best || added > longest) {
-    const sum = Math.round(turning / RADIANS);
-    fault(last, `The loop cannot be closed. ${gap} `
-      + `The turns add up to ${Math.abs(sum)} degrees ${sum < 0 ? 'left' : 'right'}; a loop needs about 360, and a figure eight about 0.`, 'error', LOOP);
-  } else if (added > 450) {
-    fault(last, `The engine had to add ${Math.round(added)} m of plain road to close the loop. Draw more of the way back yourself.`, 'warn', LOOP);
+  let gap = '';
+  KIT: {
+    const ahead = end.z * cos(end.heading) - end.x * sin(end.heading);
+    const right = -end.x * cos(end.heading) - end.z * sin(end.heading);
+    const way = [
+      Math.abs(ahead) > 5 ? `${Math.round(Math.abs(ahead))} ${ahead > 0 ? 'ahead' : 'behind'}` : '',
+      Math.abs(right) > 5 ? `${Math.round(Math.abs(right))} to the ${right > 0 ? 'right' : 'left'}` : '',
+    ].filter(Boolean).join(' and ');
+    gap = `Seen from the end of the last piece, the start line is ${Math.round(Math.sqrt(end.x * end.x + end.z * end.z))} m away${way ? ` (${way})` : ''}.`;
+    if (!best || added > longest) {
+      const sum = Math.round(turning / RADIANS);
+      fault(last, `The loop cannot be closed. ${gap} `
+        + `The turns add up to ${Math.abs(sum)} degrees ${sum < 0 ? 'left' : 'right'}; a loop needs about 360, and a figure eight about 0.`, 'error', LOOP);
+    } else if (added > 450) {
+      fault(last, `The engine had to add ${Math.round(added)} m of plain road to close the loop. Draw more of the way back yourself.`, 'warn', LOOP);
+    }
   }
   return { sections: best ? [...sections, ...best.sections] : sections, added, gap };
 }
@@ -389,7 +392,10 @@ export const shorter = (game) => ({
   })),
 });
 
-/** Builds the road of one track. `problems` says in words what is wrong with it; `faults` adds the piece, how bad it is, and LOOP when a better way back would mend it. */
+/**
+ * Builds the road of one track. A line after `KIT:` checks it and is left out of the page, whose roads have passed.
+ * `problems` says in words what is wrong with it; `faults` adds the piece, how bad it is, and LOOP when a better way back would mend it.
+ */
 export function buildTrack(given) {
   const def = { ...given, pieces: given.pieces.map((piece) => ({ ...USUAL, width: given.width, ...piece })) };
   const faults = [];
@@ -398,7 +404,7 @@ export function buildTrack(given) {
   let sections = sectionsOf(def);
   const drawn = total(sections);
   if (drawn > MAX_LENGTH) {
-    fault(0, `The road is ${Math.round(drawn / 100) / 10} km long. Keep it under ${MAX_LENGTH / 1000} km.`);
+    KIT: fault(0, `The road is ${Math.round(drawn / 100) / 10} km long. Keep it under ${MAX_LENGTH / 1000} km.`);
     let sum = 0;
     sections = sections.filter((section) => (sum += section.length) <= MAX_LENGTH);
   }
@@ -410,7 +416,7 @@ export function buildTrack(given) {
   if (loop) meetStart(line, sections, def, added);
 
   const length = total(sections);
-  if (length < MIN_LENGTH) fault(0, `The road is only ${Math.round(length)} m long. Make it ${MIN_LENGTH} m or more.`);
+  KIT: if (length < MIN_LENGTH) fault(0, `The road is only ${Math.round(length)} m long. Make it ${MIN_LENGTH} m or more.`);
   const count = loop ? Math.max(8, Math.round(length / STEP)) : Math.max(8, Math.ceil(length / STEP) + 1);
   const track = emptyTrack(count, length, loop);
   track.finish = loop ? length : Math.max(length * 0.6, length - RUN_OFF);
@@ -431,7 +437,7 @@ export function buildTrack(given) {
     const flat = piece.kind === 'fork';
     if (flat) knots.at(-1).flat = true;
     knots.push({ s: span.to, y: knots.at(-1).y + piece.climb, flat });
-    if (Math.abs(piece.climb) > MAX_SLOPE * (span.to - span.from) / 1.5) {
+    KIT: if (Math.abs(piece.climb) > MAX_SLOPE * (span.to - span.from) / 1.5) {
       const run = Math.round(span.to - span.from);
       fault(Math.max(0, span.piece < 0 ? pieces.length - 1 : span.piece), span.piece < 0
         ? `The last piece ends ${Math.round(Math.abs(piece.climb))} m ${piece.climb < 0 ? 'above' : 'below'} the start line, too much for the ${run} m that close the loop. Climb less, or go down again earlier.`
@@ -440,7 +446,7 @@ export function buildTrack(given) {
   }
   if (loop && !added && Math.abs(knots.at(-1).y) > 0.01) {
     const over = knots.at(-1).y;
-    if (Math.abs(over) > 1) fault(pieces.length - 1, `The road ends ${Math.round(Math.abs(over))} m ${over > 0 ? 'above' : 'below'} its start line. The climbs of a loop must add up to 0.`);
+    KIT: if (Math.abs(over) > 1) fault(pieces.length - 1, `The road ends ${Math.round(Math.abs(over))} m ${over > 0 ? 'above' : 'below'} its start line. The climbs of a loop must add up to 0.`);
     for (const knot of knots) knot.y -= over * knot.s / length;
   }
   const heightAt = heightsOf(knots, loop);
@@ -485,7 +491,7 @@ export function buildTrack(given) {
     }
   }
   const width = soften(widths, 6, loop);
-  for (const span of spans.filter(forkAt)) {
+  KIT: for (const span of spans.filter(forkAt)) {
     const beside = Math.min(...[span.from, span.to].map((at) => width[Math.floor(at / track.step + 0.5) % count] ?? def.width));
     const wide = pieces[span.piece].width;
     if (wide > beside + 0.01) {
@@ -511,8 +517,8 @@ export function buildTrack(given) {
 
   furnish(track, def, spans, starts);
   track.faults = faults;
-  if (faults.every((x) => x.level !== 'error')) checkRoad(track, def, spans, gap, fault);
-  track.problems = faults.map(({ piece, text }) => `Piece ${piece + 1} (${pieces[piece] ? pieceName(pieces[piece]) : 'none'}): ${text}`);
+  KIT: if (faults.every((x) => x.level !== 'error')) checkRoad(track, def, spans, gap, fault);
+  KIT: track.problems = faults.map(({ piece, text }) => `Piece ${piece + 1} (${pieces[piece] ? pieceName(pieces[piece]) : 'none'}): ${text}`);
   return track;
 }
 
