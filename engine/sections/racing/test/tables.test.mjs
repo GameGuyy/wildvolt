@@ -33,10 +33,10 @@ for (const [name, files] of [...Object.entries(SIZES), ['the starter', starter('
     });
     const text = told.join('\n');
     assert.equal(text.match(/^ {4}\d+ "/gm).length >= game.races.length * 3, true, text);
-    assert.match(text, /A player who is always second[\s\S]* 1 "Comet" 0-0-0|"Starter Car" 0-0-0/);
+    assert.match(text, /A player who is always second[\s\S]* 1 "Comet" 0-0-0|"Dusk Fox" 0-0-0/);
     assert.match(text, /\+425 coins, then: engine 1/);
     assert.match(text, /Places: careful 1/);
-    assert.match(text, /\n {2}A person who makes mistakes[^\n]*:\n {4}1 race 1 "(Comet|Starter Car)" 0-0-0, rivals at 9[5-7]%: place \d[^\n]*\n[\s\S]*Round one took \d+ finish[^\n]* It ends with \d+ stars?\./);
+    assert.match(text, /\n {2}A person who makes mistakes[^\n]*:\n {4}1 race 1 "(Comet|Dusk Fox)" 0-0-0, rivals at 9[5-7]%: place \d[^\n]*\n[\s\S]*Round one took \d+ finish[^\n]* It ends with \d+ stars?\./);
     assert.match(text, /\n {2}The shop, for what never changes a race: 3 nitro flames and 3 tyre smokes at 300 each, the colours of "Vex" at 1500 after 3 wins against that rival, and the paint of a missed goal at 800 after round one\. After both rounds \d+ coins are left to the player who is always second, \d+ to the one who wins everything\.$/);
     assert.equal(results.people.length, 3);
     assert.ok(text.length < 7800, `${text.length} letters`);

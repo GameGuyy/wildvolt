@@ -15,7 +15,7 @@ import { playtest } from '../kit/playtest.mjs';
 import { piecesOf } from '../kit/road.mjs';
 import { compileAll, makeFinder, mistakesIn } from '../kit/source.mjs';
 import { starter } from '../kit/starter.mjs';
-import { LIGHTS, lightFor, styleFor } from '../kit/style.mjs';
+import { LIGHTS, NAMED_PAINTS, lightFor, styleFor } from '../kit/style.mjs';
 import { ownFields } from '../../../core/ui/words.mjs';
 import { styleFields } from '../../../core/ui/style.mjs';
 import { SCREENS, STYLES } from '../ui/styles.mjs';
@@ -189,7 +189,7 @@ describe('texts', () => {
   test('it starts in a light that fits the words too: dusk when they name none, and the hour or weather before a place', async () => {
     const wishes = {
       'a racing game': 'warm_dusk', 'beach race at sun set': 'warm_dusk', 'nite racing': 'neon_night', 'cute race at night for my kid': 'neon_night',
-      'kids racing in snoww': 'snowy_day', 'ice cream trucks for kids': 'sunny_day', 'mad cars in the dessert': 'hot_desert', 'races in the rain': 'rainy_evening', 'summer beech cars': 'sunny_day',
+      'kids racing in snoww': 'snowy_day', 'ice cream trucks for kids': 'sunny_day', 'mad cars in the dessert': 'hot_desert', 'Sand Storm': 'hot_desert', 'big storm': 'rainy_evening', 'races in the rain': 'rainy_evening', 'summer beech cars': 'sunny_day',
     };
     for (const [words, name] of Object.entries(wishes)) assert.equal(lightFor(words).name, name, words);
     for (const { name } of LIGHTS) {
@@ -198,6 +198,19 @@ describe('texts', () => {
       assert.deepEqual([problems, Object.keys(game.looks), section.plain(game, 'T').same], [[], [name], section.plain(game, 'T').all], name);
       assert.equal(new Set(game.tracks[0].pieces.map(({ scenery }) => scenery).filter(Boolean)).size, 3);
     }
+    // Its cars and names go with that light, and a colour that is named is the paint.
+    const of = (words) => compileAll(starter('T', words)).game;
+    const all = LIGHTS.map(({ name }) => of(name.replace('_', ' ')));
+    for (const each of [({ cars }) => cars[0].paint, ({ cars }) => cars[0].name, ({ tracks }) => tracks[0].name, ({ races }) => races[0].name]) assert.equal(new Set(all.map(each)).size, LIGHTS.length);
+    for (const game of all) {
+      assert.doesNotMatch([...game.cars, ...game.tracks, ...game.races].map(({ name }) => name).join(), /starter|first|second/i);
+      assert.equal(game.startCar, game.cars[0].name);
+    }
+    assert.match(of('cute game for my kid').cars[0].paint, /^#ff/);
+    const blue = of('a snow race with my blue car');
+    assert.equal(blue.cars[0].paint, '#2468e8');
+    assert.notEqual(blue.cars[1].paint, blue.cars[0].paint);
+    assert.equal(section.plain(blue, 'T').same, section.plain(blue, 'T').all);
     const { out } = await good(workspace(), 'new', 'Berry Dash', '--kind', 'racing', '--wish', 'race in the snow');
     assert.match(out, /^Its light is snowy day, because of "snow"\. To change it, change the look in game\.wv\.$/m);
   });
@@ -252,8 +265,10 @@ describe('closing a loop', () => {
 
 describe('what play finds', () => {
   test('the starter has no FAIL', () => {
-    const list = findings(Object.fromEntries(starter('Plain').map(({ name, text }) => [name, text])));
-    assert.deepEqual(list.filter((line) => line.startsWith('FAIL')), []);
+    for (const words of ['Plain', ...LIGHTS.map(({ name }) => name.replace('_', ' ')), ...Object.keys(NAMED_PAINTS)]) {
+      const list = findings(Object.fromEntries(starter('Plain', words).map(({ name, text }) => [name, text])));
+      assert.deepEqual(list.filter((line) => /^FAIL|look alike|real brand/.test(line)), [], words);
+    }
   });
 
   test('tracks, cars, looks and races that are alike, with file and line', () => {
@@ -519,7 +534,7 @@ describe('the program', { concurrency: 4 }, () => {
     const cwd = workspace();
     await good(cwd, 'new', 'Plain', '--kind', 'racing');
     assert.match((await good(cwd, 'ship', '--keep-warnings')).out, /REMINDER: \d+ of \d+ parts are still the plain starter/);
-    await give(cwd, { 'races.wv': 'race "Endless" { track: "Starter Loop", laps: 10, rivals: 2, level: 0.5 }\n' });
+    await give(cwd, { 'races.wv': 'race "Endless" { track: "Sunset Loop", laps: 10, rivals: 2, level: 0.5 }\n' });
     const refused = await bad(cwd, ['ship', '--keep-warnings'], /FAIL lines must be fixed/);
     assert.doesNotMatch(refused.out, /SHIPPED/);
     assert.ok(!existsSync(join(cwd, 'game', 'plain-v2.html')));
