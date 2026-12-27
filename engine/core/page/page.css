@@ -1,87 +1,53 @@
+/* What every page needs. Where things stand and what they look like comes from core/ui, by way of screens.js. */
 :root {
-  --glow: #35e0ff; --on-glow: #04121a; --ink: #fff; --dim: rgba(255,255,255,.72); --glass: rgba(9,11,18,.62); --edge: rgba(255,255,255,.14);
-  --l: max(14px, env(safe-area-inset-left)); --r: max(14px, env(safe-area-inset-right));
-  --t: max(10px, env(safe-area-inset-top)); --b: max(12px, env(safe-area-inset-bottom));
-  /* Thumbs rest clear of the edges, where a swipe means Back. */
-  --gl: max(34px, env(safe-area-inset-left)); --gr: max(34px, env(safe-area-inset-right));
-  --cut: polygon(12px 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%, 0 12px);
+  --glow: #35e0ff; --on-glow: #04121a;
+  --safe-top: env(safe-area-inset-top); --safe-right: env(safe-area-inset-right); --safe-bottom: env(safe-area-inset-bottom); --safe-left: env(safe-area-inset-left);
 }
 * { box-sizing: border-box; margin: 0; -webkit-tap-highlight-color: transparent; }
 [hidden] { display: none !important; }
 html, body { height: 100%; overflow: hidden; background: #0b0d14; overscroll-behavior: none; }
-body {
-  color: var(--ink); user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: none;
-  font: 500 15px/1.25 Bahnschrift, "DIN Condensed", "DIN Alternate", sans-serif-condensed, "Roboto Condensed", "Arial Narrow", sans-serif;
-  font-variant-numeric: tabular-nums;
-}
+body { color: #fff; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: none; font: 500 15px/1.25 Bahnschrift, "Roboto Condensed", "Arial Narrow", sans-serif; }
 #view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
 #ui { position: fixed; inset: 0; }
-.screen, #hud, #cards { position: absolute; inset: 0; }
-button { font: inherit; color: inherit; border: 0; background: none; min-width: 44px; min-height: 44px; cursor: pointer; touch-action: manipulation; }
-button:focus-visible { outline: 3px solid var(--glow); outline-offset: 3px; }
-svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; display: block; margin: auto; }
-
-/* ---- Start ---- */
-h1, h2 { font-weight: 800; font-style: italic; letter-spacing: -.01em; line-height: .92; text-transform: uppercase; overflow-wrap: anywhere; }
-#title { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 26px; padding: 24px max(24px, var(--l)); text-align: center;
-  background: linear-gradient(180deg, rgba(6,8,14,.25), rgba(6,8,14,.72)); }
+#title, #menu, #hud, #cards { position: absolute; inset: 0; }
+#cards { overflow: hidden auto; touch-action: pan-y; }
 .boot #title { background: radial-gradient(120% 90% at 50% 110%, color-mix(in srgb, var(--glow) 34%, #0b0d14), #0b0d14 68%); }
-h1 { font-size: clamp(40px, 13vmin, 92px); max-width: 14ch; text-shadow: 0 3px 0 rgba(0,0,0,.35); }
-h1.long { font-size: clamp(26px, 8vmin, 54px); max-width: 22ch; }
-#progress { width: min(300px, 60vw); height: 6px; background: rgba(255,255,255,.14); transform: skewX(-24deg); overflow: hidden; }
-#progress i { display: block; height: 100%; background: var(--glow); transform-origin: 0 50%; transform: scaleX(0); transition: transform .18s linear; }
-#start { font-size: 21px; font-weight: 700; padding: 12px 30px; animation: breathe 1.7s ease-in-out infinite; }
-#start::before { content: ''; position: fixed; inset: 0; }
-@keyframes breathe { 50% { opacity: .5; } }
+#black { position: fixed; inset: 0; background: #06080e; opacity: 0; pointer-events: none; transition: opacity .22s; }
+#black.on { opacity: 1; }
 
-/* ---- Buttons, panels, and choosing one of several ---- */
-.stars-line b { color: #ffd23f; font-weight: 800; }
-.icon { background: var(--glass); width: 46px; height: 46px; flex: none; clip-path: var(--cut); }
-.icon:active { background: var(--glow); color: var(--on-glow); }
-.panel { align-self: end; background: var(--glass); clip-path: var(--cut); padding: 10px 12px 12px; animation: rise .34s cubic-bezier(.2,.9,.3,1) both; }
-@keyframes rise { from { transform: translateY(26px); opacity: 0; } }
-.chooser { display: flex; align-items: center; gap: 6px; }
-.chooser .icon { background: rgba(255,255,255,.10); clip-path: none; width: 44px; height: 44px; }
-.chooser .icon:active { background: var(--glow); }
-.what { flex: 1; min-width: 0; text-align: center; }
-.what b { display: block; font-size: 21px; font-weight: 800; font-style: italic; line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-right: 3px; }
-.what small { display: block; font-size: 13px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.main { width: 100%; min-height: 54px; font-size: 25px; font-weight: 800; font-style: italic; background: var(--glow); color: var(--on-glow); clip-path: var(--cut); position: relative; overflow: hidden; }
-.main:active { filter: brightness(1.25); transform: scale(.98); }
-.main[disabled] { background: rgba(255,255,255,.18); color: var(--dim); font-size: 18px; }
-#shade { position: fixed; inset: 0; background: #06080e; opacity: 0; pointer-events: none; transition: opacity .22s; }
-#shade.on { opacity: 1; }
-#shade.half { opacity: .45; }
-
-/* ---- Cards ---- */
-#cards { display: grid; place-items: center; background: rgba(6,8,14,.50); padding: var(--t) var(--r) var(--b) var(--l); overflow: auto; touch-action: pan-y; }
-#cards.side { background: linear-gradient(90deg, rgba(6,8,14,.0) 30%, rgba(6,8,14,.66)); place-items: center end; }
-.card { background: rgba(12,15,24,.92); clip-path: var(--cut); width: min(400px, 100%); padding: 18px 20px 20px; animation: rise .28s cubic-bezier(.2,.9,.3,1) both; }
-@media (orientation: landscape) { .card.wide { width: min(580px, 100%); } .rows { display: grid; grid-template-columns: 1fr 1fr; column-gap: 34px; } }
-.card h2 { font-size: 30px; margin-bottom: 12px; text-transform: none; }
-.card p { margin: 8px 0; line-height: 1.4; }
-.card .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 50px; border-bottom: 1px solid rgba(255,255,255,.09); font-size: 17px; }
-.card .do { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; margin-top: 12px; }
-.card .do button:not(.main) { background: rgba(255,255,255,.12); font-size: 17px; font-weight: 700; min-height: 48px; padding: 0 8px; }
-.card .do button:active { background: var(--glow); color: var(--on-glow); }
-.switch { width: 58px; min-width: 58px; height: 44px; position: relative; }
-.switch::before { content: ''; position: absolute; inset: 9px 2px; background: rgba(255,255,255,.18); transform: skewX(-18deg); transition: background .15s; }
-.switch::after { content: ''; position: absolute; top: 12px; left: 6px; width: 22px; height: 20px; background: #fff; transform: skewX(-18deg); transition: transform .15s; }
-.switch[aria-checked=true]::before { background: var(--glow); } .switch[aria-checked=true]::after { transform: translateX(24px) skewX(-18deg); }
-.pick { display: flex; } .pick button { padding: 0 12px; background: rgba(255,255,255,.10); } .pick button[aria-checked=true] { background: var(--glow); color: var(--on-glow); font-weight: 700; }
-.line { width: 100%; font: 13px/1.3 ui-monospace, monospace; background: #05070c; color: #fff; border: 1px solid var(--edge); padding: 9px; min-height: 58px; resize: none; user-select: text; -webkit-user-select: text; overflow-wrap: anywhere; }
-.note { color: var(--dim); font-size: 14px; }
-.end { text-align: center; } .end .spot { font-size: 74px; font-weight: 800; font-style: italic; line-height: .9; }
-.end .stars { display: flex; justify-content: center; gap: 8px; margin: 10px 0 6px; } .end .stars svg { width: 46px; height: 46px; margin: 0; stroke: none; fill: rgba(255,255,255,.16); }
-.end .stars .won { fill: #ffd23f; animation: pop .5s cubic-bezier(.2,1.7,.4,1) both; }
+/* ---- Parts of a screen ---- */
+.shade { position: absolute; inset: 0; pointer-events: none; }
+.part, .part *, .zone { position: absolute; }
+.part, .part * { pointer-events: none; }
+.press, .line { pointer-events: auto; }
+.part svg { inset: 0; width: 100%; height: 100%; overflow: visible; display: block; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.text { white-space: pre; font-kerning: none; font-variant-ligatures: none; font-synthesis: none; }
+.halo { text-shadow: 0 0 2px rgba(6,8,14,.9), 0 1px 3px rgba(6,8,14,.8), 0 0 9px rgba(6,8,14,.45); }
+button { appearance: none; padding: 0; border: 0; background: none; color: inherit; cursor: pointer; touch-action: manipulation; }
+button:focus-visible { outline: 3px solid var(--glow); outline-offset: 3px; }
+button:disabled { cursor: default; }
+.line { padding: 8px 9px; border: 1px solid; border-radius: 0; resize: none; font: 13px/1.3 ui-monospace, monospace; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
+/* The start takes a touch anywhere. */
+#start::before { content: ''; position: fixed; inset: -100vmax; }
+#start { animation: breathe 1.9s ease-in-out infinite; }
+@keyframes breathe { 50% { opacity: .62; } }
+.lit, .on > .idle { visibility: hidden; }
+.on > .lit { visibility: visible; }
+.pop .won { animation: pop .5s cubic-bezier(.2,1.7,.4,1) both; }
 @keyframes pop { from { transform: scale(0) rotate(-70deg); } }
-.end .times { font-size: 19px; } .end .news { color: var(--glow); font-weight: 700; }
+.stamp { animation: stamp .32s .25s cubic-bezier(.5,0,.9,.6) backwards; }
+@keyframes stamp { from { opacity: 0; scale: 2.4; } }
+.needle { transition: transform .12s linear; }
 
-@media (max-height: 360px) {
-  .panel { padding: 7px 10px 9px; }
-  .main { min-height: 48px; } .card { padding: 12px 16px 14px; } .card h2 { font-size: 24px; margin-bottom: 6px; } .card .row { min-height: 46px; } .end .spot { font-size: 54px; } .end .stars svg { width: 36px; height: 36px; }
-}
-@media (orientation: portrait) {
-  #cards.side { background: linear-gradient(180deg, rgba(6,8,14,.0) 25%, rgba(6,8,14,.66)); place-items: end center; }
-}
+/* What lies under a card. */
+[inert] > .part, [inert] > .zone { opacity: .18; }
+
+/* ---- What a button does under a finger, in each kind of motion ---- */
+.press svg, .press .text { transition: transform .08s, filter .08s; }
+.press:active > * { filter: brightness(1.22); transform: scale(.96); }
+[data-motion=slide] .press:active > * { filter: brightness(.86); transform: translateY(2px); }
+[data-motion=bounce] .press > * { transition: transform .28s cubic-bezier(.3,2.4,.5,1); }
+[data-motion=bounce] .press:active > * { filter: none; transform: translate(2px,4px) rotate(-1.5deg); }
+[data-motion=fade] .press:active > * { filter: none; opacity: .55; transform: none; }
+[data-motion=none] .press:active > * { transform: none; }
 @media (prefers-reduced-motion: reduce) { *, *::before { animation: none !important; transition: none !important; } }

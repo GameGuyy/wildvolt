@@ -1,12 +1,15 @@
 // The cards that every game has: settings, moving progress, pause, and the phone test. A section extends this with
 // its own menu, where the person chooses what to play, and with its own card for the end.
 
-import { closeCard, copyText, h, openCard } from './cards.js';
+import { button, cardScreen, field, note, pair, pauseScreen, settingsScreen } from '../ui/parts.mjs';
+import { copyText } from './cards.js';
+
+const $ = (id) => document.getElementById(id);
 
 export class Menus {
   /**
-   * `app`: progress, store, sound, and what each choice does (save, settingsChanged, resume, again, toMenu, testPhone,
-   * line, takeLine). `home` is what the game calls its menu.
+   * `app`: progress, store, sound, screens, cards, and what each choice does (save, settingsChanged, resume, again,
+   * toMenu, testPhone, line, takeLine). `home` is what the game calls its menu.
    */
   constructor(app, home) {
     this.app = app;
@@ -16,14 +19,14 @@ export class Menus {
   /** For a section: writes the menu again. `this.words` is what matters until the next game. */
   write() {}
 
-  /** For a section: its own rows for the settings card. */
+  /** For a section: its own rows for the settings card, where one of several is chosen: { key, text, names }. */
   ownSettings() { return []; }
 
   /** Says something that matters until the next game, in the menu and in open settings. */
   say(words) {
     this.words = words;
     this.write();
-    if (this.note?.isConnected) this.note.textContent = words;
+    this.app.cards.again();
   }
 
   unkept() { return this.app.store.state === 'blocked' ? "Progress won't be kept in this browser." : ''; }
@@ -31,99 +34,68 @@ export class Menus {
   settings() {
     const { app } = this;
     const { settings } = app.progress;
-    const close = () => { app.sound.play('back'); closeCard(); this.write(); };
-    const toggle = (key, text) => {
-      const button = h('button', { class: 'switch', type: 'button', role: 'switch', 'aria-label': text, 'aria-checked': String(settings[key]), onclick: () => {
-        settings[key] = !settings[key];
-        button.setAttribute('aria-checked', String(settings[key]));
-        app.settingsChanged();
-        app.sound.play('click');
-      } });
-      return h('div', { class: 'row' }, text, button);
-    };
-    this.note = h('p', { class: 'note', role: 'status', textContent: this.unkept() });
-    openCard([
-      h('h2', { textContent: 'Settings' }),
-      h('div', { class: 'rows' }, toggle('sound', 'Sound'), toggle('music', 'Music'), toggle('vibration', 'Vibration'), toggle('calm', 'Less movement')),
-      ...this.ownSettings(),
-      this.note,
-      h('div', { class: 'do' },
-        h('button', { type: 'button', textContent: 'Move progress', onclick: () => this.moveProgress() }),
-        h('button', { type: 'button', textContent: 'Test my phone', onclick: () => { closeCard(); app.testPhone(); } })),
-      h('div', { class: 'do' }, h('button', { type: 'button', class: 'main', textContent: 'Done', onclick: close })),
-    ], { back: close, label: 'Settings', wide: true });
-  }
-
-  /** A row of the settings card where one of several is chosen. `names` is { value: what the person reads }. */
-  choice(key, text, names) {
-    const { app } = this;
-    const { settings } = app.progress;
-    const pick = h('div', { class: 'pick', role: 'radiogroup', 'aria-label': text }, ...Object.entries(names).map(([value, name]) => h('button', {
-      type: 'button', role: 'radio', 'data-way': value, 'aria-checked': String(settings[key] === value), textContent: name, onclick: (e) => {
-        settings[key] = value;
-        for (const b of pick.children) b.setAttribute('aria-checked', String(b === e.currentTarget));
-        app.settingsChanged();
-        app.sound.play('click');
-      } })));
-    return { row: h('div', { class: 'row' }, text, pick), pick };
+    this.words = '';
+    const close = () => { app.sound.play('back'); app.cards.close(); this.write(); };
+    const changed = () => { app.settingsChanged(); app.sound.play('click'); app.cards.again(); };
+    const switches = { sound: 'Sound', music: 'Music', vibration: 'Vibration', calm: 'Less movement' };
+    app.cards.open((about) => settingsScreen(about, { unkept: this.words || this.unkept(), rows: [
+      ...Object.entries(switches).map(([key, text]) => ({ key, text, on: settings[key] })),
+      ...this.ownSettings().map((row) => ({ ...row, value: settings[row.key] })),
+    ] }), { name: 'settings', label: 'Settings', back: close, press: {
+      close, move: () => this.moveProgress(), test: () => { app.cards.close(); app.testPhone(); },
+      turn: (key) => { settings[key] = !settings[key]; changed(); },
+      choose: (key, value) => { settings[key] = value; changed(); },
+    } });
   }
 
   moveProgress() {
     const { app } = this;
-    const note = h('p', { class: 'note', role: 'status', textContent: 'Copy this line, and paste it into the game on another phone.' });
-    const mine = h('textarea', { class: 'line', readOnly: true, value: app.line(), 'aria-label': 'Your progress' });
-    const theirs = h('textarea', { class: 'line', placeholder: 'Paste a line here', 'aria-label': 'Paste a line here', autocomplete: 'off', spellcheck: false });
+    let words = 'Copy this line, and paste it into the game on another phone.';
+    let mine = app.line();
+    const tell = (text) => { words = text; app.cards.again(); };
     const back = () => { app.sound.play('back'); this.settings(); };
-    openCard([
-      h('h2', { textContent: 'Move progress' }), note, mine,
-      h('div', { class: 'do' }, h('button', { type: 'button', textContent: 'Copy', onclick: async () => {
-        note.textContent = (await copyText(mine.value, mine)) ? 'Copied.' : 'Hold the line and choose Copy.';
-      } })),
-      h('p', {}), theirs,
-      h('div', { class: 'do' },
-        h('button', { type: 'button', textContent: 'Use this line', onclick: () => {
-          if (!app.takeLine(theirs.value)) { note.textContent = "That line isn't right. Copy all of it and try again."; app.sound.play('down'); return; }
-          mine.value = app.line();
-          theirs.value = '';
-          note.textContent = 'Progress moved to this phone. Better results that were here stay.';
-          app.sound.play('star');
-          this.write();
-        } }),
-        h('button', { type: 'button', class: 'main', textContent: 'Back', onclick: back })),
-    ], { back, label: 'Move progress' });
+    app.cards.open((about) => cardScreen(about, { head: 'Move progress', wide: true, body: [
+      note(words, { lines: 2 }), field({ id: 'mine', value: mine, fixed: true, attr: { 'aria-label': 'Your progress' } }), button('copy', 'Copy'),
+      field({ id: 'theirs', value: '', empty: 'Paste a line here', attr: { 'aria-label': 'Paste a line here', autocomplete: 'off' } }),
+    ], buttons: [pair(button('use', 'Use this line'), button('back', 'Back', { skin: 'main', h: 48 }))] }), { label: 'Move progress', back, press: {
+      back,
+      copy: async () => tell((await copyText(mine, $('mine'))) ? 'Copied.' : 'Hold the line and choose Copy.'),
+      use: () => {
+        if (!app.takeLine($('theirs').value)) { app.sound.play('down'); tell("That line isn't right. Copy all of it and try again."); return; }
+        mine = app.line();
+        $('theirs').value = '';
+        app.sound.play('star');
+        this.write();
+        tell('Progress moved to this phone. Better results that were here stay.');
+      },
+    } });
   }
 
   pause() {
     const { app } = this;
-    openCard([
-      h('h2', { textContent: 'Paused' }),
-      h('div', { class: 'do' }, h('button', { type: 'button', class: 'main', textContent: 'Go on', onclick: () => app.resume() })),
-      h('div', { class: 'do' },
-        h('button', { type: 'button', textContent: 'Start again', onclick: () => { app.sound.play('go2'); app.again(); } }),
-        h('button', { type: 'button', textContent: this.home, onclick: () => { app.sound.play('back'); app.toMenu(); } })),
-    ], { back: () => app.resume(), label: 'Paused' });
+    app.cards.open((about) => pauseScreen(about, { home: this.home }), { name: 'pause', label: 'Paused', back: () => app.resume(), press: {
+      resume: () => app.resume(),
+      again: () => { app.sound.play('go2'); app.again(); },
+      home: () => { app.sound.play('back'); app.toMenu(); },
+    } });
   }
 
   stopped() {
     const { app } = this;
     const leave = () => { app.sound.play('back'); app.toMenu(); };
-    openCard([
-      h('h2', { textContent: 'Test stopped' }),
-      h('p', { class: 'note', textContent: 'Leave the game open and untouched until the result comes.' }),
-      h('div', { class: 'do' },
-        h('button', { type: 'button', textContent: 'Test again', onclick: () => { closeCard(); app.testPhone(); } }),
-        h('button', { type: 'button', class: 'main', textContent: this.home, onclick: leave })),
-    ], { back: leave, label: 'Test stopped' });
+    app.cards.open((about) => cardScreen(about, { head: 'Test stopped', body: [note('Leave the game open and untouched until the result comes.')],
+      buttons: [pair(button('test', 'Test again'), button('leave', this.home, { skin: 'main', h: 48 }))] }),
+    { label: 'Test stopped', back: leave, press: { leave, test: () => { app.cards.close(); app.testPhone(); } } });
   }
 
   tested(good, line) {
     const { app } = this;
-    const field = h('textarea', { class: 'line', readOnly: true, value: line, 'aria-label': 'Result' });
-    const copy = h('button', { type: 'button', textContent: 'Copy', onclick: async () => { copy.textContent = (await copyText(line, field)) ? 'Copied' : 'Hold the line to copy'; } });
-    openCard([
-      h('h2', { textContent: good ? 'Your phone runs this well' : 'Your phone had some trouble' }),
-      h('p', { class: 'note', textContent: 'Send this line back to the chat:' }), field,
-      h('div', { class: 'do' }, copy, h('button', { type: 'button', class: 'main', textContent: 'Close', onclick: () => app.toMenu() })),
-    ], { back: () => app.toMenu(), label: 'Phone test' });
+    let copied = 'Copy';
+    app.cards.open((about) => cardScreen(about, { head: good ? 'Your phone runs this well' : 'Your phone had some trouble', body: [
+      note('Send this line back to the chat:'), field({ id: 'result', value: line, fixed: true, attr: { 'aria-label': 'Result' } }),
+    ], buttons: [pair(button('copy', copied), button('leave', 'Close', { skin: 'main', h: 48 }))] }), { label: 'Phone test', back: () => app.toMenu(), press: {
+      leave: () => app.toMenu(),
+      copy: async () => { copied = (await copyText(line, $('result'))) ? 'Copied' : 'Hold the line to copy'; app.cards.again(); },
+    } });
   }
 }

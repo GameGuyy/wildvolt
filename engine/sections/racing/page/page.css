@@ -1,67 +1,18 @@
-/* The garage and the race. Joined after the core's page.css. */
-
-/* ---- Garage ---- */
-#menu { display: grid; grid-template: "head head head" auto "car . race" 1fr / minmax(236px, 292px) 1fr minmax(256px, 318px); padding: var(--t) var(--r) var(--b) var(--l); }
-#menu header { grid-area: head; display: flex; align-items: center; gap: 14px; min-width: 0; }
-#name { font-size: clamp(22px, 7.4vmin, 40px); flex: 0 1 auto; min-width: 0; max-height: 1.9em; overflow: hidden; text-shadow: 0 2px 8px rgba(0,0,0,.4); }
-#notice { position: absolute; left: var(--l); top: calc(var(--t) + 52px); max-width: min(360px, 64vw); padding: 6px 10px; font-size: 14px; background: var(--glass); }
-#total { margin-right: auto; white-space: nowrap; font-size: 17px; font-weight: 700; text-shadow: 0 1px 5px rgba(0,0,0,.6); }
-#carPanel { grid-area: car; } #racePanel { grid-area: race; animation-delay: .05s; }
-#carNote.locked { color: #ffd23f; font-weight: 700; }
-#bars { display: grid; grid-template-columns: auto 1fr; gap: 6px 10px; align-items: center; margin-top: 10px; font-size: 13.5px; }
-#bars dd { height: 8px; background: rgba(255,255,255,.14); transform: skewX(-24deg); overflow: hidden; }
-#bars i { display: block; height: 100%; background: var(--glow); transform-origin: 0 50%; transition: transform .3s cubic-bezier(.2,.9,.3,1); }
-.about { display: flex; align-items: center; gap: 12px; margin: 8px 4px; }
-.about canvas { width: 88px; height: 55px; flex: none; }
-.about p { display: grid; gap: 2px; font-size: 15px; }
-.about .stars-line { font-size: 21px; letter-spacing: 2px; }
-
-/* ---- Race ---- */
-#hud { font-style: italic; font-weight: 700; text-shadow: 0 1px 3px rgba(0,0,0,.65); contain: strict; }
-#hud::before { content: ''; position: absolute; left: 0; top: 0; width: 230px; height: 150px; background: radial-gradient(100% 100% at 0 0, rgba(6,8,14,.72), rgba(6,8,14,.45) 45%, rgba(6,8,14,0)); }
-#place { position: absolute; left: var(--l); top: calc(var(--t) - 2px); display: flex; align-items: baseline; gap: 3px; }
-#place b { font-size: 50px; line-height: .95; font-weight: 800; } #place small { font-size: 19px; }
-#lap { position: absolute; left: calc(var(--l) + 2px); top: calc(var(--t) + 48px); font-size: 16px; }
-#clock { position: absolute; left: calc(var(--l) + 2px); top: calc(var(--t) + 68px); font-size: 15px; }
-#pause { position: absolute; right: var(--r); top: var(--t); }
-#map { position: absolute; right: calc(var(--r) + 54px); top: var(--t); width: 88px; height: 88px; }
-#speed { position: absolute; left: 50%; bottom: var(--b); width: 190px; margin-left: -95px; text-align: center; }
-#speed b { font-size: 34px; line-height: 1; font-weight: 800; } #speed small { font-size: 13px; margin-left: 4px; color: var(--dim); }
-#bar { height: 9px; margin-top: 4px; background: rgba(0,0,0,.45); transform: skewX(-24deg); overflow: hidden; border: 1px solid rgba(255,255,255,.35); }
-#bar i { display: block; height: 100%; background: var(--glow); transform-origin: 0 50%; transform: scaleX(0); }
-#bar.low i { background: #aab3c2; }
-#say, #hint, #big { position: absolute; left: 0; right: 0; text-align: center; pointer-events: none; opacity: 0; }
-#say { top: 21%; font-size: clamp(22px, 7vmin, 32px); font-weight: 800; color: var(--said, #fff); text-shadow: 0 2px 0 rgba(0,0,0,.45), 0 0 12px rgba(0,0,0,.45); }
-#hint { top: calc(var(--t) + 4px); margin: 0 auto; width: fit-content; max-width: min(46vw, 330px); font-style: normal; font-weight: 600; font-size: 15px; background: var(--glass); padding: 8px 14px; text-shadow: none; }
-#big { top: 26%; font-size: clamp(76px, 28vmin, 150px); line-height: 1; font-weight: 800; text-shadow: 0 4px 0 rgba(0,0,0,.4); }
-.zone { position: absolute; bottom: 0; top: 32%; width: 44%; touch-action: none; }
-#steer { left: 0; } #act { right: 0; }
-.pad { position: absolute; bottom: calc(var(--b) + 6px); display: grid; place-items: center; background: rgba(9,11,18,.40); border: 1.5px solid rgba(255,255,255,.30); text-shadow: none; font-size: 15px; pointer-events: none; transition: transform .08s; }
-.pad.on { background: var(--glow); color: var(--on-glow); transform: scale(.94); }
-#left, #right { width: 84px; height: 84px; clip-path: polygon(14px 0, 100% 0, calc(100% - 14px) 100%, 0 100%); border: 0; background: rgba(9,11,18,.5) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 84 84' preserveAspectRatio='none'%3E%3Cpath d='M14.6 1h68l-13.6 82H1.4z' fill='none' stroke='%23fff' stroke-opacity='.6' stroke-width='2'/%3E%3C/svg%3E") 0 0 / 100% 100%; }
-#left.on, #right.on { background: var(--glow); }
-#left { left: var(--gl); } #right { left: calc(var(--gl) + 90px); }
-#left svg, #right svg { width: 38px; height: 38px; }
-#nitro { right: var(--gr); bottom: calc(var(--b) + 24px); width: 92px; height: 92px; border-radius: 50%; border: 0; font-size: 18px; }
-#drift { border-color: rgba(255,255,255,.55); right: calc(var(--gr) + 102px); width: 76px; height: 76px; border-radius: 50%; }
-#nitro svg { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); stroke-width: 7; stroke-linecap: butt; }
-#nitro .under { stroke: rgba(255,255,255,.22); } #nitro .run { stroke: var(--glow); stroke-dasharray: 0 100; } #nitro .mark { stroke: #ffd23f; opacity: 0; }
-#nitro.timing .mark { opacity: 1; } #nitro.timing .run { stroke: #fff; } #nitro.now { background: #ffd23f; color: #1a1200; }
-#nitro.empty { opacity: .6; }
-#slide { position: absolute; left: calc(var(--gl) + 6px); bottom: calc(var(--b) + 34px); width: 168px; height: 12px; background: rgba(9,11,18,.45); border: 1.5px solid rgba(255,255,255,.3); border-radius: 9px; display: none; }
-#slide i { position: absolute; left: 50%; top: 50%; width: 46px; height: 46px; margin: -23px; border-radius: 50%; background: rgba(255,255,255,.85); }
-.drag #slide { display: block; } .drag #left, .drag #right, .tilt #left, .tilt #right { display: none; }
-
-@media (max-height: 360px) {
-  #bars { gap: 4px 10px; margin-top: 6px; } .about { margin: 4px; } .about canvas { height: 44px; width: 70px; }
-  #left, #right { width: 74px; height: 74px; } #right { left: calc(var(--gl) + 78px); } #map { width: 74px; height: 74px; }
-}
-@media (max-width: 640px) and (orientation: landscape) { #menu { grid-template-columns: 236px 1fr 256px; } #speed { width: 130px; margin-left: -65px; } }
-@media (orientation: portrait) {
-  #menu { grid-template: "head" auto "." 1fr "car" auto "race" auto / 1fr; gap: 10px; }
-  .zone { width: 50%; top: 45%; } .pad { bottom: calc(var(--b) + 26px); } #nitro { bottom: calc(var(--b) + 96px); } #drift { right: calc(var(--gr) + 40px); bottom: calc(var(--b) + 16px); }
-  #speed { bottom: auto; top: calc(var(--t) + 56px); left: auto; right: var(--r); margin: 0; width: 130px; text-align: right; } #speed b { font-size: 30px; }
-  #map { right: auto; left: 50%; margin-left: -44px; }
-  #hint { top: 34%; max-width: 78vw; } #say { top: 25%; } #left, #right { width: 74px; height: 92px; } #right { left: calc(var(--gl) + 78px); }
-  #hud::before { width: 100%; height: 170px; background: linear-gradient(rgba(6,8,14,.66), rgba(6,8,14,0)); }
-}
+/* The race. Joined after the core's page.css; where things stand is in ui/screens.mjs. */
+#flash { position: absolute; inset: 0; pointer-events: none; }
+#say, #big { position: absolute; left: 0; right: 0; text-align: center; opacity: 0; font-family: wv-display, Bahnschrift, sans-serif; font-weight: 400; line-height: 1; }
+#say { color: var(--said, #fff); font-size: calc(var(--flash) * 31px); }
+#big { font-size: calc(var(--flash) * 118px); }
+#say, #big { text-shadow: 0 3px 0 rgba(6,8,14,.55), 0 0 3px rgba(6,8,14,.9), 0 0 14px rgba(6,8,14,.5); }
+.zone { touch-action: none; pointer-events: auto; }
+.ring { transform: rotate(-90deg); }
+.ring .run { stroke-dasharray: 0 200; } .ring .mark { opacity: 0; }
+.timing .mark { opacity: 1; } .timing .run { stroke: #fff; }
+.now .ring .mark { stroke-dasharray: none; opacity: .8; }
+.empty { opacity: .62; }
+.low svg:last-child { filter: grayscale(1) brightness(1.3); }
+.pad.on { transform: scale(.95); }
+#slide, .drag #left, .drag #right, .tilt #left, .tilt #right { visibility: hidden; }
+.drag #slide { visibility: visible; }
+.drag #left *, .drag #right *, .tilt #left *, .tilt #right * { visibility: hidden; }
+#hintBox { opacity: 0; }

@@ -1,15 +1,18 @@
 // The life of a page: loading, the first touch, Back, leaving and coming back, the picture taken away by the phone,
 // the size of the picture, the frames, and the phone test. What is played in between belongs to the section.
 
-import { closeCard, h, openCard } from './cards.js';
+import { cardScreen, note } from '../ui/parts.mjs';
+import { Cards } from './cards.js';
 import { runsWell } from './quality.js';
+import { Screens, setBar } from './screens.js';
 import { Store } from './store.js';
 
 const $ = (id) => document.getElementById(id);
 const TEST_SECONDS = Number(new URLSearchParams(location.search).get('testSeconds')) || 20;
 
 /**
- * What the page was made with, and what this phone kept: { game, gameId, version, store, progress }.
+ * What the page was made with, and what this phone kept: { game, gameId, version, store, progress },
+ * with `screens` and `cards`, which put the game's screens on the page.
  * `empty(game)` gives new progress, with `opens` and `settings`; `clean(stored, game)` keeps what makes sense of old.
  */
 export function openPage({ empty, clean }) {
@@ -19,15 +22,8 @@ export function openPage({ empty, clean }) {
   const progress = kept ? clean(kept, game) : empty(game);
   if (!kept && matchMedia('(prefers-reduced-motion: reduce)').matches) progress.settings.calm = true;
   progress.opens++;
-  return { game, gameId, version, store, progress };
-}
-
-/** Paints the page in the bright colour of a look. */
-export function tint(glow) {
-  const n = parseInt(glow.slice(1), 16);
-  const bright = ((n >> 16) * 0.3 + ((n >> 8) & 255) * 0.59 + (n & 255) * 0.11) > 118;
-  document.documentElement.style.setProperty('--glow', glow);
-  document.documentElement.style.setProperty('--on-glow', bright ? '#06090f' : '#fff');
+  const screens = new Screens(game);
+  return { game, gameId, version, store, progress, screens, cards: new Cards(screens) };
 }
 
 export class Life {
@@ -46,6 +42,8 @@ export class Life {
     this.breathe = this.breathe.bind(this);
     this.tick = this.tick.bind(this);
     this.fit = this.fit.bind(this);
+    this.touch = this.touch.bind(this);
+    this.screens.start(false, this.touch);
     this.listen();
     this.show();
   }
@@ -62,7 +60,7 @@ export class Life {
   }
 
   bar(share) {
-    $('progress').firstElementChild.style.transform = `scaleX(${share})`;
+    setBar($('progress'), share);
     $('progress').setAttribute('aria-valuenow', Math.round(share * 100));
   }
 
@@ -87,9 +85,8 @@ export class Life {
 
   /** Starts everything. `began` is when the page's code started. */
   async boot(began) {
-    const { stage, state, measured, play, game } = this;
+    const { stage, state, measured, play } = this;
     this.began = began;
-    for (const el of document.querySelectorAll('h1')) el.classList.toggle('long', game.title.length > 18);
     let done = 0;
     const step = async () => { this.bar(Math.min(1, ++done / play.parts)); await this.breathe(); };
     if (!stage.open()) { this.refuse(); return; }
@@ -114,8 +111,7 @@ export class Life {
     if (state.at === 'boot') {
       state.at = 'title';
       document.body.classList.remove('boot');
-      $('progress').hidden = true;
-      $('start').hidden = false;
+      this.screens.start(true, this.touch);
     }
     if (!this.heard) {
       this.heard = true;
@@ -125,7 +121,8 @@ export class Life {
   }
 
   refuse() {
-    openCard([h('h2', { textContent: "This phone can't draw this game" }), h('p', { textContent: 'Try another browser, such as Chrome, or a newer phone.' })], { label: "This phone can't draw this game" });
+    const head = "This phone can't draw this game";
+    this.cards.open((about) => cardScreen(about, { head, body: [note('Try another browser, such as Chrome, or a newer phone.')] }), { label: head });
   }
 
   // ---- From the title to the menu, into a game, and back ----
@@ -141,7 +138,7 @@ export class Life {
 
   toMenu() {
     const { state } = this;
-    closeCard();
+    this.cards.close();
     state.test = null;
     state.at = 'menu';
     state.paused = false;
@@ -158,7 +155,7 @@ export class Life {
     state.backed = false;
     this.fillScreen();
     this.guard();
-    closeCard();
+    this.cards.close();
     this.dark(true);
     return true;
   }
@@ -177,7 +174,7 @@ export class Life {
     $('hud').hidden = true;
   }
 
-  dark(on) { $('shade').className = on ? 'on' : ''; }
+  dark(on) { $('black').className = on ? 'on' : ''; }
 
   stop() {
     const { state, sound, menu } = this;
@@ -191,7 +188,7 @@ export class Life {
 
   resume() {
     const { state, sound } = this;
-    closeCard();
+    this.cards.close();
     if (state.at !== this.play.playing || !state.paused) return;
     sound.wake();
     sound.play('click');
@@ -247,18 +244,21 @@ export class Life {
 
   // ---- What the person and the phone do ----
 
+  /** The first touch. */
+  touch() {
+    const { state, sound } = this;
+    if (state.at !== 'title') return;
+    sound.wake();
+    sound.play('go2');
+    this.fillScreen();
+    this.play.touched();
+    $('title').hidden = true;
+    this.toMenu();
+  }
+
   listen() {
     const { state, sound, stage } = this;
-    addEventListener('keydown', (e) => { if (state.at === 'title' && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); $('start').click(); } });
-    $('start').addEventListener('click', () => {
-      if (state.at !== 'title') return;
-      sound.wake();
-      sound.play('go2');
-      this.fillScreen();
-      this.play.touched();
-      $('title').hidden = true;
-      this.toMenu();
-    });
+    addEventListener('keydown', (e) => { if (state.at === 'title' && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); this.touch(); } });
     // Browsers drop a click that comes right after a swipe, so lifting the finger counts too.
     for (const kind of ['pointerup', 'click']) $('pause').addEventListener(kind, () => { sound.play('click'); this.stop(); });
     addEventListener('keydown', (e) => { if (e.key === 'Escape' || e.key === 'p') this.stop(); });
@@ -349,7 +349,7 @@ export class Life {
       get ready() { return state.ready; },
       get at() { return state.paused ? 'paused' : state.at; },
       result: () => this.result(), resultLine: () => this.resultLine(),
-      hooks: { state, stage, quality, progress, sound, ...this.play.hooks },
+      hooks: { state, screens: this.screens, stage, quality, progress, sound, ...this.play.hooks },
     };
   }
 }

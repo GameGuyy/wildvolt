@@ -4,6 +4,7 @@
 import { clamp } from './gl.js';
 import { NOISES, RATE } from './noises.js';
 import { record } from './music.js';
+import { TAPS } from './taps.js';
 
 /** Lets a loop's pitch, loudness or filter change without a step. */
 export const glide = (now, param, value, time = 0.05) => param.setTargetAtTime(value, now, time);
@@ -13,7 +14,7 @@ export class Sound {
   constructor(game, settings, noises = {}) {
     this.game = game;
     this.settings = settings;
-    this.make = { ...NOISES, ...noises };
+    this.make = { ...NOISES, ...TAPS[game.style?.taps], ...noises };
     this.audio = null;
     this.noises = {}; // name: plain numbers until there is something to play them on
     this.buffers = {};

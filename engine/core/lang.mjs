@@ -121,7 +121,8 @@ export const shown = (token) => (token.type === 'string' || token.type === 'word
 /**
  * Reads one file into blocks: { type, name, line, values, lines }. Never goes deeper than a block in a block.
  * `language`: fields, { type: { key: rule } }; nameless, the types without a name; and example, a block as it is shown
- * to someone who wrote something else. A section with more than `key: value` lines extends it with `extras` and `own`.
+ * to someone who wrote something else. The fields may be a function of the block, when they depend on its name. `same`
+ * holds other words for a type: { place: 'look' }. A section with more than `key: value` lines extends it with `extras` and `own`.
  */
 export class Reader {
   constructor(tokens, report, language) {
@@ -165,8 +166,11 @@ export class Reader {
   /** For a section: the words that start something of its own inside a block. */
   ownWords() { return []; }
 
+  /** The word itself, or the one that it is another word for. */
+  meant(word, known = this.language.fields) { return !Object.hasOwn(known, word) && Object.hasOwn(this.language.same ?? {}, word) ? this.language.same[word] : word; }
+
   startsBlock() {
-    return this.now.type === 'word' && Object.hasOwn(this.language.fields, this.now.value) && !isMark(this.after, ':');
+    return this.now.type === 'word' && Object.hasOwn(this.language.fields, this.meant(this.now.value)) && !isMark(this.after, ':');
   }
 
   blocks() {
@@ -190,7 +194,8 @@ export class Reader {
   }
 
   block() {
-    const { value: type, line } = this.take();
+    const { value, line } = this.take();
+    const type = this.meant(value);
     const block = { type, name: '', line, values: {}, lines: {}, ...this.extras(type) };
     if (!this.language.nameless.includes(type)) {
       if (this.now.type === 'string' || this.now.type === 'word') block.name = this.take().value.trim();
@@ -239,6 +244,7 @@ export class Reader {
       if (isMark(key, '{')) this.at--;
       return this.skipLine();
     }
+    key.value = this.meant(key.value, fields);
     if (!Object.hasOwn(fields, key.value)) {
       this.report(key.line, `${quote(key.value)} is not known in ${title}. ${suggest(key.value, [...Object.keys(fields), ...this.ownWords(into)])}`);
       return this.skipLine();

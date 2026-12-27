@@ -65,13 +65,30 @@ export class Layout {
         break;
       }
     }
-    if (node.live || node.sample !== undefined) node.said = [look.caps ? String(node.text ?? '').toUpperCase() : String(node.text ?? '')]; // changes while it is seen
+    // A text that changes while it is seen has room for its sample, and shows what it says now.
+    if (node.sample !== undefined) {
+      const now = look.caps ? String(node.text ?? '').toUpperCase() : String(node.text ?? '');
+      const high = node.said.length;
+      node.said = lines === 1 ? [now] : this.breakUp(node, now, room, node.px);
+      while (node.said.length < high) node.said.push('');
+    }
     const wide = Math.max(0, ...(node.sample !== undefined ? [text] : node.said).map((line) => this.widthOf(node, line, node.px)));
     node.high = Math.round(node.px * (node.tight ? 0.92 : LINE));
     return [node.w ? node.w * this.unit : Math.min(room, Math.ceil(wide)), node.high * node.said.length];
   }
 
+  /** Lines that fit into `room`, about equally long, so that no word stands alone. */
   breakUp(node, text, room, px) {
+    let best = this.breakAt(node, text, room, px);
+    for (let less = room * 0.94; best.length > 1 && less > room * 0.4; less *= 0.94) {
+      const next = this.breakAt(node, text, less, px);
+      if (next.length > best.length || next.some((line) => this.widthOf(node, line, px) > less)) break;
+      best = next;
+    }
+    return best;
+  }
+
+  breakAt(node, text, room, px) {
     const out = [''];
     for (const word of text.split(' ')) {
       const longer = out.at(-1) ? `${out.at(-1)} ${word}` : word;
@@ -185,11 +202,29 @@ function family(part, parts, side) {
   return over.length || under.length ? { dir: 'col', gap: part.gap ?? GAP * 0.75, align, kids: [...over, row, ...under] } : row;
 }
 
+/** A tree in another size. */
+function scaled(node, k) {
+  if (k === 1) return node;
+  for (const key of ['w', 'h', 'gap', 'dx', 'dy']) if (node[key]) node[key] *= k;
+  if (node.pad) node.pad = sides(node.pad).map((v) => v * k);
+  if (node.text !== undefined) node.scale = (node.scale ?? 1) * k;
+  for (const kid of node.kids ?? []) if (kid) scaled(kid, k);
+  return node;
+}
+
+/** What a thumb that holds a part may touch: its corner of the screen, wide enough to find without looking. */
+export function reachOf([x, y, bw, bh], w, h) {
+  const tall = h > w;
+  const wide = Math.max(w * (tall ? 0.5 : 0.44), bw + SWIPE);
+  const top = Math.min(y - 8, h * (tall ? 0.45 : 0.32));
+  return [x + bw / 2 < w / 2 ? 0 : w - wide, top, wide, h - top];
+}
+
 const overlap = (a, b, gap = 0) => a[0] < b[0] + b[2] + gap && b[0] < a[0] + a[2] + gap && a[1] < b[1] + b[3] + gap && b[1] < a[1] + a[3] + gap;
 
 /**
- * Puts parts on a screen of `w` x `h`. A part is { name, place, size, node, make, held }: `make(size)` gives its tree for
- * a size, `held` parts are under a thumb all the time and are placed first, clear of the edges. `safe` is what a notch
+ * Puts parts on a screen of `w` x `h`. A part is { name, place, size, node, make, held }: `make()` gives its tree at
+ * the size M, `held` parts are under a thumb all the time and are placed first, clear of the edges. `safe` is what a notch
  * takes: [top, right, bottom, left].
  * Parts that share a place stand in a column; a group that would lie on another moves towards the middle, and when there
  * is no room, it gets smaller. Gives { parts, unit, clashes }; every part then has a `box`.
@@ -212,7 +247,7 @@ export function placeParts(layout, given, { w, h, safe = [0, 0, 0, 0] }) {
   const groups = new Map();
   for (const part of parts) if (typeof part.place === 'string') groups.set(part.place, [...(groups.get(part.place) ?? []), part]);
   // First what is held, then the corners, then the rest.
-  const rank = ([place, list]) => (list.some(({ held }) => held) ? 0 : list.some(({ first }) => first) ? 1 : colOf(place) !== 0.5 ? 2 : 3);
+  const rank = ([place, list]) => (list.some(({ last }) => last) ? 9 : list.some(({ held }) => held) ? 0 : list.some(({ first }) => first) ? 1 : colOf(place) !== 0.5 ? 2 : 3);
   const order = [...groups].sort((a, b) => rank(a) - rank(b));
   const done = [];
   const clashes = [];
@@ -223,7 +258,7 @@ export function placeParts(layout, given, { w, h, safe = [0, 0, 0, 0] }) {
     const held = list.some((part) => part.held);
     const [l, r] = held ? [Math.max(SWIPE, room.l), Math.max(SWIPE, room.r)] : [room.l, room.r];
     for (let tries = 0; ; tries++) {
-      for (const part of all) { part.node = part.make(SCALE[part.size], part.size); part.node.part = part.name; }
+      for (const part of all) { part.node = scaled(part.make(), SCALE[part.size]); part.node.part = part; }
       const trees = list.map((part) => family(part, parts, side));
       const tree = trees.length === 1 ? trees[0] : { dir: 'col', gap: GAP, align: side === 0 ? 'start' : side === 1 ? 'end' : 'center', kids: trees };
       const wide = list.some(({ wide: whole }) => whole);

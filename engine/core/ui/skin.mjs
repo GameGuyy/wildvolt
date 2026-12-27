@@ -122,7 +122,7 @@ const GLASS = {
   step(w, h, { p, u, style, on }) {
     return [{ d: shapeOf(style, w, h, { u }), fill: on ? p.accent : p.panel, alpha: on ? 1 : Math.max(p.see, 0.8) }, { d: poly([[0, 0], [w, 0], [w, 4 * u], [0, 4 * u]]), fill: on ? p.onAccent : p.ink, alpha: 0.35 }];
   },
-  spot: () => [],
+  spot: () => [], face: () => [],
 };
 
 const PAPER = {
@@ -168,6 +168,7 @@ const PAPER = {
     return [{ d: byHand([[-4 * u, h - 5 * u], [w * 0.5, h - 7 * u], [w + 6 * u, h - 6 * u], [w + 4 * u, h - 1 * u], [w * 0.45, h - 2 * u], [-3 * u, h]], 0.9 * u, 40 * u, seed), fill: p.accent, alpha: 0.95 }];
   },
   step: (w, h, how) => PAPER.sheet(w, h, { ...how, face: how.on ? how.p.accent : how.p.panel }),
+  face: () => [],
   /** A rubber stamp. */
   spot(w, h, { p, u, seed }) {
     const r = Math.min(w, h) / 2;
@@ -216,11 +217,10 @@ const METAL = {
     const { p, u, style, on } = how;
     const cap = Math.min(h, 13 * u);
     const body = poly([[4 * u, cap * 0.6], [w - 4 * u, cap * 0.6], [w - 4 * u, h], [4 * u, h]]);
-    return [{ d: body, fill: on ? down(h, [0, p.accent], [1, blend(p.accent, '#000000', 0.45)]) : down(h, [0, blend(p.panel, '#1d2633', 0.72)], [1, blend(p.panel, '#0a0e14', 0.9)]) }, ...moved4(METAL.plate(w, cap, { ...how, style: { ...style, corners: 'pill' }, alpha: 1 }))];
+    return [{ d: body, fill: on ? down(h, [0, p.accent], [1, blend(p.accent, '#000000', 0.45)]) : down(h, [0, blend(p.panel, '#1d2633', 0.72)], [1, blend(p.panel, '#0a0e14', 0.9)]) }, ...METAL.plate(w, cap, { ...how, style: { ...style, corners: 'pill' }, alpha: 1 })];
   },
-  spot: () => [],
+  spot: () => [], face: () => [],
 };
-const moved4 = (list) => list;
 const SURFACES = { glass: GLASS, paper: PAPER, metal: METAL };
 
 /**
@@ -236,6 +236,7 @@ export function inkOn(style, p, name, on = false) {
   const white = '#fffdf6';
   const over = (see) => [blend('#ffffff', p.panel, see), blend('#000000', p.panel, see)];
   if (name === 'main' || (on && ['pad', 'step', 'quiet'].includes(name))) return ['onAccent', style.surface === 'glass' ? [p.accent, blend(p.accent, '#ffffff', 0.12)] : [p.accent]];
+  if (name === 'face') return style.surface === 'metal' ? ['dark', ['#ffffff', '#dfe3e8']] : ['ink', [p.panel]];
   if (style.surface === 'metal') {
     if (name === 'pad' || name === 'step') return ['light', name === 'step' ? [blend(p.panel, '#1d2633', 0.72)] : [blend('#ffffff', '#0d1219', 0.66), '#0d1219']];
     return ['ink', [p.panel, blend(p.panel, '#1d2633', 0.2), blend(p.panel, '#ffffff', 0.8)]];

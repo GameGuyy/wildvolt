@@ -119,11 +119,11 @@ export class Painting {
     const { cover, width, pixels, scale } = this;
     const wide = width + 2;
     const flat = typeof fill === 'string' ? rgbOf(fill) : null;
-    const stops = flat ? null : fill.stops.map(([t, colour]) => [t, rgbOf(colour)]);
+    const stops = flat ? null : fill.stops.map(([t, colour, see = 1]) => [t, [...rgbOf(colour), see]]);
     const [x0, y0] = flat ? [0, 0] : this.at(...fill.from);
     const [x1, y1] = flat ? [0, 0] : this.at(...fill.to);
     const long = (x1 - x0) ** 2 + (y1 - y0) ** 2 || 1;
-    const tone = [0, 0, 0];
+    const tone = [0, 0, 0, 1];
     const clip = this.clip?.map((v) => v * scale);
     for (let y = Math.max(0, this.low); y < Math.min(this.height, this.high); y++) {
       let sum = 0;
@@ -142,10 +142,10 @@ export class Painting {
           while (k < stops.length - 1 && t > stops[k][0]) k++;
           const [[ta, ca], [tb, cb]] = [stops[k - 1], stops[k]];
           const f = Math.min(1, Math.max(0, (t - ta) / (tb - ta || 1)));
-          for (let c = 0; c < 3; c++) tone[c] = ca[c] + (cb[c] - ca[c]) * f;
+          for (let c = 0; c < 4; c++) tone[c] = ca[c] + (cb[c] - ca[c]) * f;
           colour = tone;
+          a *= tone[3];
         }
-        if (a > 1) a = 1;
         const o = (y * width + x) * 3;
         for (let c = 0; c < 3; c++) pixels[o + c] += (colour[c] - pixels[o + c]) * a;
       }

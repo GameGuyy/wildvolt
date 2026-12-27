@@ -4,7 +4,7 @@ import { findLines } from '../../../core/lang.mjs';
 import { blocksIn, compile } from '../rules/lang.mjs';
 import { findClosing } from './closing.mjs';
 
-const BLOCKS = ['game', 'look', 'car', 'track', 'race', 'music'];
+const BLOCKS = ['game', 'look', 'car', 'track', 'race', 'music', 'style', 'screen', 'place'];
 const PIECES = ['straight', 'turn', 'ramp', 'fork'];
 const WORDS = /\/\/[^\n]*|"([^"\n]*)"?|(\n)|([A-Za-z_]\w*)|[{}:]|[^\s\w"{}:/]+|\/|\d+/g;
 

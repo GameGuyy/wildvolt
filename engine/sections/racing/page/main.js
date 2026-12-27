@@ -10,14 +10,14 @@ import { Hud } from './hud.js';
 import { Menu } from './menu.js';
 import { Run } from './race.js';
 import { allStars, better, clean, emptyProgress, fromLine, noteRace, toLine } from './save.js';
-import { Life, openPage, tint } from '../../../core/page/life.js';
+import { Life, openPage } from '../../../core/page/life.js';
 import { createRace, fingerprint } from '../rules/sim.mjs';
 import { frameAt } from '../rules/track.mjs';
 
 const began = performance.now();
 const $ = (id) => document.getElementById(id);
 const page = openPage({ empty: emptyProgress, clean });
-const { game, gameId, progress } = page;
+const { game, gameId, progress, screens } = page;
 
 const canvas = $('view');
 canvas.setAttribute('aria-label', 'The race');
@@ -26,8 +26,8 @@ const camera = new Chase();
 const racers = new Racers(9);
 const quality = new Quality((navigator.deviceMemory ?? 4) <= 4 && matchMedia('(pointer: coarse)').matches ? 0.7 : 0.9);
 const sound = new RaceSound(game, progress.settings);
+const hud = new Hud(screens, game.screens?.playing.places);
 const input = new Input();
-const hud = new Hud();
 
 const app = {
   ...page, sound,
@@ -67,7 +67,7 @@ const life = new Life(page, { stage, camera, quality, sound, menu }, {
   advance(dt) { if (state.at === 'race' || state.at === 'end') run.advance(dt); else garage(dt); },
   quiet() { input.clear(); sound.drive(QUIET, true, 0, 0); },
   resumed() { input.clear(); },
-  resized() { input.spots = null; },
+  resized() { input.spots = null; hud.at = null; },
   async restore(step) {
     const { race, raceIndex } = state;
     await stage.prepare(step);
@@ -100,15 +100,14 @@ const goTo = (index) => life.enter(index, async () => {
     state.race = race;
     state.raceIndex = index;
     dress(game.races[index]);
-    menu.outline(race.track);
+    menu.outline(game.races[index].track, race.track);
   };
 });
 const seed = () => (run.driver ? 7 : 1 + Math.floor(Math.random() * 1e6));
 
 function dress(race) {
   const { glow } = game.looks[game.tracks.find((t) => t.name === race.track).look];
-  tint(glow);
-  hud.glow = glow;
+  screens.paint(glow);
 }
 
 // ---- The garage ----
@@ -156,12 +155,13 @@ let angle = 2.5; // the front of the car, and its side
 function garage(dt) {
   const { race } = state;
   const tall = innerHeight > innerWidth;
-  const low = innerHeight < 480 || tall;
   angle += dt * (progress.settings.calm ? 0.05 : 0.2);
   run.time += dt;
   racers.blend(race, 1, dt, camera.eye, stage.world.parts.tile, stage.air.night > 0.2 ? 1 : 0);
   const view = racers.shown[0];
-  camera.circle(view, angle, tall ? 7 : 7.4, tall ? 2 : 1.35, tall ? 0.86 : 0.36, dt, tall ? -1.6 : low ? -0.25 : 0.1, tall ? 0 : 0.1); // clear of the panels
+  // In the middle of what the panels leave free.
+  const [x, y] = screens.middle($('menu').hidden ? 'title' : 'menu');
+  camera.circle(view, angle, tall ? 7 : 7.4, tall ? 2 : 1.35, tall ? 0.86 : 0.36, dt, (tall ? 3.4 : 2.4) * (y - 0.5) - 0.15, 1 - x * 2);
   stage.effects.begin();
   groundCar(stage.effects, view, 0, stage.air);
   stage.effects.update(dt);
@@ -182,9 +182,10 @@ async function startRace(index, car) {
   const race = createRace(game, index, { seed: seed(), car });
   state.race = race;
   $('hud').hidden = false;
+  $('flash').hidden = false;
+  hud.begin(race, race.laps);
   input.clear();
   input.measure();
-  hud.begin(race, race.laps);
   run.begin(race, game, { teach: !state.test && allStars(progress, game) === 0, trial: Boolean(state.test) });
   if (app.toSay) { hud.hint(app.toSay, 5200); app.toSay = ''; }
   life.started();
@@ -204,7 +205,9 @@ function whenFinished(place, seconds) {
     if (state.paused || run.time - run.ended < 1.9) return;
     clearInterval(wait);
     life.ended();
-    menu.finish({ place, seconds, stars, better, unlocked, race, hasNext: state.raceIndex + 1 < game.races.length });
+    $('flash').hidden = true;
+    const podium = [...which.cars].sort((a, b) => a.place - b.place).slice(0, 3).map((car) => ({ name: car.car.name, me: car === which.cars[0] }));
+    menu.finish({ podium, place, seconds, stars, better, unlocked, race, hasNext: state.raceIndex + 1 < game.races.length });
   }, 100);
 }
 

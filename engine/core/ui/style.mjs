@@ -125,9 +125,9 @@ export function paletteOf(style, glow = '#35e0ff') {
 }
 
 /** What the person who wrote the style should know: lines of text. */
-export function styleNotes(style, glows) {
+export function styleNotes(style) {
   const notes = [];
-  const { see } = paletteOf(style, glows[0]);
+  const { see } = paletteOf(style);
   if (see > style.panel_see + 0.005) notes.push(`panel_see ${style.panel_see} would leave text on the panels hard to read over a bright game, so ${see} is used.`);
   return notes;
 }

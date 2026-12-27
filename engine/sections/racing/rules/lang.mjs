@@ -4,6 +4,8 @@ import {
   LOOK, MUSIC, Reader, colour, compileWith, fill, fillOrUsual, isMark, name, named, namedBlocks, number, onlyBlock, quote,
   readBlocks, scopeOf, shown, suggest, word, yesNo,
 } from '../../../core/lang.mjs';
+import { uiFields, uiOf } from '../../../core/ui/words.mjs';
+import { SCREENS, STYLES } from '../ui/styles.mjs';
 import { buildTrack } from './track.mjs';
 
 const LIMITS = { look: 20, car: 12, track: 16, race: 40, pieces: 200, boosts: 12 };
@@ -31,8 +33,9 @@ const FIELDS = {
   track: { look: name('look'), width: number(8, 30, 14), loop: yesNo(true) },
   race: { track: name('track'), laps: number(1, 10, 1, true), rivals: number(1, 7, 5, true), level: number(0, 1, 0.5) },
   music: MUSIC,
+  ...uiFields(STYLES, SCREENS),
 };
-const LANGUAGE = { fields: FIELDS, nameless: ['music'], example: 'car "Comet" { ... }' };
+const LANGUAGE = { fields: FIELDS, nameless: ['music', 'style'], same: { place: 'look' }, example: 'car "Comet" { ... }' };
 const PLURAL = { look: 'looks', car: 'cars', track: 'tracks', race: 'races' };
 
 const climb = number(-80, 80, 0);
@@ -210,6 +213,7 @@ function assemble(blocks, reportIn, fine) {
     tracks: made.track.map(({ value }) => value),
     races: made.race.map(({ value }) => value),
     music: fillOrUsual(musicBlock, FIELDS.music, (line, text) => reportIn(musicBlock.file, line, text)),
+    ...uiOf(blocks, STYLES, SCREENS, reportIn),
   };
   if (fine()) {
     for (const { block, value } of made.track) {

@@ -124,13 +124,16 @@ export async function buildLetters() {
   const list = JSON.parse(await read(new URL('letters.json', FOLDER)));
   const fonts = {};
   const texts = new Map();
+  const sources = {};
   for (const [name, { font, weight, ...how }] of Object.entries(list)) {
     const folder = new URL(`${font}/`, PACKAGES);
     fonts[name] = packFont(readFont(await readFile(new URL(`files/${font}-latin-${weight}-normal.woff`, folder)), how));
+    const [notice] = (await read(new URL('LICENSE', folder))).match(/Copyright(?: \(c\))?[^\n(]*/i);
+    sources[name] = `${font.replace(/(^|-)(.)/g, (_, dash, first) => (dash && ' ') + first.toUpperCase())}, ${notice.trim()}`;
     texts.set(font, [...texts.get(font) ?? [], name]);
   }
   await mkdir(DIST, { recursive: true });
-  const module = `// Made by build.mjs from the fonts in engine/letters.\nexport const packed = ${JSON.stringify(fonts)};\n`;
+  const module = `// Made by build.mjs from the fonts in engine/letters.\nexport const packed = ${JSON.stringify(fonts)};\n/** The font that each comes from, and who made it. */\nexport const sources = ${JSON.stringify(sources)};\n`;
   await writeFile(new URL('letters.mjs', DIST), module);
   const licences = await Promise.all([...texts].map(async ([font, names]) => `==== ${font}, used for ${names.join(' and ')} ====\n\n${(await read(new URL(`${font}/LICENSE`, PACKAGES))).trim()}\n`));
   await writeFile(new URL('LICENSES.txt', FOLDER), `The letters that Wildvolt builds into games come from these fonts. All are under the SIL Open Font License 1.1.\nEach is changed: only some signs are kept, and they may lean. In a game they carry names of our own.\n\n${licences.join('\n\n')}`);

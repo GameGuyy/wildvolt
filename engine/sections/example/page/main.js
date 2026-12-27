@@ -1,7 +1,7 @@
 // Starts an example game and moves between the menu, a level and the cards.
+import { button, cardScreen, pair, say } from '../../../core/ui/parts.mjs';
 import { Camera } from '../../../core/page/camera.js';
-import { h, openCard } from '../../../core/page/cards.js';
-import { Life, openPage, tint } from '../../../core/page/life.js';
+import { Life, openPage } from '../../../core/page/life.js';
 import { Menus } from '../../../core/page/menus.js';
 import { Quality } from '../../../core/page/quality.js';
 import { Sound } from '../../../core/page/sound.js';
@@ -98,7 +98,7 @@ const { state } = life;
 const goTo = () => life.enter(index, async () => {
   const { look: name } = game.levels[index];
   await stage.enter(name);
-  return () => tint(game.looks[name].glow);
+  return () => page.screens.paint(game.looks[name].glow);
 });
 
 /** Puts the eye and the lantern where they are now. */
@@ -138,13 +138,11 @@ function play(dt) {
   life.save();
   life.ended();
   sound.setMusic('end');
-  openCard([
-    h('h2', { textContent: won ? 'Lit' : 'Still dark' }),
-    h('p', { textContent: `${round.lit} of ${round.level.need} lights` }),
-    h('div', { class: 'do' },
-      h('button', { type: 'button', textContent: 'Menu', onclick: () => life.toMenu() }),
-      h('button', { type: 'button', class: 'main', textContent: 'Play again', onclick: () => start() })),
-  ], { label: won ? 'Lit' : 'Still dark' });
+  const head = won ? 'Lit' : 'Still dark';
+  const words = `${round.lit} of ${round.level.need} lights`;
+  page.cards.open((about) => cardScreen(about, { head, body: [say(words)], buttons: [pair(button('home', 'Menu'), button('again', 'Play again', { skin: 'main', h: 48 }))] }), {
+    name: 'finish', label: head, press: { home: () => life.toMenu(), again: () => start() },
+  });
 }
 
 $('hud').addEventListener('pointerdown', (e) => { if (!e.target.closest('#pause')) touched = true; });

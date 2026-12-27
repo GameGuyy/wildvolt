@@ -6,23 +6,18 @@
 <meta name="theme-color" content="#0b0d14">
 <meta name="mobile-web-app-capable" content="yes">
 <title>__PK_TITLE__</title>
-<style>/*CSS*/</style>
+<style>__PK_LETTERS__/*CSS*/</style>
 </head>
 <body class="boot">
 <canvas id="view" aria-label="The game"></canvas>
 
 <main id="ui">
-  <section id="title" class="screen">
-    <h1>__PK_TITLE__</h1>
-    <div id="progress" role="progressbar" aria-label="Getting ready" aria-valuemin="0" aria-valuemax="100"><i></i></div>
-    <button id="start" type="button" hidden>Touch to start</button>
-    <noscript>This game needs JavaScript.</noscript>
-  </section>
+  <section id="title"><noscript>This game needs JavaScript.</noscript></section>
 
 <!--SCREENS-->
-  <section id="cards" hidden></section>
+  <section id="cards" role="dialog" aria-modal="true" hidden></section>
 </main>
-<div id="shade" aria-hidden="true"></div>
+<div id="black" aria-hidden="true"></div>
 
 <script type="application/json" id="game">__PK_GAME__</script>
 <script>/*SCRIPT*/</script>
