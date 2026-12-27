@@ -5,7 +5,8 @@ import { test } from 'node:test';
 import section from '../../../dist/racing.section.mjs';
 import { compile } from '../rules/lang.mjs';
 import { placeScreen } from '../../../core/kit/screens.mjs';
-import { buildersOf } from '../kit/screens.mjs';
+import { buildersOf, judgeScreens } from '../kit/screens.mjs';
+import { makeFinder } from '../kit/source.mjs';
 import { carPicture } from '../kit/scene.mjs';
 import { SCREENS, STYLES } from '../ui/styles.mjs';
 import { finishScreen } from '../ui/finish.mjs';
@@ -302,4 +303,24 @@ test('a size that the author asked for is named when its text does not fit', () 
   const text = 'style { base: chrome }\nwords { race: "WWWWWWWW" }\nscreen menu {\n  race: L\n}';
   const { findings } = section.screens(made(text).game, withLines(text));
   for (const one of findings) assert.doesNotMatch(one.text, /add a (line|block)/);
+});
+
+test('a large speed never touches the car: it goes above it, at every size, or gets smaller with a warning', () => {
+  for (const base of Object.keys(STYLES)) {
+    for (const lines of ['speed: L', 'speed: bottom L']) {
+      const { game } = compile(withLines(`style { base: ${base} }\nscreen playing { ${lines} }`));
+      for (const [w, h] of [[568, 320], [667, 320], [667, 375], [800, 360], [915, 412], [1024, 768], [1280, 720]]) {
+        const { box: [x, y, wide, high] } = placeScreen(game, 'playing', buildersOf(game).playing, [w, h]).placed.parts.find(({ name }) => name === 'speed');
+        // The wheels come down to 0.77 of the height.
+        assert.ok(x > w * 0.58 || x + wide < w * 0.42 || y >= h * 0.77 || y + high <= h * 0.5, `${base} ${lines} ${w}x${h}: ${[x, y, wide, high].map(Math.round)}`);
+      }
+    }
+  }
+  const told = (text) => { const all = withLines(text); return judgeScreens(compile(all).game, makeFinder(all)).findings; };
+  assert.deepEqual(told('screen playing { speed: L }'), []);
+  const none = told('style { base: chrome }\nscreen playing {\n  speed: bottom L\n}').find(({ text }) => /touch the player's car/.test(text));
+  assert.equal(none?.level, 'WARN');
+  assert.match(none.text, /speed is L, which would touch the player's car, and there is only room for M when .* Give speed the size M, or another place -> "[^"]+" line \d+$/);
+  // Beside the car it gets smaller for want of room, which is only a note.
+  assert.equal(told('style { base: chrome }\nscreen playing { speed: L }').find(({ text }) => /touch the player's car/.test(text)), undefined);
 });

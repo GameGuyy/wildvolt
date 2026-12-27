@@ -167,7 +167,10 @@ export function screenFindings({ name, about, keep, placed }) {
   for (const part of placed.parts) {
     const key = keyOf(part);
     const [bx, by, bw, bh] = part.box;
-    if ((part.asked || part.from) && part.wants && part.size !== part.wants) say(part.name, key, `${list([part.name])} is ${part.wants} but there is only room for ${part.size} when ${held}`, { note: true });
+    if ((part.asked || part.from) && part.wants && part.size !== part.wants) {
+      say(part.name, key, part.off ? `${list([part.name])} is ${part.wants}, which would touch ${keep.what}, and there is only room for ${part.size} when ${held}. ${advice(part)}`
+        : `${list([part.name])} is ${part.wants} but there is only room for ${part.size} when ${held}`, { note: !part.off });
+    }
     if (part.way && part.asked) say(part.name, key, `${list([part.name])} makes way for ${list([part.way])}, which a thumb holds in the same corner`, { note: true, once: `way ${part.name}` });
     if (part.held && (bx < SWIPE - 1 || bx + bw > w - SWIPE + 1)) say(part.name, key, `${list([part.name])} is so near the edge that a swipe would leave the game`);
     if (bx < -1 || by < -1 || bx + bw > w + 1 || by + bh > h + 1) say(part.name, key, `${list([part.name])} is cut off by the edge of the screen when ${held}`);

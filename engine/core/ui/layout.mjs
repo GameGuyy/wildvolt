@@ -266,7 +266,8 @@ function homeOf(part, parts, given) {
  * Puts parts on a screen of `w` x `h`. A part is { name, place, size, node, make, held }: `make()` gives its tree at
  * the size M, `held` parts are under a thumb all the time and are placed first, clear of the edges. `safe` is what a notch
  * takes: [top, right, bottom, left]. `keep`: { box: [x, y, w, h] in parts of the screen }, what the player must see: parts
- * stay off it as long as there is another way. `also` is a second name of a part, for others to hang on.
+ * stay off it as long as there is another way, and those of the size L off its `whole` box, if it has one (`off`: it got
+ * smaller because of that). `also` is a second name of a part, for others to hang on.
  * Parts that share a place stand in a column, but what is held has its corner for itself, and others there make way
  * (`way`: for which part); `scales` when a part makes its own tree for a size, from `make(size)`; a group that would lie on another moves towards the middle, and when there
  * is no room, it gets smaller. Gives { parts, unit, clashes }; every part then has a `box`.
@@ -292,12 +293,13 @@ export function placeParts(layout, given, { w, h, safe = [0, 0, 0, 0], keep = nu
   // First what is held, then the corners, then the rest.
   const rank = ([place, list]) => (list.some(({ last }) => last) ? 9 : list.some(({ held }) => held) ? 0 : list.some(({ first }) => first) ? 1 : colOf(place) !== 0.5 ? 2 : 3);
   const order = [...groups].sort((a, b) => rank(a) - rank(b));
-  const done = keep ? [{ box: keep.box.map((v, i) => v * (i % 2 ? h : w)), names: [], keep: true }] : [];
+  const inPoints = (box) => box?.map((v, i) => v * (i % 2 ? h : w));
+  const done = keep ? [{ box: inPoints(keep.box), whole: inPoints(keep.whole), names: [], keep: true }] : [];
   const clashes = [];
   const members = (list) => list.flatMap((part) => [part, ...members(parts.filter(({ place }) => typeof place === 'object' && Object.values(place)[0] === part.name))]);
   for (const [key, list] of order) {
     const place = key.replace('+', '');
-    let around = done;
+    let open = done;
     const [side, level] = [colOf(place), rowOf(place)];
     const all = members(list);
     const held = list.some((part) => part.held);
@@ -311,6 +313,8 @@ export function placeParts(layout, given, { w, h, safe = [0, 0, 0, 0], keep = nu
       const box = [side === 0 ? l : side === 1 ? w - r - tw : l + (w - l - r - tw) / 2, level === 0 ? room.t : level === 1 ? h - room.b - th : room.t + (h - room.t - room.b - th) / 2, tw, th];
       // Out of the way of what is there already: away from its own edge, and in the middle row whichever way is shorter.
       const start = box[1];
+      const large = !held && all.some(({ size }) => size === 'L');
+      const around = open.map((one) => (large && one.whole ? { ...one, box: one.whole } : one));
       const clear = (up) => {
         box[1] = start;
         for (let i = 0; i < around.length; i++) {
@@ -328,7 +332,7 @@ export function placeParts(layout, given, { w, h, safe = [0, 0, 0, 0], keep = nu
       const smaller = all.filter((part) => part.size !== 'S' && !part.fixed);
       if (!fits && smaller.length && tries < 8) {
         const largest = smaller.sort((a, b) => 'SML'.indexOf(b.size) - 'SML'.indexOf(a.size))[0].size;
-        for (const part of all) if (part.size === largest && !part.fixed) { part.shrunk ??= part.size; part.size = SMALLER[part.size]; }
+        for (const part of all) if (part.size === largest && !part.fixed) { part.shrunk ??= part.size; part.off ||= large && around.some((one) => one.whole && box[0] < one.box[0] + one.box[2] && box[0] + tw > one.box[0]); part.size = SMALLER[part.size]; }
         continue;
       }
       // Two that are held share the width: where the second has no room at all, the first gets smaller too.
@@ -338,7 +342,7 @@ export function placeParts(layout, given, { w, h, safe = [0, 0, 0, 0], keep = nu
         return placeParts(layout, given.map((part) => (less.has(part.name) ? { ...part, size: less.get(part.name) } : part)), { w, h, safe, keep });
       }
       if (!fits && around.some((one) => one.keep)) { // there is no room beside it: then over it
-        around = done.filter((one) => !one.keep);
+        open = done.filter((one) => !one.keep);
         for (const part of all) if (part.shrunk) { part.size = part.shrunk; part.shrunk = undefined; }
         tries = -1;
         continue;

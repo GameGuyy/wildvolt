@@ -8,11 +8,14 @@ import { speedIn } from './text.mjs';
 
 /** Where the player's own car is while racing, in parts of the screen. Nothing may cover it. */
 const CAR = { wide: [0.42, 0.5, 0.16, 0.2], tall: [0.3, 0.53, 0.4, 0.17] };
+/** Sideways its wheels come down so far. A number of the usual size may stand close to them, a large one would lie on them. */
+const WHEELS = 0.77;
 
 /** The same for a camera that stands closer or further away: it grows upwards, so that the buttons stay as they are. */
 function carBox({ tall, near = 1 }) {
   const [x, y, w, h] = CAR[tall ? 'tall' : 'wide'];
-  return [x - (w * (near - 1)) / 2, y - h * (near - 1), w * near, h * near];
+  const box = [x - (w * (near - 1)) / 2, y - h * (near - 1), w * near, h * near];
+  return { box, whole: tall ? null : [...box.slice(0, 3), WHEELS - box[1]] };
 }
 
 const live = (id, text, type, sample, more = {}) => say(text, type, { id, sample, live: true, tight: true, ...more });
@@ -132,7 +135,7 @@ export function playingScreen(ctx, now, places = {}) {
   ].map((part) => ({ ...part, place: usual[part.name] }));
   return {
     shade: surface === 'glass' ? { way: 'down', stops: [[0, 0.55], [tall ? 0.24 : 0.34, 0], [1, 0]] } : null,
-    keep: { what: 'the player\'s car', box: carBox(ctx) },
+    keep: { what: 'the player\'s car', ...carBox(ctx) },
     parts: [...placedAs(all, places), { name: 'hint', place: 'top', last: true, make: () => hintOf(now.hint, words, style, tall) }],
   };
 }
