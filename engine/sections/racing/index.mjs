@@ -102,7 +102,7 @@ function pictures(game, results, files, part) {
 
 export default {
   kind: 'racing',
-  about: '3D arcade racing: cars, ramps, drifts, nitro, shortcuts, knockouts, rivals, stars and a garage',
+  about: '3D arcade racing: cars, ramps, drifts, nitro, shortcuts, knockouts, rivals, coins, upgrades, goals, stars and a garage',
   guide,
   words: { name: 'Neon Coast', file: 'tracks.wv', topic: 'ramps', tested: 'The races are done now', part: 'one track' },
   starter,

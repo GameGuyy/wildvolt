@@ -326,3 +326,12 @@ test('a file with rewards and rivals can be checked before the others are there'
     `${SMALL}\nrewards { on: yes }\nrival "Rex" { car: "Other" }`]) assert.deepEqual(alone(text), [], text);
   assert.equal(alone('rewards { pay: 7 }').length, 1);
 });
+
+test('the wish for a bike game with an angry rival and lots of coins can be written as the guide says', () => {
+  const { game: made, problems: none } = compileOne(`${SMALL.replace('body: wedge', 'body: buggy').replace('level: 0.3', 'level: 0.3, paint: gold')}
+rewards { on: yes, coins: many }
+rival "Rex" { mood: angry }`);
+  assert.deepEqual(none, []);
+  assert.deepEqual([made.rewards.coins, made.rivals[0].mood, made.paints[0].name], ['many', 'angry', 'gold']);
+  assert.match(made.rivals[0].says, /!$/, 'hard words of its own');
+});

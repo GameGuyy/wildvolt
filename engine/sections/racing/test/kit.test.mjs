@@ -14,6 +14,8 @@ import { playtest } from '../kit/playtest.mjs';
 import { piecesOf } from '../kit/road.mjs';
 import { compileAll, makeFinder, mistakesIn } from '../kit/source.mjs';
 import { starter } from '../kit/starter.mjs';
+import { MOODS } from '../rules/cast.mjs';
+import { GOALS, PAINTS } from '../rules/plan.mjs';
 
 const ROOT = fileURLToPath(new URL('../../../', import.meta.url));
 const OFFLINE = new URL('../../../core/test/offline.mjs', import.meta.url).href;
@@ -127,7 +129,7 @@ describe('texts', () => {
   });
 
   test('the guide names every word of the language', () => {
-    for (const word of ['wedge', 'coupe', 'muscle', 'rally', 'hyper', 'buggy', 'palms', 'pines', 'towers', 'neon', 'rocks', 'stands', 'cranes', 'arches', 'tunnel', 'bridge', 'fields', 'driving', 'fierce', 'dust', 'fork', 'ramp', 'bank', 'climb', 'spoiler', 'stripe', 'tempo', 'start_car']) {
+    for (const word of ['wedge', 'coupe', 'muscle', 'rally', 'hyper', 'buggy', 'palms', 'pines', 'towers', 'neon', 'rocks', 'stands', 'cranes', 'arches', 'tunnel', 'bridge', 'fields', 'driving', 'fierce', 'dust', 'fork', 'ramp', 'bank', 'climb', 'spoiler', 'stripe', 'tempo', 'start_car', 'rewards', 'rival', 'few', 'normal', 'many', 'main', 'says', 'says_won', 'says_lost', ...Object.keys(MOODS), ...GOALS, ...Object.keys(PAINTS)]) {
       assert.match(GUIDE, new RegExp(`\\b${word}\\b`));
     }
   });

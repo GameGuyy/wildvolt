@@ -1,6 +1,6 @@
 # Wildvolt racing guide
 
-This makes a 3D arcade racing game for phones: up to 12 cars, 16 tracks and 40 races, with ramps, drifts, nitro, shortcuts, knockouts, rivals, a garage, stars, music, sound and saves. You write what is special: the places, roads, cars and races. The engine brings the driving, drawing, menus and rivals.
+This makes a 3D arcade racing game for phones: up to 12 cars, 16 tracks and 40 races, with ramps, drifts, nitro, shortcuts, knockouts, rivals with moods, coins, upgrades, goals, a second round, a garage, stars, music, sound and saves. You write what is special: the places, roads, cars, races and rivals. The engine brings the driving, drawing, menus, pay and prices.
 
 If this text is cut short where you read it, save it and read it in parts: `node wildvolt.mjs guide racing > guide.txt`.
 
@@ -169,7 +169,55 @@ race "First Light" { track: "Ring", laps: 3, rivals: 5, level: 0.2 }
 ```
 
 - `track` is needed. `laps`: 1 to 10 (1 on a sprint). `rivals`: 1 to 7.
-- `level`: 0 to 1, how good the rivals are. Their cars are matched to the player's.
+- `level`: 0 to 1, how good and how fast the rivals are. The kit works out their speed for each race.
+- `goal` and `paint`: see below.
+
+### Rewards, goals and rivals
+
+```wv
+rewards { on: yes, coins: normal }
+
+rival "Vex" { car: "Tern", colour: #ff2e63, mood: angry, says: "Stay out of my way!", says_won: "Too slow!", says_lost: "This is not over!" }
+
+car "Tern" { stars: 0 }
+look plain { time: day }
+track "Ring" { look: plain
+  straight 300
+  turn right 180 radius 90
+  straight 300
+  turn right 180 radius 90
+}
+race "First Light" { track: "Ring", level: 0.2, goal: perfect_nitro, paint: gold }
+```
+
+**`rewards`** makes players come back. With `on: yes`:
+- Every finished race pays coins: 500, 375, 300 by place, 250 behind that. Clean drifts and perfect nitros add up to 100.
+- Coins buy steps of engine, tyres and nitro: three each, for 250, 600 and 1200. They belong to the player and work in every car. Cars still open by stars.
+- Each race has a goal. The first time it is met it pays 100 and wins a new paint.
+- After the last race a second round opens: the same races, faster rivals, harder goals, pay times 1.5.
+- `coins`: few, normal, many. Pay and prices move together, so the game keeps its pace. There are no numbers to set: with other ones all is bought after one race, or nothing ever.
+- `on: no`, or no block: no coins, upgrades, goals or second round, only stars.
+
+**A race** may name its `goal`: no_walls, shortcuts (every one, in each lap), perfect_nitro (several), time (under so many seconds), long_drift. The kit sets the numbers so that a good player can do it, and picks a goal that fits where you name none. `paint` is what the goal wins: lime, violet, coral, sky, black, gold, matt, chrome, or a colour such as `#d9a520`.
+
+**`rival`** is a person to beat, with or without `rewards`. All of it may be left out; the kit has names, cars and words for the rest.
+- `mood`: calm, friendly, proud, sly (takes shortcuts), angry (brave, pushes, hard words).
+- `says` before a race, `says_won` when the rival wins, `says_lost` when the player does. At most 40 letters; longer ones are cut.
+- The first rival is the main one, or the one with `main: yes`: comes back in every third race, the last one and all of the second round, and saves nitro for the last straight. At most 8 rivals.
+
+## What people ask for
+
+| Wish | Change |
+|---|---|
+| Give more coins, lots of coins | `coins: many` |
+| Coins are too easy | `coins: few` |
+| Make cars cheaper | lower `stars` of the cars. Cars cost no coins |
+| No money in my game | `rewards { on: no }` |
+| The rival should be angry | `mood: angry` in the `rival` block |
+| The last race is too hard | lower its `level` by 0.1 to 0.2 |
+| It is too easy | raise `level`, or more `rivals` |
+| Add gold paint | `paint: gold` in a race: its goal wins it |
+| Make a race game with my bike, rival is angry, give lots of coins | tell the person that there are no bikes yet; `body: buggy` in their colours, `mood: angry`, `coins: many` |
 
 ## What makes it good
 
@@ -197,18 +245,20 @@ Give each car one thing it is best at and one weakness, another `body`, and a pa
 | Role | speed | pull | grip | drift | nitro | stars |
 |---|---|---|---|---|---|---|
 | Friendly start car | 290 | 0.55 | 0.6 | 0.55 | 0.5 | 0 |
-| Quick off the line, holds bends | 298 | 0.8 | 0.8 | 0.65 | 0.45 | 3 |
+| Quick off the line, holds bends | 298 | 0.8 | 0.8 | 0.65 | 0.45 | 2 |
 | Drifter, wild in bends | 315 | 0.7 | 0.4 | 0.95 | 0.6 | 6 |
 | Jumper with strong nitro | 318 | 0.95 | 0.65 | 0.7 | 0.8 | 10 |
-| The dream car | 350 | 0.85 | 0.8 | 0.65 | 0.9 | 15 |
+| The dream car | 350 | 0.85 | 0.8 | 0.65 | 0.9 | 14 |
 
-The last car should open with two or three races left to enjoy it. With 8 races there are 24 stars.
+The last car should open before the last race for somebody who always comes second: at most 2 stars for each race before it, so 14 with 8 races. `play` fails a later one.
+
+There are cars only: no bikes, trucks or boats. The nearest to a bike is `body: buggy`; to a truck `body: buggy, height: high`. Say so to the person.
 
 ### Difficulty that grows
 
-- First race: `level: 0.2`, 4 or 5 rivals, the widest and gentlest track. A beginner should come in the first three.
+- First race: under 60 seconds, so one lap, `level: 0.2`, 4 or 5 rivals, the widest and gentlest track. A beginner should come in the first three, and buy the first upgrade right after it.
 - Then raise `level` by about 0.1 a race, up to 0.85 or 0.9 in the last. Use each track twice: later with more laps, more rivals and a higher level.
-- Rivals adjust to the car the player drives, so a faster car helps, but does not make the late races a walk. In `play`, the careful driver should win nearly always, the average one most early races and fewer late ones, and the hurried one rarely after the start.
+- Rivals stay near the speed the player brings, so a faster car or engine helps, but does not make the late races a walk. In `play`, the careful driver should win nearly always, the average one most early races and fewer late ones, and the hurried one rarely after the start.
 
 ### Names and feeling
 
@@ -218,6 +268,7 @@ Short names that make a picture: "Salt Shaker", "White Out". One mood for the wh
 
 - **FAIL** must be fixed: a race that cannot be finished or won. **WARN** makes the game worse. Both end with `->` and a change.
 - "Wins: careful 5/5, average 4/5, hurried 1/5" counts races won out of races driven. All three at 5/5 is too easy.
+- **Two tables** follow in a game with rewards: a player who is always second, and one who wins everything. Each line is a race: car, steps of engine-tyres-nitro, speed of the rivals beside the player's, goal, coins, what is bought, and the places of the test drivers with just that. It fails a race that cannot be won with what the player has by then, one from the third on that is won without drift and nitro, and a last car that comes too late.
 - Drifts and nitro near 0 mean too few real bends. Many crashes mean a bend that surprises: see its line.
 - `drive.png`: is the road easy to read? Does each place look like itself? Is there something to see on both sides? `maps.png`: does each track have its own shape, with ramps on straights? `cars.png`: can you tell the cars apart at once?
 
@@ -229,6 +280,6 @@ The races are real: the same rules and physics as in the finished game, driven b
 
 - This section makes racing games only, and `ship` makes a web file only: no app store file.
 - You cannot add rules, controls, screens, models, pictures or sounds of your own yet. If the person asks for one, say so.
-- No online play, no money, no advertising. Progress is saved in the browser that plays the game.
-- At most 40 files of 200 KB, 12 cars, 16 tracks, 20 looks, 40 races. A name has at most 40 letters.
+- No online play, no real money, no advertising, no waiting times, no boxes with chance. Progress is saved in the browser that plays the game.
+- At most 40 files of 200 KB, 12 cars, 16 tracks, 20 looks, 40 races, 8 rivals. A name has at most 40 letters.
 - A track has at most 200 pieces and 12 km. A piece has at most 12 boosts. The smallest radius of a bend is half the width of the road and 8 m more: 16 on a road of 16. A race over 300 seconds is not tested, and `play` fails it.

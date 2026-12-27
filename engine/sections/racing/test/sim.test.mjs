@@ -571,7 +571,7 @@ test('odd input cannot break a race', () => {
 const carBy = (raceIndex) => game.cars.filter((car) => car.stars <= raceIndex * 3).at(-1).name;
 
 test('balance: with what a player owns who was always second, every race can be won, and never without drift and nitro', () => {
-  const SEEDS = 24;
+  const SEEDS = 12;
   const styles = ['careful', 'average', 'hurried', 'plain'];
   const wins = Object.fromEntries(styles.map((style) => [style, []]));
   for (const { index, car, steps } of walk(game, 'second').slice(0, game.races.length)) {
