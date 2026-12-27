@@ -84,7 +84,7 @@ export const paintSpot = ({ colour, finish }, size, edge) => ({ kind: 'drawing',
 const dropOf = (paint, size, edge) => { const spot = paintSpot(paint, size, edge); return { ...spot, shapes: (w) => spot.shapes(w).map((one, i, all) => (one.d === all[0].d ? { ...one, d: ['M', w * 0.5, w * 0.03, 'Q', w * 0.86, w * 0.44, w * 0.86, w * 0.62, 'Q', w * 0.86, w * 0.97, w * 0.5, w * 0.97, 'Q', w * 0.14, w * 0.97, w * 0.14, w * 0.62, 'Q', w * 0.14, w * 0.44, w * 0.5, w * 0.03, 'Z'] } : { ...one, d: bow(w * 0.5, w * 0.62, w * 0.22, 3.4, 4.7) })) }; };
 
 /** The smallest text. On metal `small` is in capitals, and these are sentences. */
-const tiny = (text, more) => say(text, 'note', { scale: 0.93, least: 0.9, ...more });
+export const tiny = (text, more) => say(text, 'note', { scale: 0.93, least: 0.9, ...more });
 
 const FLAG = [['M', 6, 21, 'L', 6, 4], poly([[6, 4], [19, 4], [15.5, 8.5], [19, 13], [6, 13]])];
 const TICK = [['M', 4, 13, 'L', 10, 19, 'L', 21, 5]];

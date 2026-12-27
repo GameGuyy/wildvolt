@@ -35,6 +35,12 @@ export const NOISES = {
   '[coins:on': 0,
   coin: () => make(0.22, (t) => bell(t, 1760, 16) * 0.2 + (t > 0.035 ? bell(t - 0.035, 2637, 18) * 0.22 : 0)),
   buy: () => { const f = dull(); return make(0.8, (t, k, n) => f(n, 0.5) * 0.7 * fall(t, 30) + Math.sin(TAU * (130 - 60 * k) * t) * 0.5 * fall(t, 12) + [523, 784, 1047].reduce((sum, pitch, i) => (t > 0.05 + i * 0.07 ? sum + bell(t - 0.05 - i * 0.07, pitch, 6) * 0.2 : sum), 0)); },
+  /** Horns: three short notes and a long one. */
+  fanfare: () => make(1.7, (t) => [[0, 392], [0.13, 523], [0.26, 659], [0.39, 784]].reduce((sum, [from, pitch], i) => {
+    const at = t - from;
+    if (at < 0) return sum;
+    return sum + [1, 2, 3, 4].reduce((y, n) => y + (Math.sin(TAU * pitch * n * at) / n), 0) * 0.13 * Math.min(1, at * 60) * fall(at, i < 3 ? 9 : 2.2);
+  }, 0)),
   ']coins:on': 0,
   thunder: () => { const f = dull(); return make(2.6, (t, k, n) => f(n, 0.035) * 3.4 * Math.sin(Math.PI * Math.min(1, k * 5)) * fall(t, 1.4) + f(n, 0.03) * 2 * fall(t, 1.2)); },
   crowd: () => {

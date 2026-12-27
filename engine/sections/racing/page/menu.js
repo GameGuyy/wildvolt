@@ -89,14 +89,16 @@ export class Menu extends Menus {
 
   // ---- After a race ----
 
-  finish({ place, seconds, stars, better, unlocked, race, hasNext, podium }) {
+  finish({ place, seconds, stars, better, unlocked, race, hasNext, podium, pay }) {
     const { app, texts } = this;
     const news = [...(better.faster ? [texts.new_best] : []), ...unlocked.map((car) => written(texts.new_car, { car: car.name }))];
-    app.cards.open((about) => finishScreen(about, { place, seconds, stars, race: race.name, news, hasNext, podium }), { name: 'finish', label: written(texts.came, { place: placeText(texts, place) }), press: {
+    app.cards.open((about) => finishScreen(about, { place, seconds, stars, race: race.name, news, hasNext, podium, pay }, app.game.screens.finish.places), { name: 'finish', label: written(texts.came, { place: placeText(texts, place) }), press: {
       home: () => { app.sound.play('back'); app.toMenu(); },
       again: () => { app.sound.play('go2'); app.again(); },
       next: () => { app.sound.play('go2'); app.nextRace(); },
+      ...app.rewards?.press,
     } });
+    if (pay) app.rewards.count();
     for (let i = 0; i < stars; i++) setTimeout(() => app.sound.play('star', 0.8, 1 + i * 0.12), (BUILD.star + i * BUILD.each) * 1000 + 60);
   }
 }

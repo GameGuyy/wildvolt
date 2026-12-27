@@ -1,5 +1,6 @@
 // The screen after a race. It builds up: the place slams in, the stars follow one by one, and the buttons come last.
 import { button, col, pair, row, say, shade, stars, tiltOf } from '../../../core/ui/parts.mjs';
+import { payScreen } from './payday.mjs';
 import { clockText, placeText } from './text.mjs';
 
 /** Seconds from the moment the screen is there: the first star, each further one, and the least before the buttons. */
@@ -8,9 +9,10 @@ const late = (won) => BUILD.rest + won * BUILD.each;
 
 /**
  * `end`: { place, seconds, stars, race, news: [text], hasNext, podium: [{ name, place, me }] }. The podium has the first
- * three, and the player too when that is not one of them.
+ * three, and the player too when that is not one of them. In a game with rewards there is `pay` too, from `payFacts`, and
+ * `places` are the author's.
  */
-export function finishScreen(ctx, end) {
+export function finishScreen(ctx, end, places = {}) {
   const { style, tall, arrange, words } = ctx;
   const after = late(end.stars);
   const [home, again, next] = [['home', words.garage], ['again', words.again], ['next', end.hasNext ? words.next_race : words.first_race]];
@@ -27,7 +29,29 @@ export function finishScreen(ctx, end) {
   const times = (type, more) => say(clockText(end.seconds), type, { cls: 'times', align: 'center', ...more });
   const place = (type, more) => say(placeText(words, end.place), type, { cls: 'spot', after: BUILD.place, align: 'center', tight: true, ...more });
 
+  /** The first three on their steps. */
+  const podium = {
+    '[finish:podium': 0,
+    steps() {
+      const [w, highs] = tall ? [76, [78, 60, 46]] : [84, [70, 52, 38]];
+      const step = (one) => {
+        const name = say(one.me ? words.you : one.name, 'body', { from: `car ${one.name}`, align: 'center', ink: one.me ? 'goldBright' : 'bright', least: 1, short: true, w });
+        const block = { dir: 'col', pad: [15, 4, 3, 4], w, h: highs[one.place - 1] ?? 34, skin: 'step', on: Boolean(one.me), kids: [say(String(one.place), 'item', { align: 'center', tight: true })] };
+        return col([name, block], { gap: 5 });
+      };
+      // The second to the left of the first; a player further back stands to the right, on the lowest step.
+      const [a, b, ...more] = end.podium;
+      // Sideways a fourth step would push the buttons away: there it is a line over the others.
+      const back = tall ? null : more.find((one) => one.place > 3);
+      const three = () => row([b, a, ...more].filter((one) => one && one !== back).map(step), { gap: 4, align: 'end' });
+      return back ? col([say(`${words.you} ${back.place}`, 'button', { ink: 'goldBright' }), three()], { gap: 4 }) : three();
+    },
+    ']finish:podium': 0,
+  };
+  if (end.pay) return payScreen(ctx, end, places, { place, won, times, ...podium });
+
   const ways = {
+    '[coins:off': 0,
     '[finish:report': 0,
     report() {
       const line = (name, value) => row([say(name, 'body', { ink: 'dim' }), say(value, 'time', { least: 0.6 })], { justify: 'between', gap: 12 });
@@ -46,18 +70,6 @@ export function finishScreen(ctx, end) {
     ']finish:report': 0,
     '[finish:podium': 0,
     podium() {
-      const [w, highs] = tall ? [76, [78, 60, 46]] : [84, [70, 52, 38]];
-      const step = (one) => {
-        const name = say(one.me ? words.you : one.name, 'body', { from: `car ${one.name}`, align: 'center', ink: one.me ? 'goldBright' : 'bright', least: 1, short: true, w });
-        const block = { dir: 'col', pad: [15, 4, 3, 4], w, h: highs[one.place - 1] ?? 34, skin: 'step', on: Boolean(one.me), kids: [say(String(one.place), 'item', { align: 'center', tight: true })] };
-        return col([name, block], { gap: 5 });
-      };
-      // The second to the left of the first; a player further back stands to the right, on the lowest step.
-      const [a, b, ...more] = end.podium;
-      // Sideways a fourth step would push the buttons away: there it is a line over the others.
-      const back = tall ? null : more.find((one) => one.place > 3);
-      const three = () => row([b, a, ...more].filter((one) => one && one !== back).map(step), { gap: 4, align: 'end' });
-      const steps = () => (back ? col([say(`${words.you} ${back.place}`, 'button', { ink: 'goldBright' }), three()], { gap: 4 }) : three());
       const head = () => col([
         row([place('place', { ink: 'bright' }), col([won(26, { open: true }), times('button', { ink: 'bright', align: 'start' })], { gap: 4, align: 'start' })], { gap: 16 }),
         { skin: 'title', w: 190, h: 3 }, ...told({ ink: 'bright', align: 'start', w: 300 }),
@@ -66,7 +78,7 @@ export function finishScreen(ctx, end) {
       const sideways = () => row([{ ...others[0], w: 116 }, main({ h: 56, w: 200 }), { ...others[1], w: 116 }], { gap: 10 });
       return { shade: tall ? { way: 'down', stops: [[0, 0.72], [0.3, 0.1], [0.55, 0.1], [1, 0.8]] } : shade.left(0.86), parts: [
         { name: 'card', place: 'top_left', make: head },
-        { name: 'podium', place: tall ? { over: 'do' } : 'bottom_left', gap: 12, make: steps },
+        { name: 'podium', place: tall ? { over: 'do' } : 'bottom_left', gap: 12, make: podium.steps },
         { name: 'do', place: tall ? 'bottom' : 'bottom_right', after, make: tall ? upright : sideways },
       ] };
     },
@@ -81,6 +93,7 @@ export function finishScreen(ctx, end) {
       ] };
     },
     ']finish:side': 0,
+    ']coins:off': 0,
   };
   return ways[arrange]();
 }

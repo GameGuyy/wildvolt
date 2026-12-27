@@ -12,8 +12,10 @@ import { OWN } from '../../../core/ui/words.mjs';
 import { frameAt } from '../rules/track.mjs';
 import { keyOf } from '../../../core/page/store.js';
 import { emptyProgress } from '../page/save.js';
+import { earn } from '../rules/purse.mjs';
 import { homeFacts } from '../ui/home.mjs';
 import { outline } from '../ui/outline.mjs';
+import { payFacts } from '../ui/payday.mjs';
 import { countWord, finishScreen, menuFacts, menuScreen, playingScreen, saidWord } from '../ui/screens.mjs';
 import { roadOf } from './playtest.mjs';
 import { Scene } from './scene.mjs';
@@ -38,6 +40,19 @@ const rewardsOf = (game, car, race) => {
   if (!game.rewards) return {};
   const { progress, keys } = richPlayer(game);
   return homeFacts(game, keys, progress, { car, race });
+};
+
+/** The finish as the page would show it, with what the race pays in a game with rewards. */
+const endOf = (game, about, end, race = 0, car = 0) => {
+  let pay;
+  if (game.rewards) {
+    const { progress, keys } = richPlayer(game);
+    const had = progress.purse.coins;
+    const paid = earn(progress.purse, game, keys[race], { place: end.place, drifts: 3, perfects: 1, met: end.stars > 0, round: 1 });
+    pay = payFacts(game, keys, progress, { car, race, round: 1, stars: end.stars, paid, had, ahead: end.place < 2 });
+    pay.coins = progress.purse.coins;
+  }
+  return finishScreen(about, { ...end, race: game.races[race].name, pay }, game.screens.finish.places);
 };
 
 /**
@@ -68,9 +83,9 @@ export function buildersOf(game, longest, have = { stars: Math.min(7, game.races
       speed: Math.round(game.cars[0].speed * 0.94), nitro: 0.62, track, dots, hint: words.hint_drift,
     }, game.screens.playing.places)),
     pause: (about) => pauseScreen(about, { home: words.garage }),
-    finish: (about) => finishScreen(about, longest
-      ? { place: 5, seconds: 108.95, stars: 0, race: game.races[race].name, news: [words.new_best], hasNext: true, podium: [...[1, 2, 3].map((place) => ({ place, name: game.cars[car].name })), { place: 5, me: true }] }
-      : { place: 1, seconds: 78.95, stars: 3, race: game.races[race].name, news: [words.new_best], hasNext: true, podium: [{ me: true, place: 1 }, { name: rival, place: 2 }, { place: 3, name: game.cars[Math.min(1, game.cars.length - 1)].name }] }),
+    finish: (about) => endOf(game, about, longest
+      ? { place: 5, seconds: 108.95, stars: 0, news: [words.new_best], hasNext: true, podium: [...[1, 2, 3].map((place) => ({ place, name: game.cars[car].name })), { place: 5, me: true }] }
+      : { place: 1, seconds: 78.95, stars: 3, news: [words.new_best], hasNext: true, podium: [{ me: true, place: 1 }, { name: rival, place: 2 }, { place: 3, name: game.cars[Math.min(1, game.cars.length - 1)].name }] }, race, car),
     settings: (about) => settingsScreen(about, { rows: [
       { key: 'sound', text: words.sound, on: game.sound.volume > 0 }, { key: 'music', text: words.music, on: game.music.volume > 0 },
       { key: 'vibration', text: words.vibration, on: true }, { key: 'calm', text: words.less_movement, on: false },
@@ -105,7 +120,7 @@ export function wordScreens(game) {
     ...['perfect', 'near_miss', 'crash', 'knockout', 'knocked_out', 'last_lap', 'trick'].map((key) => flash(saidWord, words[key])),
     ...['spin', 'roll', 'flip', 'trick'].flatMap((key) => ['double', 'triple'].map((times) => flash(saidWord, `${words[times]} ${words[key]}!`))),
     ...['go', 'win', 'finish'].map((key) => flash(countWord, words[key])),
-    ...[1, 2, 3, 4].map((place) => ['finish', (about) => finishScreen(about, { place, seconds: 80, stars: 4 - place, race: game.races[0].name, news: [written(words.new_car, { car: game.cars[0].name })], podium: [{ place, me: true }], hasNext: place > 1 })]),
+    ...[1, 2, 3, 4].map((place) => ['finish', (about) => endOf(game, about, { place, seconds: 80, stars: 4 - place, news: [written(words.new_car, { car: game.cars[0].name })], podium: [{ place, me: true }], hasNext: place > 1 })]),
   ];
 }
 

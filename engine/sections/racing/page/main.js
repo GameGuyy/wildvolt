@@ -40,23 +40,23 @@ function tune() {
 camera.feel = screens.now.feel;
 input.sharp = screens.now.sharp;
 
-const rewards = game.rewards ? new Rewards({ game, progress, sound, stage, buzz: page.buzz, save: () => life.save(), refit: () => { show(menu.car); racers.shown[0].flash = progress.settings.calm ? 0.2 : 0.7; } }) : null;
+const rewards = game.rewards ? new Rewards({ game, progress, sound, stage, buzz: page.buzz, save: () => life.save(), refit: () => { if (state.at === 'menu') show(menu.car); else Object.assign(racers.shown[0], rewards.look(progress.car)); racers.shown[0].flash = progress.settings.calm ? 0.2 : 0.7; } }) : null;
 
 const app = {
   ...page, sound, rewards,
   save: () => life.save(),
   settingsChanged() { tune(); sound.apply(); app.save(); },
   line: () => toLine(progress, gameId),
-  /** Takes progress from another phone. False when the line is wrong. */
+  /** Takes progress from another phone. Null when the line is wrong. */
   takeLine(line) {
     const found = fromLine(line, gameId, game);
-    if (!found) return false;
+    if (!found) return null;
     Object.assign(progress.settings, found.settings);
     Object.assign(progress, better(progress, found, game));
     app.settingsChanged();
     show(found.car);
     menu.car = found.car;
-    return true;
+    return { lost: found.purseLost && game.words.purse_lost };
   },
   showCar(index) { show(index); },
   /** Behind the Tune card the car stands as it is seen in a race, over its buttons. In a pause it is the race itself, standing still. */
@@ -81,7 +81,7 @@ const app = {
 const menu = new Menu(app);
 if (rewards) rewards.menu = menu;
 const run = new Run({
-  stage, camera, racers, sound, hud, input, quality, settings: progress.settings, feel: () => screens.now.feel, vibrate: page.buzz, whenFinished,
+  stage, camera, racers, sound, hud, input, quality, rewards, settings: progress.settings, feel: () => screens.now.feel, vibrate: page.buzz, whenFinished,
   tall: () => innerHeight > innerWidth, aside: () => (state.at === 'end' ? 1 - screens.middle('cards', 0.5)[0] * 2 : 0),
 });
 
@@ -226,6 +226,7 @@ async function startRace(index, car, round = 1) {
   hud.begin(race, race.laps);
   input.clear();
   input.measure();
+  rewards?.begin(race, index, round);
   run.begin(race, game, { teach: !state.test && allStars(progress, game) === 0, trial: Boolean(state.test), own: rewards?.look(car) });
   const told = app.toSay || rewards?.before();
   if (told) { hud.hint(told, 5200); app.toSay = ''; }
@@ -238,6 +239,7 @@ function whenFinished(place, seconds) {
   const had = allStars(progress, game);
   const better = noteRace(progress, race, stars, seconds, state.round);
   const has = allStars(progress, game);
+  const pay = rewards?.finish(state.race, state.raceIndex, state.round, stars);
   const unlocked = game.cars.filter((car) => car.stars > had && car.stars <= has);
   app.save();
   const which = state.race;
@@ -250,9 +252,9 @@ function whenFinished(place, seconds) {
     const podium = [...which.cars].sort((a, b) => a.place - b.place).filter((car, i) => i < 3 || car === which.cars[0]).map((car, i, all) => {
       // Several rivals may drive the same car.
       const twins = all.slice(0, i).filter((other) => other !== which.cars[0] && other.car.name === car.car.name).length;
-      return { name: car.car.name + (twins ? ` ${twins + 1}` : ''), place: car.place, me: car === which.cars[0] };
+      return { name: (rewards && game.rivals[car.who]?.name) ?? car.car.name + (twins ? ` ${twins + 1}` : ''), place: car.place, me: car === which.cars[0] };
     });
-    menu.finish({ podium, place, seconds, stars, better, unlocked, race, hasNext: state.raceIndex + 1 < game.races.length });
+    menu.finish({ podium, place, seconds, stars, better, unlocked, race, pay, hasNext: state.raceIndex + 1 < game.races.length });
   }, 100);
 }
 

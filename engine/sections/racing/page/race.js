@@ -92,6 +92,7 @@ export class Run {
     const { race, input } = this;
     stepRace(race, this.driver ? drive(race, 0, this.driver) : input.now);
     this.racers.note(race);
+    this.rewards?.note(race);
     const { events } = race;
     for (let i = 0; i < events.length; i++) this.happen(events[i]);
   }
@@ -108,10 +109,11 @@ export class Run {
     const calm = settings.calm;
     const share = clamp(me.speed / me.top, 0, 1.3);
     const tall = this.tall();
-    if (this.ended > 0 && this.time - this.ended > 1.1) {
+    const from = this.rewards ? 0.8 : 1.1;
+    if (this.ended > 0 && this.time - this.ended > from) {
       // Round the winner's car, wherever it rolls.
-      const since = this.time - this.ended - 1.1;
-      camera.circle(view, 2.5 + since * (calm ? 0.08 : 0.2), tall ? 9 : 7.2, 1.9, tall ? 0.6 : 0.46, dt, tall ? -0.6 : 0.4, this.beside += ((tall ? 0 : this.aside()) - this.beside) * ease(2.2, dt));
+      const since = this.time - this.ended - from;
+      camera.circle(view, (this.rewards ? 2.85 : 2.5) + since * (calm ? 0.08 : 0.2), tall ? 9 : 7.2, 1.9, tall ? 0.6 : 0.46, dt, tall ? -0.6 : 0.4, this.beside += ((tall ? 0 : this.aside()) - this.beside) * ease(2.2, dt));
       racers.makeWay(camera.eye);
     } else {
       follow.speed = share;
@@ -236,6 +238,7 @@ export class Run {
     this.fast = false;
     sound.play('crowd', me.place <= 3 ? 1 : 0.55);
     sound.setMusic('end');
+    if (this.rewards) setTimeout(() => sound.play(me.place > 3 ? 'down' : 'fanfare', 0.8, me.place === 1 ? 1 : 0.8), 450);
     this.buzz([60, 40, 120]);
     this.slowly(0.6);
     this.hud.last(me.place === 1 ? this.game.words.win : this.game.words.finish);

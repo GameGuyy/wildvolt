@@ -11,7 +11,8 @@ const $ = (id) => document.getElementById(id);
 export class Menus {
   /**
    * `app`: progress, store, sound, screens, cards, and what each choice does (save, settingsChanged, resume, again,
-   * toMenu, testPhone, line, takeLine). `home` is what the game calls its menu.
+   * toMenu, testPhone, line, takeLine). `takeLine` gives nothing for a wrong line; `lost` says what in a good one could not be
+   * read. `home` is what the game calls its menu.
    */
   constructor(app, home) {
     this.app = app;
@@ -89,12 +90,13 @@ export class Menus {
       back,
       copy: async () => tell((await copyText(line, $('mine'))) ? texts.copied : texts.copy_by_hand),
       use: () => {
-        if (!app.takeLine($('theirs').value)) { app.sound.play('down'); tell(texts.wrong_line); return; }
+        const took = app.takeLine($('theirs').value);
+        if (!took) { app.sound.play('down'); tell(texts.wrong_line); return; }
         line = app.line();
         $('theirs').value = '';
         app.sound.play('star');
         this.write();
-        tell(texts.moved);
+        tell(took.lost ?? texts.moved);
       },
     } });
   }

@@ -42,7 +42,8 @@ describe('racing page', { concurrency: 4 }, () => {
     assert.equal(stars, Math.max(0, 4 - await me(page, 'place')));
     assert.ok(stars > 0, 'a careful driver wins stars in the first race');
     await driver(page, null);
-    await page.tap('#cards .main');
+    // The large button buys the first upgrade; beside it is the next race.
+    await page.tap('#cards [data-press=next]');
     await at(page, 'race');
     assert.equal(await page.evaluate(() => window.wvr.hooks.state.raceIndex), 1);
     await page.reload();
@@ -284,7 +285,7 @@ describe('racing page', { concurrency: 4 }, () => {
     const other = await open(t, { name: 'saves' });
     assert.match(await other.textContent('#total'), /^0 \//);
     await lineOf(other);
-    await other.fill('.line >> nth=1', line.replace(/\.3\./, '.2.').replace(/.$/, (c) => (c === 'a' ? 'b' : 'a')));
+    await other.fill('.line >> nth=1', line.replace(/\.([1-3])\./, (_, n) => `.${n % 3 + 1}.`));
     await other.tap('.card button:has(:text-is("Use this line"))');
     assert.match(await other.textContent('.card .note'), /isn't right/);
     assert.match(await other.textContent('#total'), /^0 \//);
@@ -292,6 +293,14 @@ describe('racing page', { concurrency: 4 }, () => {
     await other.tap('.card button:has(:text-is("Use this line"))');
     assert.match(await other.textContent('.card .note'), /moved/);
     assert.equal(await other.textContent('#total'), total);
+    // Only the end of the line is wrong, the part with the coins: the stars come all the same, and it is said once.
+    const third = await open(t, { name: 'saves' });
+    await lineOf(third);
+    await third.fill('.line >> nth=1', line.replace(/.$/, (c) => (c === 'a' ? 'b' : 'a')));
+    await third.tap('.card button:has(:text-is("Use this line"))');
+    assert.equal(await third.textContent('.card .note'), game.words.purse_lost);
+    assert.equal(await third.textContent('#total'), total);
+    assert.equal(await third.textContent('#coinCount'), '0');
   });
 
   test('plays on where nothing can be kept, and with a spoiled save', async (t) => {

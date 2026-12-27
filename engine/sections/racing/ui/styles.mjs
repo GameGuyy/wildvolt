@@ -70,5 +70,6 @@ export const SCREENS = {
     },
   },
   pause: { arrange: ['side', 'note', 'band'], parts: {} },
-  finish: { arrange: ['side', 'report', 'podium'], parts: {} },
+  // Only in a game with rewards
+  finish: { arrange: ['side', 'report', 'podium'], parts: { coins: '', goal: '', pay: '', rival: '' } },
 };

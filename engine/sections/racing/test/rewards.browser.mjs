@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import { compile } from '../rules/lang.mjs';
 import { STYLES } from '../ui/styles.mjs';
-import { files, layout, open } from './browser-tools.mjs';
+import { at, driver, files, layout, open, race, skip, toGo } from './browser-tools.mjs';
 
 const text = (page, id) => page.evaluate((one) => document.getElementById(one)?.textContent ?? null, id);
 const purse = (page) => page.evaluate(() => window.wvr.hooks.progress.purse);
@@ -48,6 +48,52 @@ describe('rewards', { concurrency: 4 }, () => {
     await page.waitForFunction(() => window.wvr.at === 'race');
     assert.match(await text(page, 'hint'), /^Engine 1: 4 km\/h faster$/);
     assert.ok(await top() > usual);
+  });
+
+  /** Drives a whole race without drawing it, in the first place, and waits for the card. */
+  const drive = async (page, place = 1) => {
+    await race(page);
+    await toGo(page);
+    await driver(page, 'careful');
+    await skip(page, "race.phase === 'racing' && race.time > 3");
+    // The place is what the test wants; everything else is as the race went.
+    await page.evaluate((mine) => { const { cars } = window.wvr.hooks.state.race; const far = Math.max(...cars.map(({ dist }) => dist)); cars[0].dist = mine === 1 ? far + 200 : cars[0].dist; }, place);
+    await skip(page, "race.phase === 'finished' || me.finishedAt");
+    await driver(page, null);
+    await page.waitForFunction(() => window.wvr.at === 'end', null, { timeout: 15000 });
+  };
+
+  test('the finish pays: coins fly and are counted, the large button comes within three seconds and buys the first step', async (t) => {
+    const page = await open(t, { name: 'pays' });
+    await drive(page);
+    const began = Date.now();
+    const { coins, goals, duel } = await purse(page);
+    assert.ok(coins >= 250 && duel.met === 1, `${coins} ${JSON.stringify(goals)}`);
+    assert.equal(await text(page, 'coinCount'), '0');
+    await page.waitForFunction((all) => document.getElementById('coinCount').textContent === String(all), coins, { timeout: 5000 });
+    const main = await page.waitForFunction(() => { const el = document.querySelector('#cards .main'); return el && getComputedStyle(el.closest('.late') ?? el).pointerEvents !== 'none' && el.dataset.press; });
+    assert.ok(Date.now() - began < 4500, `${Date.now() - began} ms`);
+    assert.equal(await main.jsonValue(), 'step:engine');
+    await page.waitForTimeout(500);
+    await layout(page, 'finish');
+    await page.tap('#cards .main');
+    assert.equal((await purse(page)).steps.engine, 1);
+    assert.match(await text(page, 'told'), /Engine 1: 4 km\/h faster/);
+    await page.waitForFunction((left) => document.getElementById('coinCount').textContent === String(left), coins - 250);
+    assert.notEqual(await page.evaluate(() => document.querySelector('#cards .main').dataset.press), 'step:engine');
+  });
+
+  test('a touch shows the end of the finish at once, and does not press what appears under it', async (t) => {
+    const page = await open(t, { name: 'hurry' });
+    await drive(page);
+    const { coins } = await purse(page);
+    const box = await page.evaluate(() => { const { x, y, width, height } = document.querySelector('#cards .main').getBoundingClientRect(); return [x + width / 2, y + height / 2]; });
+    await page.touchscreen.tap(...box);
+    assert.deepEqual([await text(page, 'coinCount'), await page.evaluate(() => window.wvr.at), (await purse(page)).steps.engine], [String(coins), 'end', 0]);
+    assert.equal(await page.evaluate(() => document.querySelectorAll('#cards .late').length), 0);
+    await page.waitForTimeout(420);
+    await page.tap('#cards .main');
+    assert.equal((await purse(page)).steps.engine, 1);
   });
 
   for (const base of Object.keys(STYLES)) {
