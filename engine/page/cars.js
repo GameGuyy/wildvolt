@@ -97,7 +97,7 @@ void main() {
   float strength = (.05 + .20 * edge + .66 * edge * edge) * shine;
   strength = vLook.x < .15 && vLook.y > .5 ? shine * .5 : strength; // bare metal
   // A streak of sky lies across the deck and the roof when they are seen from behind.
-  strength += step(.15, vLook.x) * shine * .2 * smoothstep(.1, .02, abs(r.y - .36)) * step(.7, n.y);
+  strength += step(.15, vLook.x) * shine * .3 * smoothstep(.07, .02, abs(r.y - .24)) * step(.7, n.y);
   strength += glass * (.09 + .3 * edge + marks.b * .45) + lens * .10;
   vec3 seen = mirror(r, 1. - glass);
   c = c * (1. - strength * .6) + seen * strength * mix(.45, 1., vShade) * 1.25;

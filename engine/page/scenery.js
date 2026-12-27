@@ -68,7 +68,7 @@ void main() {
   if (shine == 1) vGlow.rgb = vec3(1., .86, .66) * dark * 1.7;
   if (shine == 2) vGlow.rgb = vec3(mix(.35, 2.1, dark));
   if (shine == 3) vGlow = vec4(own * mix(.55, 3.2, dark), 1.);
-  if (layer == 3) vGlow = vec4(mix(vec3(.35), aTint.rgb * .4 + .4, dark), -.3 * smoothstep(15., 45., distance(world, uEye.xyz)));
+  if (layer == 3) vGlow = vec4(mix(vec3(.35), aTint.rgb * .35 + .28, dark), -.3 * smoothstep(15., 45., distance(world, uEye.xyz)));
   vHaze = hazeAt(world);
   gl_Position = uView * vec4(world, 1.);
 }`;
