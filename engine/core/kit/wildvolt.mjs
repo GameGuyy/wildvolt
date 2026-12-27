@@ -9,13 +9,13 @@ import { describeFiles, keepForUndo, lineCount, readSource, undoWrite, writeSour
 import guide from './guide.md';
 import { projectIn, withProject } from './carry.mjs';
 import { isPlainName, readFiles, whyNot } from './files.mjs';
-import { findBrowser, findPython, freeSpace, howToRun, makeShell } from './shell.mjs';
-import { COMING, readyKinds, sectionFor, sections, words } from './sections.mjs';
+import { findBrowser, findPython, freeSpace, hasProject, howToRun, makeShell } from './shell.mjs';
+import { COMING, readyKinds, sectionFor, sections } from './sections.mjs';
 
 /** Set by the build. */
 const VERSION = process.env.WILDVOLT_VERSION;
 const SELF = howToRun(process.argv[1] ?? '');
-const NEW_EXAMPLE = `new "${words.name}" --kind ${readyKinds[0]}`;
+const NEW_EXAMPLE = `new "${sections[0].words.name}" --kind ${readyKinds[0]}`;
 const { project, need, common, ship, run } = makeShell(SELF, NEW_EXAMPLE);
 // The guides are written for a kit in the current folder.
 const forHere = (text) => text.replaceAll('node wildvolt.mjs', () => SELF);
@@ -43,7 +43,18 @@ const aGame = (kind) => `${/^[aeiou]/.test(kind) ? 'an' : 'a'} ${kind} game`;
 const several = (lines) => Object.assign(new Error(lines[0]), { lines });
 const shorten = (lines) => (lines.length > MOST_LINES ? [...lines.slice(0, MOST_LINES), `... and ${lines.length - MOST_LINES} more.`] : lines);
 
-const sectionOf = (current) => sectionFor(current.kind ?? readyKinds[0]);
+/** The section of a project. Those that name no kind were made when there was only one. */
+const sectionOf = (current) => sectionFor(current.kind ?? 'racing');
+/** The section of the project in a folder, or null when there is none that can be read. */
+function sectionIn(dir) {
+  try {
+    return hasProject(dir) ? sectionOf(project(dir)) : null;
+  } catch {
+    return null;
+  }
+}
+/** Words for the examples in replies. */
+const wordsFor = (dir) => (sectionIn(dir) ?? sections[0]).words;
 const asLine = (word, { file, line, text }) => `${word} ${q(file)} line ${line}: ${text}`;
 
 /** The first line that says each thing, and how often it is said. */
@@ -228,7 +239,7 @@ const COMMANDS = {
   },
 
   write({ args, dir, say, sent }) {
-    need(args[0], `write ${words.file}`);
+    need(args[0], `write ${wordsFor(dir).file}`);
     if (args.length > 1) throw new Error('Write one file at a time, and put quotes round a path that has spaces.');
     const current = project(dir);
     const section = sectionOf(current);
@@ -251,7 +262,7 @@ const COMMANDS = {
   },
 
   remove({ args, dir, say }) {
-    const name = need(args[0], `remove ${words.file}`).replace(/^.*[\\/]/, '');
+    const name = need(args[0], `remove ${wordsFor(dir).file}`).replace(/^.*[\\/]/, '');
     const current = project(dir);
     const path = join(dir, 'src', name);
     if (!isPlainName(name) || !existsSync(path)) throw new Error(`There is no file ${q(name.slice(0, 80))} in the project. Files: ${describeFiles(dir)}.`);
@@ -302,21 +313,25 @@ const COMMANDS = {
   },
 
   inspect({ args, dir, say }) {
-    const topic = need(args.length ? args.join(' ') : undefined, `inspect ${words.topic}`).toLowerCase();
+    const topic = need(args.length ? args.join(' ') : undefined, `inspect ${wordsFor(dir).topic}`).toLowerCase();
     if (topic === 'warnings') {
       const section = sectionOf(project(dir));
       const { findings } = tested(dir, section, wholeGame(dir, section, 'looked at'));
       say(findings ? findings.map(({ level, text }) => `${level} ${text}`).join('\n') || 'Nothing open.' : `The playtest is not finished. Run: ${SELF} play`);
       return;
     }
-    const parts = sections.flatMap((section) => section.guide.split(/^(?=###? )/m).slice(1));
+    // A project has one kind. Without one, a word may lead to several guides, so each part says whose it is.
+    const own = sectionIn(dir);
+    const among = own ? [own] : sections;
+    const parts = among.flatMap(({ kind, guide: text }) => text.split(/^(?=###? )/m).slice(1).map((part) => ({ kind, part })));
+    const whose = (kind, text) => (among.length > 1 ? `${kind}: ${text}` : text);
     const title = (text) => text.slice(0, text.indexOf('\n')).replace(/^#+ /, '');
     const about = (text) => text.toLowerCase().includes(topic.replace(/s$/, ''));
     // A word that is in no title still leads to the first part that explains it.
-    const named = parts.filter((text) => title(text).toLowerCase().includes(topic));
-    const found = named.length ? named : parts.filter(about).slice(0, 1);
-    if (!found.length) throw new Error(`No topic called ${q(topic.slice(0, 40))}. Topics: ${[...parts.map(title), 'warnings'].join('; ')}.`);
-    say(forHere(found.join('\n').trim()));
+    const named = parts.filter(({ part }) => title(part).toLowerCase().includes(topic));
+    const found = named.length ? named : among.flatMap(({ kind }) => parts.filter((one) => one.kind === kind && about(one.part)).slice(0, 1));
+    if (!found.length) throw new Error(`No topic called ${q(topic.slice(0, 40))}. Topics: ${[...parts.map(({ kind, part }) => whose(kind, title(part))), 'warnings'].join('; ')}.`);
+    say(forHere(found.map(({ kind, part }) => (among.length > 1 ? `From the guide of ${kind}:\n${part}` : part)).join('\n').trim()));
   },
 
   undo({ dir, say }) {

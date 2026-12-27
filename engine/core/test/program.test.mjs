@@ -14,23 +14,26 @@ import { readZip } from '../kit/zip.mjs';
 
 const ENGINE = fileURLToPath(new URL('../../', import.meta.url));
 const OFFLINE = new URL('offline.mjs', import.meta.url).href;
+/** Builds a kit with these sections. Gives the path of its program. */
+async function built(name, kinds) {
+  const list = join(tmp, `${name}.mjs`);
+  writeFileSync(list, `${kinds.map((kind) => `import ${kind} from ${JSON.stringify(join(ENGINE, 'sections', kind, 'index.mjs'))};`).join('\n')}\nexport const READY = [${kinds}];\nexport const COMING = ['shooter'];\n`);
+  await buildKit({ dist: pathToFileURL(`${join(tmp, name)}/`), list });
+  return join(tmp, name, 'wildvolt.mjs');
+}
 const lf = (name) => readFileSync(join(ENGINE, name), 'utf8').replace(/\r\n/g, '\n');
 const GUIDE = lf('sections/example/guide.md');
 
 const tmp = mkdtempSync(join(tmpdir(), 'wildvolt core '));
 const DIST = join(tmp, 'dist');
 const BUILT = join(DIST, 'wildvolt.mjs');
-before(async () => {
-  const list = join(tmp, 'list.mjs');
-  writeFileSync(list, `import example from ${JSON.stringify(join(ENGINE, 'sections', 'example', 'index.mjs'))};\nexport const READY = [example];\nexport const COMING = ['shooter'];\n`);
-  await buildKit({ dist: pathToFileURL(`${DIST}/`), list });
-});
+before(() => built('dist', ['example']));
 after(() => rmSync(tmp, { recursive: true, force: true }));
 
 /** An empty folder holding only the one file, as a chat workspace would. */
-function workspace() {
+function workspace(program = BUILT) {
   const dir = mkdtempSync(join(tmp, 'w-'));
-  copyFileSync(BUILT, join(dir, 'wildvolt.mjs'));
+  copyFileSync(program, join(dir, 'wildvolt.mjs'));
   return dir;
 }
 
@@ -87,6 +90,54 @@ const oneLine = (r, pattern) => {
   assert.match(r.out, pattern);
 };
 
+/** What a section's page hands to Life as `play`. Its main.js is run from there on, with something harmless for every name. */
+function playOf(kind) {
+  const any = new Proxy(() => {}, { get: (_, key) => (key === Symbol.toPrimitive ? () => 0 : any) });
+  let found = null;
+  class Life { constructor(page, parts, play) { found = Object.keys(play); throw found; } }
+  const names = new Proxy({ Life }, { has: () => true, get: (own, key) => (key === Symbol.unscopables ? undefined : own[key] ?? any) });
+  const code = lf(`sections/${kind}/page/main.js`);
+  try {
+    new Function('names', `with (names) {${code.slice(code.indexOf('new Life('))}\n}`)(names);
+  } catch (thrown) {
+    if (thrown !== found) throw thrown;
+  }
+  return found;
+}
+
+describe('a kit with two sections', () => {
+  let both;
+  before(async () => { both = await built('both', ['racing', 'example']); });
+
+  test('answers from the guide of the project in the folder', () => {
+    const cwd = workspace(both);
+    assert.equal(kit(cwd, ['new', 'Lantern Pier', '--kind', 'example']).status, 0);
+    assert.match(kit(cwd, ['inspect', 'levels']).out, /^## Levels\n[\s\S]*`swings` is 3 to 20/);
+    assert.doesNotMatch(kit(cwd, ['inspect', 'look']).out, /road|From the guide of/);
+    oneLine(kit(cwd, ['inspect', 'nitro']), /No topic called "nitro"/);
+    oneLine(kit(cwd, ['inspect']), /inspect levels/);
+    oneLine(kit(cwd, ['write']), /write levels\.wv/);
+    oneLine(kit(cwd, ['remove']), /remove levels\.wv/);
+  });
+
+  test('searches every guide where there is no project, and says whose each part is', () => {
+    const cwd = workspace(both);
+    assert.match(kit(cwd, ['inspect', 'levels']).out, /From the guide of example:\n## Levels/);
+    const { out } = kit(cwd, ['inspect', 'glow']);
+    for (const kind of ['racing', 'example']) assert.equal(out.split(`From the guide of ${kind}:\n`).length, 2, `${kind}: ${out}`);
+    oneLine(kit(cwd, ['inspect', 'dragons']), /Topics: racing: .*; example: .*; warnings\./);
+  });
+
+  test('takes a project that names no kind for a race: there was no other when it was made', async () => {
+    const cwd = workspace(await built('turned', ['example', 'racing']));
+    assert.equal(kit(cwd, ['new', 'Old One', '--kind', 'racing']).status, 0);
+    const { kind, ...rest } = volt(cwd);
+    assert.equal(kind, 'racing');
+    writeFileSync(join(cwd, 'game', 'volt.json'), JSON.stringify(rest));
+    assert.match(kit(cwd, ['inspect', 'ramps']).out, /ramp 18 height 3/);
+  });
+});
+
 describe('a section', () => {
   test('is offered, explained, started, written, played and shipped with nothing but what it provides', () => {
     const cwd = workspace();
@@ -141,10 +192,17 @@ describe('a section', () => {
       assert.equal(section.kind, kind);
       assert.deepEqual(Object.keys(section).sort(), listed('## The object in `index.mjs`'), kind);
       assert.deepEqual(Object.keys(section.words).sort(), ['file', 'name', 'part', 'tested', 'topic']);
-      // The parts of `play` stand in main.js two spaces in, up to the line that ends them.
-      const [play] = lf(`sections/${kind}/page/main.js`).split('sound, menu }, {\n')[1].split('\n});');
-      assert.deepEqual([...play.matchAll(/^ {2}(?:async )?(\w+)/gm)].map(([, name]) => name).sort(), listed('`play` is what the section does:'), kind);
+      assert.deepEqual(playOf(kind).sort(), listed('`play` is what the section does:'), kind);
     }
+  });
+
+  test('that forgets its guide does not build', async () => {
+    const dir = join(tmp, 'sections', 'mute');
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(join(dir, 'index.mjs'), "export default { kind: 'mute', words: {}, guide: '' };\n");
+    const list = join(tmp, 'mute.mjs');
+    writeFileSync(list, `import mute from ${JSON.stringify(join(dir, 'index.mjs'))};\nexport const READY = [mute];\nexport const COMING = [];\n`);
+    await assert.rejects(buildKit({ dist: pathToFileURL(`${join(tmp, 'none')}/`), list }), /takes its own guide\.md in\. Sections: mute\. Guides: \./);
   });
 
   test('that is only an example is not in the real kit', () => {
