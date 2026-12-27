@@ -108,93 +108,148 @@ export const GOALS = ['no_walls', 'shortcuts', 'perfect_nitro', 'time', 'long_dr
 const TRIED = ['perfect_nitro', 'time', 'no_walls', 'shortcuts', 'long_drift'];
 /** Careful, and stays out of the narrow shortcuts: shows that a race can be driven without touching a wall. */
 const TIDY = { ...STYLES.careful, shortcuts: 0 };
-/** Tidy, and holds every drift until the bend is really over, or for as long as the road lets it. */
-const SLIDER = { ...TIDY, react: 2, wobble: 0.02, drifts: 1, perfect: 0, nitro: 0.95, line: 0.2, holds: true };
 /** Average, but never drifts and never touches nitro: from race 3 on this must not be enough to win. */
 export const PLAIN = { ...STYLES.average, drifts: 0, perfect: 0, nitro: 2 };
+/** Somebody on a phone who makes mistakes, uses nitro as soon as there is some and thinks of no goal. */
+export const PERSON = {
+  react: 9, wobble: 0.16, margin: 0.9, drifts: 0.4, shortcuts: 0.3, perfect: 0.15, nitro: 0.7, line: 0.45, slips: 5, avoid: 0.5,
+};
 /** The test driver that shows how a goal is met. */
-export const goalDriver = (kind) => ({ no_walls: TIDY, long_drift: SLIDER }[kind] ?? 'careful');
+export const goalDriver = (kind) => (kind === 'no_walls' ? TIDY : 'careful');
 const LONGEST_TRY = 200;
 
-const tried = new Map();
-/** What a test driver does in a race: { done, time, perfects, drift, clean, shortcuts }. The same race is driven only once. */
-function tryRace(game, index, { car, steps, round }, style, seed = 1) {
-  // Whoever drives only to see what happens by itself needs no full grid, and that takes half the time.
-  const rivals = style === 'average' ? Math.min(2, game.races[index].rivals) : game.races[index].rivals;
-  const race = { ...game.races[index], rivals };
-  const track = game.tracks.find(({ name }) => name === race.track);
-  const key = JSON.stringify([style, seed, round, car, steps, index, game.races.length, race.laps, rivals, race.level, race.pace, race.gear, track, game.cars, game.rivals]);
-  if (tried.has(key)) return tried.get(key);
-  const now = createRace({ ...game, races: game.races.map((other) => (other === game.races[index] ? race : other)) }, index, { seed, car, steps, round });
-  const [clean, drift, shortcuts] = ['no_walls', 'long_drift', 'shortcuts'].map((kind) => new Watch(now, { kind, size: Infinity }));
-  while (now.phase !== 'finished' && now.time < LONGEST_TRY) {
-    stepRace(now, drive(now, 0, style));
-    for (const watch of [clean, drift, shortcuts]) watch.note(now);
+/** Text as a short key, the same on every computer. */
+function keyFor(text) {
+  let [a, b] = [0xdeadbeef, 0x41c6ce57];
+  for (let i = 0; i < text.length; i++) {
+    const letter = text.charCodeAt(i);
+    a = Math.imul(a ^ letter, 2654435761);
+    b = Math.imul(b ^ letter, 1597334677);
   }
-  const out = {
-    done: now.phase === 'finished', time: now.time, perfects: clean.perfects, drift: drift.at, clean: clean.met, shortcuts: shortcuts.met,
-  };
-  tried.set(key, out);
-  return out;
+  a = Math.imul(a ^ (a >>> 16), 2246822507) ^ Math.imul(b ^ (b >>> 13), 3266489909);
+  b = Math.imul(b ^ (b >>> 16), 2246822507) ^ Math.imul(a ^ (a >>> 13), 3266489909);
+  return (4294967296 * (2097151 & b) + (a >>> 0)).toString(36);
 }
 
-/** Is a goal met by what a driver did? */
-const meets = ({ kind, size }, { done, time, perfects, drift, clean, shortcuts }) => ({
-  no_walls: clean, shortcuts, perfect_nitro: perfects >= size, time: done && time <= size, long_drift: drift >= size,
+/**
+ * Drives test races for the goals and remembers what came of them: in `kept`, something with `get` and `set` that may
+ * outlive the command. The key of a race holds all that changes the driving, and nothing of its looks, paints or words.
+ */
+class Tries {
+  constructor(game, kept) {
+    this.game = game;
+    this.kept = kept;
+    const cars = game.cars.map(({ paint, trim, stripe, spoiler, body, height, ...car }) => car);
+    const rivals = game.rivals.map(({ car, mood, main }) => [car, mood, main]);
+    this.all = JSON.stringify([game.races.length, game.startCar, cars, rivals]);
+    this.roads = new Map(game.tracks.map(({ name, look, ...road }) => [name, keyFor(JSON.stringify(road))]));
+  }
+
+  /** What a driver does: { place (0: not finished), time, perfects, drifts, forks (all taken), hits }. `alone`: without rivals. */
+  drive({ index, round, car, steps }, style, seed, alone = false) {
+    const race = this.game.races[index];
+    const rivals = alone ? 0 : race.rivals;
+    const { laps, level, pace, share, gear } = race;
+    const key = keyFor(JSON.stringify([this.all, this.roads.get(race.track), index, round, car, steps, rivals, laps, level, pace, share, gear, style, seed]));
+    const known = this.kept.get(key);
+    if (known) return known;
+    const now = createRace({ ...this.game, races: this.game.races.map((one) => (one === race ? { ...race, rivals } : one)) }, index, { seed, car, steps, round });
+    const [walls, drifts, forks] = ['no_walls', 'long_drift', 'shortcuts'].map((kind) => new Watch(now, { kind, ...(kind === 'long_drift' ? { size: Infinity } : {}) }));
+    while (now.phase !== 'finished' && now.time < LONGEST_TRY) {
+      stepRace(now, drive(now, 0, style));
+      for (const watch of [walls, drifts, forks]) watch.note(now);
+    }
+    const out = {
+      place: now.phase === 'finished' ? now.cars[0].place : 0, time: Math.round(now.time * 1000) / 1000,
+      perfects: drifts.perfects, drifts: drifts.at, forks: forks.ready, hits: walls.at,
+    };
+    this.kept.set(key, out);
+    return out;
+  }
+
+  shortcutsIn({ index }) {
+    const { track, laps } = this.game.races[index];
+    return this.game.tracks.find(({ name }) => name === track).pieces.filter(({ kind }) => kind === 'fork').length * laps;
+  }
+
+  /** The same with several seeds. */
+  runs(row, style, times, alone) { return Array.from({ length: times }, (_, i) => this.drive(row, style, i + 1, alone(i + 1))); }
+}
+
+/** Has a run done what a goal asks for? For the star see `starred`; only `no_walls` is nothing without it. */
+const does = ({ kind, size }, { place, time, perfects, drifts, forks, hits }) => ({
+  no_walls: hits <= 1 && starred({ place }), shortcuts: forks, perfect_nitro: perfects >= size, time: place > 0 && time <= size, long_drift: drifts >= size,
 }[kind]);
+const starred = ({ place }) => place > 0 && starsFor(place) > 0;
 
-/** The goal of this kind with the size that a good driver reaches in this race, or null when there is none. */
-function goalOf(game, index, row, kind) {
+/** How often a goal is tried by whoever goes for it, and by the person who does not think of it. */
+const MEANT = 3;
+const BY_CHANCE = 6;
+
+/** The person's races. Without rivals, where the place does not matter: that is quicker. */
+const chances = (tries, row, kind) => tries.runs(row, PERSON, BY_CHANCE, () => kind !== 'no_walls');
+
+/** The goal of this kind with the size that a good driver always reaches in this race, or null when there is none. */
+function goalOf(tries, row, kind) {
+  // A full grid costs five times as much as an empty road, so only one of them has rivals; but a wall is often their work.
+  const runs = tries.runs(row, goalDriver(kind), MEANT, (seed) => seed > 1 && kind !== 'no_walls');
+  if (!runs.every(starred)) return null;
+  /** A share of what the good driver does at least, but more than the person does, where there is room between them. */
+  const count = (what, share, lowest, most) => {
+    const least = Math.min(...runs.map((run) => run[what]));
+    const lucky = Math.max(...chances(tries, row, kind).map((run) => run[what]));
+    return clamp(Math.min(least, Math.max(Math.floor(least * share), lucky + 1)), lowest, most);
+  };
   const hard = row.round > 1;
-  const best = tryRace(game, index, row, goalDriver(kind));
-  const again = () => tryRace(game, index, row, goalDriver(kind), 2);
-  if (kind === 'no_walls') return best.clean && again().clean ? { kind } : null;
-  if (kind === 'shortcuts') return best.shortcuts ? { kind } : null;
-  if (kind === 'time') return best.done ? { kind, size: Math.round(best.time * 1.015) } : null;
-  if (kind === 'perfect_nitro') {
-    const size = clamp(Math.floor(best.perfects * (hard ? 0.75 : 0.6)), 2, hard ? 8 : 5);
-    return best.perfects >= size ? { kind, size } : null;
-  }
-  const drift = Math.min(best.drift, again().drift);
-  return drift >= 1.2 ? { kind, size: Math.floor(drift * (hard ? 1 : 0.95) * 10) / 10 } : null;
-}
-/** Does the average driver, who knows nothing of a goal, meet it by chance? 0 never, 1 the second time, 2 at once. */
-function byChance(game, index, row, goal) {
-  const lucky = (seed) => meets(goal, tryRace(game, index, row, 'average', seed));
-  if (lucky(1)) return 2;
-  return lucky(2) ? 1 : 0;
+  let goal = { kind };
+  if (kind === 'time') {
+    const times = runs.map(({ time }) => time).sort((a, b) => a - b);
+    goal.size = Math.ceil(10 * Math.max(times.at(-1) * 1.01, hard ? 0 : times[1] * 1.04)) / 10;
+  } else if (kind === 'perfect_nitro') goal.size = count('perfects', hard ? 0.75 : 0.65, 2, hard ? 8 : 5);
+  else if (kind === 'long_drift') goal.size = count('drifts', hard ? 0.9 : 0.85, 2, 99);
+  return runs.every((run) => does(goal, run)) ? goal : null;
 }
 
-/** Gives every race a goal for each round. A goal that the author named and that cannot be met is told by `tell(index, text)`. */
-function setGoals(game, rows, tell) {
+/** The share of a person's races in which a goal is met by itself. */
+const byChance = (tries, row, goal) => chances(tries, row, goal.kind).filter((run) => does(goal, run)).length / BY_CHANCE;
+
+/** The first two goals of a game are gifts, one for each thing to learn: a perfect nitro and a shortcut. */
+function giftFor(tries, row) {
+  const [first, second] = [{ kind: 'perfect_nitro', size: 1 }, { kind: 'shortcuts', size: 1 }];
+  if (row.index === 0) return first;
+  return tries.shortcutsIn(row) ? second : { kind: 'long_drift', size: 1 };
+}
+
+/** Gives every race a goal for each round. A goal that the author named and that cannot be met is told by `tell(index, kind, other)`. */
+function setGoals(game, rows, kept, tell) {
+  const tries = new Tries(game, kept);
   game.races.forEach((race, index) => {
     const goals = [];
-    let before = game.races[index - 1]?.goals;
+    const before = game.races[index - 1]?.goals;
     for (const round of ROUNDS) {
       const row = rows[(round - 1) * game.races.length + index];
-      let goal = null;
-      if (race.goal && round === 1) {
-        goal = goalOf(game, index, row, race.goal);
-        if (!goal) tell(index, race.goal);
-      }
+      const wanted = round === 1 ? race.goal : null;
+      let goal = wanted ? goalOf(tries, row, wanted) : null;
+      if (!goal && round === 1 && index < 2) goal = giftFor(tries, row);
       const start = index + (round - 1) * 2;
-      const kinds = TRIED.map((_, n) => TRIED[(start + n) % TRIED.length]).filter((kind) => kind !== goals[0]?.kind);
+      const kinds = TRIED.map((_, n) => TRIED[(start + n) % TRIED.length]).filter((kind) => kind !== goals[0]?.kind)
+        // To take a single one is luck.
+        .filter((kind) => kind !== 'shortcuts' || tries.shortcutsIn(row) > 1);
       // Another one than in the race before, when there is a choice.
       kinds.sort((a, b) => (a === before?.[round - 1].kind) - (b === before?.[round - 1].kind));
       // Nobody should meet a goal by chance. Where every kind is met so, the one that is met least has to do.
-      let least = 3;
+      let least = 2;
       for (const kind of goal ? [] : kinds) {
-        // These two have no size, so luck can be asked first, which saves a drive.
-        if (least < 3 && ['no_walls', 'shortcuts'].includes(kind) && byChance(game, index, row, { kind }) >= least) continue;
-        const one = goalOf(game, index, row, kind);
-        const luck = one ? byChance(game, index, row, one) : 3;
+        const one = goalOf(tries, row, kind);
+        const luck = one ? byChance(tries, row, one) : 2;
         if (luck < least) [goal, least] = [one, luck];
         if (!least) break;
       }
-      goals.push(goal ?? { kind: 'perfect_nitro', size: 2 });
+      goal ??= { kind: goals[0]?.kind === 'perfect_nitro' ? 'long_drift' : 'perfect_nitro', size: 2 };
+      if (wanted && goal.kind !== wanted) tell(index, wanted, goal.kind);
+      goals.push(goal);
     }
     race.goals = goals;
-    delete race.goal;
   });
 }
 
@@ -264,10 +319,14 @@ export function castOf(game, own) {
   });
 }
 
-/** Fills in all that rewards add to a compiled game. `tell(race, kind)` hears of a goal that the race cannot have. */
-export function addRewards(game, { coins, help }, tell = () => {}) {
+/**
+ * Fills in all that rewards add to a compiled game. `tell(race, kind, other)` hears of a goal that the race cannot have, and
+ * which one it got. Choosing goals takes many test races: `kept` holds them for the next time, and without it there are no goals.
+ */
+export function addRewards(game, { coins, help }, kept, tell = () => {}) {
   game.rewards = { ...rewardsFor(coins), ...(help ? {} : { help }) };
   const rows = setPaces(game);
-  setGoals(game, rows, tell);
+  if (kept) setGoals(game, rows, kept, tell);
+  for (const race of game.races) delete race.goal;
   setPaints(game);
 }

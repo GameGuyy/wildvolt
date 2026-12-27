@@ -312,6 +312,8 @@ test('goals and paint of a race are those of the author, and what does not fit i
   assert.deepEqual(race('paint: gold').game.paints[0], { name: 'gold', colour: '#d9a520', race: 0, round: 1 });
   assert.equal(race('paint: #123456').game.paints[0].colour, '#123456');
   assert.match(race('paint: golt').problems[0].text, /Did you mean gold\?.*#d9a520/);
+  const wide = race('goal: no_walls', 'rewards { on: yes }');
+  assert.equal(wide.game.races[0].goals[0].kind, 'no_walls');
   assert.match(race('goal: shortcuts').problems[0].text, /track "Ring" has none\. Add a piece such as fork left 200/);
   const [alone] = race('goal: time', '').problems;
   assert.equal(alone.level, 'warn');

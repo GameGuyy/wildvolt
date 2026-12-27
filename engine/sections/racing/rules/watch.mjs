@@ -3,62 +3,100 @@
 
 /** A drift shorter than this share of a full one is no clean drift. */
 const CLEAN = 0.5;
-/** A softer touch than this is no hit: shortcuts are narrow, and even the best driver brushes a wall. */
-const BRUSH = 0.2;
+/** A softer touch than this is a scrape and no hit: shortcuts are narrow, and even the best driver brushes a wall. */
+const HARD = 0.35;
+/** One accident is often a wall and a crash. Within this many seconds they are one hit. */
+const SAME_HIT = 1;
+/** How many hard hits `no_walls` forgives. */
+const FORGIVEN = 1;
+/** Seconds of a drift that counts for `long_drift`. */
+export const LONG_DRIFT = 1.5;
+/** A goal counts only with a star. */
+const LAST_STAR = 3;
 
-/** `goal` is { kind, size }, or null. `goalState` has what the screen shows: `at` out of `of`, `met` and `lost`. */
+/** What the player reads for a goal, at most 28 letters; `one_` is for the size 1. */
+export const GOAL_SAYS = {
+  no_walls: 'Podium, at most 1 hard hit',
+  shortcuts: 'Take every shortcut', one_shortcuts: 'Take a shortcut once',
+  perfect_nitro: '{n} perfect nitros', one_perfect_nitro: 'One perfect nitro',
+  long_drift: '{n} drifts of 1.5 seconds', one_long_drift: 'One drift of 1.5 seconds',
+  time: 'Finish in {n} seconds',
+};
+export const goalSays = ({ kind, size }, says = GOAL_SAYS) => ((size === 1 && says[`one_${kind}`]) || says[kind]).replace('{n}', size);
+
+/**
+ * `goal` is { kind, size }, or null. For the screen there is `at` out of `of` (for `no_walls` the hits so far and those
+ * allowed), `ready` when only a star is missing, `met` at the finish, and `lost` as soon as it cannot be met any more.
+ */
 export class Watch {
   constructor(race, goal = null) {
     this.drifts = 0;
     this.perfects = 0;
     this.goal = goal;
     this.at = 0;
-    this.of = goal?.kind === 'shortcuts' ? race.track.forks.length * race.laps : goal?.size ?? 1;
+    this.of = goal?.size ?? (goal?.kind === 'shortcuts' ? race.track.forks.length * race.laps : FORGIVEN);
+    this.ready = false;
     this.met = false;
     this.lost = false;
+    this.hitAt = -SAME_HIT;
+    this.fork = -1;
+    this.long = false;
   }
 
   /** After every step of the race. */
   note(race) {
     const [me] = race.cars;
     let knocked = false;
-    let touched = false;
+    let hit = false;
     for (let i = 0; i < race.events.length; i++) {
       const { kind, car, power } = race.events[i];
       if (car !== 0) continue;
       if (kind === 'drift_end' && power >= CLEAN) this.drifts++;
       else if (kind === 'perfect') this.perfects++;
       else if (kind === 'knocked') knocked = true;
-      else if ((kind === 'wall' && power > BRUSH) || (kind === 'crash' && !knocked)) touched = true;
+      else if ((kind === 'wall' && power > HARD) || (kind === 'crash' && !knocked)) hit = true;
     }
-    if (this.goal && !this.met && !this.lost) this.judge(race, me, touched);
+    if (hit && race.time - this.hitAt < SAME_HIT) hit = false;
+    if (hit) this.hitAt = race.time;
+    if (this.goal && !this.met && !this.lost) this.judge(race, me, hit);
+    this.fork = me.fork;
   }
 
-  judge(race, me, touched) {
+  judge(race, me, hit) {
     const { kind, size } = this.goal;
     const over = me.finishedAt > 0;
     if (kind === 'no_walls') {
-      this.lost = touched;
-      this.met = over && !touched;
-    } else if (kind === 'perfect_nitro') {
-      this.at = this.perfects;
-      this.met = this.at >= size;
-    } else if (kind === 'long_drift') {
-      if (me.drift) this.at = Math.max(this.at, me.driftTime);
-      this.met = this.at >= size;
+      if (hit) this.at++;
+      this.ready = over && this.at <= FORGIVEN;
+      this.lost = this.at > FORGIVEN;
     } else if (kind === 'time') {
       this.at = me.finishedAt || race.time;
-      this.met = over && this.at <= size;
+      this.ready = over && this.at <= size;
       this.lost = this.at > size;
-    } else if (!race.track.forks.length) this.lost = true;
-    else {
-      // Shortcuts, one after the other. One that is behind the car and was not taken is lost.
-      const { forks, length } = race.track;
-      const next = this.at % forks.length;
-      if (me.fork === next) this.at++;
-      else if (me.dist > Math.floor(this.at / forks.length) * length + forks[next].join) this.lost = true;
-      this.met = this.at >= this.of;
+    } else {
+      if (kind === 'perfect_nitro') this.at = this.perfects;
+      else if (kind === 'long_drift') this.drift(me);
+      else if (size) this.at += me.fork >= 0 && this.fork < 0;
+      else this.shortcut(race, me);
+      this.ready = this.of > 0 && this.at >= this.of;
     }
-    if (over && !this.met) this.lost = true;
+    if (!over) return;
+    this.met = this.ready && me.place <= LAST_STAR;
+    this.lost = !this.met;
+  }
+
+  /** Each drift counts once, as soon as it is long enough. */
+  drift(me) {
+    const long = Boolean(me.drift) && me.driftTime >= LONG_DRIFT;
+    if (long && !this.long) this.at++;
+    this.long = long;
+  }
+
+  /** One after the other. One that is behind the car and was not taken is lost. */
+  shortcut({ track: { forks, length } }, me) {
+    if (this.at >= this.of) return;
+    const next = this.at % forks.length;
+    if (me.fork === next && this.fork !== next) this.at++;
+    else if (me.dist > Math.floor(this.at / forks.length) * length + forks[next].join) this.lost = true;
   }
 }

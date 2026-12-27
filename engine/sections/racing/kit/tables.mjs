@@ -2,12 +2,8 @@
 // one who wins everything. An AI reads them to see at once whether the coins, the cars and the rivals fit together.
 import { ROUNDS, walk } from '../rules/plan.mjs';
 import { LINES, MOST_STEPS, rivalSpeed, topOf } from '../rules/rewards.mjs';
+import { goalSays } from '../rules/watch.mjs';
 import { STYLES } from './playtest.mjs';
-
-/** How a goal is told in the kit's own words; the page has words of its own. */
-export const goalText = ({ kind, size }) => ({
-  no_walls: 'no walls', shortcuts: 'every shortcut', perfect_nitro: `${size} perfect nitros`, time: `under ${size} s`, long_drift: `a drift of ${size} s`,
-}[kind]);
 
 const places = (runs) => runs.map(({ place }) => place).join(' ');
 
@@ -32,7 +28,7 @@ export function tables(game, results) {
     const came = placesIn(results.races[index], player, round, player === 'second');
     const bought = [...buys, ...won.map((name) => `opens ${JSON.stringify(name)}`)].join(', ') || 'nothing';
     return `    ${index + 1} ${JSON.stringify(car)} ${LINES.map((line) => steps[line]).join('-')}, rivals at ${Math.round(100 * rivalSpeed(race, top, round) / top)}%, `
-      + `goal: ${goalText(race.goals[round - 1])}. +${earned} coins, then: ${bought}, ${left} left.${came ? ` Places: ${came}` : ''}`;
+      + `goal: ${goalSays(race.goals[round - 1])}. +${earned} coins, then: ${bought}, ${left} left.${came ? ` Places: ${came}` : ''}`;
   };
   const table = (player, title) => {
     const all = walk(game, player);

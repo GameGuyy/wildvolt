@@ -232,7 +232,7 @@ function fillRival(block, reportIn) {
 }
 
 /** Checks what one block says about another, and gives the finished game. */
-function assemble(blocks, reportIn, fine) {
+function assemble(blocks, reportIn, fine, kept) {
   const missing = (text) => reportIn(blocks[0]?.file ?? 'the game', 1, text, 'error', { scope: 'game' });
   if (!blocks.some(({ type }) => type === 'game')) missing('There is no game block. Add: game "My Game" { kind: racing }');
   const gameBlock = onlyBlock(blocks, 'game', reportIn);
@@ -321,16 +321,23 @@ function assemble(blocks, reportIn, fine) {
   if (made.rival.length || money.on) game.rivals = castOf(game, made.rival.map(({ value }) => value));
   if (money.on) {
     game.races = made.race.map(({ value }) => ({ ...value }));
-    addRewards(game, money, (index, kind) => {
+    addRewards(game, money, kept, (index, kind, other) => {
       const { block, value } = made.race[index];
-      reportIn(block.file, block.lines.goal, `The goal ${kind} does not fit race ${quote(value.name)}: the careful driver cannot meet it. The kit chose another. Write goal: no_walls, or leave the line out.`, 'warn', { scope: 'game' });
+      reportIn(block.file, block.lines.goal, `The goal ${kind} does not fit race ${quote(value.name)}: the careful driver cannot meet it. The kit chose ${other}. Write goal: ${other}, or leave the line out.`, 'warn', { scope: 'game' });
     });
   }
   return game;
 }
 
-/** Turns the game's files, a list of { name, text }, into { game, problems }: see `compileWith`, also for `how`. */
-export const compile = (files, how) => compileWith(files, RaceReader, LANGUAGE, assemble, how);
+/** The test races for goals in this run of the program. */
+const REMEMBERED = new Map();
+/**
+ * Turns the game's files, a list of { name, text }, into { game, problems }: see `compileWith`, also for `how`. `kept`
+ * remembers test races between commands, see `addRewards`; null leaves the goals out, which take most of the time.
+ */
+export const compile = (files, { kept = REMEMBERED, ...how } = {}) => (
+  compileWith(files, RaceReader, LANGUAGE, (blocks, report, fine) => assemble(blocks, report, fine, how.alone ? null : kept), how)
+);
 
 /** The blocks of the files, each with the line of everything in it. */
 export const blocksIn = (files) => readBlocks(files, RaceReader, LANGUAGE);

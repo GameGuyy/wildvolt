@@ -3,10 +3,10 @@ import assert from 'node:assert/strict';
 import { castFor } from '../rules/cast.mjs';
 import { drive } from '../rules/drivers.mjs';
 import { compile } from '../rules/lang.mjs';
-import { COINS, GOALS, PAINTS, castOf, goalDriver, rewardsFor, walk } from '../rules/plan.mjs';
+import { COINS, GOALS, PAINTS, castOf, rewardsFor, walk } from '../rules/plan.mjs';
 import { LINES, NO_STEPS, payFor, priceOf, rivalSpeed, topOf } from '../rules/rewards.mjs';
 import { createRace, stepRace } from '../rules/sim.mjs';
-import { Watch } from '../rules/watch.mjs';
+import { GOAL_SAYS, Watch, goalSays } from '../rules/watch.mjs';
 import { SIZES } from './sizes.mjs';
 import { files, game } from './sample.mjs';
 
@@ -14,12 +14,12 @@ import { files, game } from './sample.mjs';
 const changed = (from, to) => files.map((file) => ({ ...file, text: file.text.replace(from, to) }));
 
 /** A race of the sample with a made-up road, for the eyes of a Watch: `steps` holds what happens in each step. */
-const see = (goal, steps, { laps = 1, forks = [] } = {}) => {
-  const me = { finishedAt: 0, drift: 0, driftTime: 0, fork: -1, dist: 0 };
+const see = (goal, steps, { laps = 1, forks = [], step = 1 } = {}) => {
+  const me = { finishedAt: 0, place: 1, drift: 0, driftTime: 0, fork: -1, dist: 0 };
   const race = { cars: [me], events: [], laps, time: 0, track: { forks, length: 1000 } };
   const watch = new Watch(race, goal);
   for (const { events = [], ...change } of steps) {
-    race.time += 1;
+    race.time += step;
     Object.assign(me, change);
     race.events = events.map((event) => ({ car: 0, power: 1, ...event }));
     watch.note(race);
@@ -102,27 +102,45 @@ test('the first race always buys something, whatever the coins are', () => {
 });
 
 test('no goal is lost or met before its time', () => {
-  const hit = { events: [{ kind: 'wall', power: 0.5 }] };
-  const brush = { events: [{ kind: 'wall', power: 0.1 }] };
-  assert.equal(see({ kind: 'no_walls' }, [brush]).met, false, 'not before the finish');
-  assert.equal(see({ kind: 'no_walls' }, [brush, finish]).met, true);
-  assert.deepEqual([see({ kind: 'no_walls' }, [hit]).lost, see({ kind: 'no_walls' }, [hit, finish]).met], [true, false]);
-  assert.equal(see({ kind: 'no_walls' }, [{ events: [{ kind: 'knocked' }, { kind: 'crash' }] }, finish]).met, true, 'a rival did that');
-  assert.equal(see({ kind: 'no_walls' }, [{ events: [{ kind: 'wall', car: 1 }] }, finish]).met, true, 'the wall of somebody else');
+  const hit = (power, more) => ({ events: [{ kind: 'wall', power }], ...more });
+  const [hard, scrape] = [hit(0.4), hit(0.34)];
+  const walls = { kind: 'no_walls' };
+  assert.equal(see(walls, [scrape]).met, false, 'not before the finish');
+  assert.equal(see(walls, [scrape, {}, scrape, {}, scrape, finish]).met, true, 'scrapes are free');
+  assert.deepEqual([see(walls, [hard, {}]).lost, see(walls, [hard, {}, finish]).met], [false, true], 'one hard hit is allowed');
+  assert.equal(see(walls, [hard, {}, {}, hard]).lost, true, 'a second one is not');
+  assert.equal(see(walls, [hard, { ...hard, events: [{ kind: 'crash' }] }, finish], { step: 0.2 }).met, true, 'the crash that follows is the same hit');
+  assert.equal(see(walls, [hard, {}, { events: [{ kind: 'knocked' }, { kind: 'crash' }] }, finish]).met, true, 'a rival did that');
+  assert.equal(see(walls, [hard, {}, { events: [{ kind: 'wall', car: 1 }] }, finish]).met, true, 'the wall of somebody else');
 
   const perfect = { events: [{ kind: 'perfect' }] };
-  const two = see({ kind: 'perfect_nitro', size: 3 }, [perfect, perfect]);
-  assert.deepEqual([two.at, two.of, two.met, two.lost], [2, 3, false, false]);
-  assert.equal(see({ kind: 'perfect_nitro', size: 3 }, [perfect, perfect, finish]).lost, true);
-  assert.equal(see({ kind: 'perfect_nitro', size: 3 }, [perfect, perfect, perfect]).met, true);
+  const three = { kind: 'perfect_nitro', size: 3 };
+  const two = see(three, [perfect, perfect]);
+  assert.deepEqual([two.at, two.of, two.ready, two.met, two.lost], [2, 3, false, false, false]);
+  assert.equal(see(three, [perfect, perfect, finish]).lost, true);
+  const all = see(three, [perfect, perfect, perfect]);
+  assert.deepEqual([all.ready, all.met], [true, false], 'done, but it counts at the finish');
+  assert.equal(see(three, [perfect, perfect, perfect, finish]).met, true);
 
   assert.equal(see({ kind: 'time', size: 60 }, [finish]).met, true);
   assert.equal(see({ kind: 'time', size: 40 }, [finish]).lost, true);
   assert.equal(see({ kind: 'time', size: 2 }, [{}, {}, {}]).lost, true, 'as soon as the time is over');
 
   const slide = (driftTime) => ({ drift: 1, driftTime });
-  assert.equal(see({ kind: 'long_drift', size: 2 }, [slide(1.5), { drift: 0, driftTime: 0 }, slide(1.9)]).met, false, 'one drift, not two');
-  assert.equal(see({ kind: 'long_drift', size: 2 }, [slide(2)]).met, true);
+  const none = { drift: 0, driftTime: 0 };
+  const drifts = (size, ...steps) => see({ kind: 'long_drift', size }, steps);
+  assert.deepEqual([drifts(2, slide(1), slide(1.5), slide(2.5)).at, drifts(2, slide(1.4), none, slide(1.6), none, slide(1.7), none).at], [1, 2], 'each long one counts once');
+  assert.equal(drifts(2, slide(1.6), none, slide(1.6), finish).met, true);
+  assert.equal(drifts(2, slide(1.6), finish).lost, true);
+});
+
+test('every goal counts only with a star', () => {
+  const [perfect, fourth] = [{ events: [{ kind: 'perfect' }] }, { ...finish, place: 4 }];
+  for (const [goal, ...steps] of [[{ kind: 'no_walls' }], [{ kind: 'perfect_nitro', size: 1 }, perfect], [{ kind: 'time', size: 60 }], [{ kind: 'long_drift', size: 1 }, { drift: 1, driftTime: 2 }]]) {
+    assert.equal(see(goal, [...steps, { ...finish, place: 3 }]).met, true, goal.kind);
+    const lost = see(goal, [...steps, fourth]);
+    assert.deepEqual([lost.met, lost.lost], [false, true], goal.kind);
+  }
 });
 
 test('every shortcut counts once in each lap, and a missed one is lost', () => {
@@ -131,9 +149,26 @@ test('every shortcut counts once in each lap, and a missed one is lost', () => {
   const lap = all.map(({ fork, dist }) => ({ fork, dist: dist + 1000 }));
   const one = see({ kind: 'shortcuts' }, all, { forks, laps: 2 });
   assert.deepEqual([one.at, one.of, one.met, one.lost], [2, 4, false, false]);
-  assert.equal(see({ kind: 'shortcuts' }, [...all, ...lap], { forks, laps: 2 }).met, true);
+  assert.equal(see({ kind: 'shortcuts' }, [...all, ...lap, finish], { forks, laps: 2 }).met, true);
   assert.equal(see({ kind: 'shortcuts' }, [{ fork: -1, dist: 400 }], { forks, laps: 2 }).lost, true);
   assert.equal(see({ kind: 'shortcuts' }, [{}]).met, false, 'a road without shortcuts');
+  const [inside, out] = [{ fork: 0, dist: 250 }, { fork: -1, dist: 400 }];
+  const laps = see({ kind: 'shortcuts' }, [inside, inside, inside, inside, out], { forks: forks.slice(0, 1), laps: 3 });
+  assert.deepEqual([laps.at, laps.of, laps.ready], [1, 3, false], 'one shortcut counts once in a lap, however long the car is in it');
+  const again = [1000, 2000].flatMap((more) => [inside, inside, out].map(({ fork, dist }) => ({ fork, dist: dist + more })));
+  assert.equal(see({ kind: 'shortcuts' }, [inside, inside, out, ...again, finish], { forks: forks.slice(0, 1), laps: 3 }).met, true);
+  const once = see({ kind: 'shortcuts', size: 1 }, [{ fork: -1, dist: 400 }, { fork: 1, dist: 600 }], { forks, laps: 2 });
+  assert.deepEqual([once.at, once.of, once.ready, once.lost], [1, 1, true, false], 'any one will do');
+});
+
+test('a goal is told in at most 28 letters', () => {
+  const said = [
+    { kind: 'no_walls' }, { kind: 'shortcuts' }, { kind: 'shortcuts', size: 1 }, { kind: 'perfect_nitro', size: 1 }, { kind: 'perfect_nitro', size: 8 },
+    { kind: 'time', size: 195 }, { kind: 'long_drift', size: 1 }, { kind: 'long_drift', size: 24 },
+  ].map((goal) => goalSays(goal));
+  assert.deepEqual(said, ['Podium, at most 1 hard hit', 'Take every shortcut', 'Take a shortcut once', 'One perfect nitro', '8 perfect nitros', 'Finish in 195 seconds', 'One drift of 1.5 seconds', '24 drifts of 1.5 seconds']);
+  for (const text of [...said, ...Object.values(GOAL_SAYS)]) assert.ok(text.length <= 28, text);
+  assert.equal(goalSays({ kind: 'time', size: 60 }, { ...GOAL_SAYS, time: 'In {n} s!' }), 'In 60 s!', 'other words');
 });
 
 test('every race has a goal and another one the second time, and each paint is won once', () => {
@@ -149,26 +184,19 @@ test('every race has a goal and another one the second time, and each paint is w
   assert.equal(Object.values(PAINTS).filter(Boolean).length, 6);
 });
 
-test('the driver for a goal meets it, and the average one seldom', () => {
-  const met = (row, style, seed) => {
-    const race = createRace(game, row.index, { seed, car: row.car, steps: row.steps, round: row.round });
-    const watch = new Watch(race, game.races[row.index].goals[row.round - 1]);
-    while (race.phase !== 'finished' && race.time < 200) {
-      stepRace(race, drive(race, 0, style));
-      watch.note(race);
-    }
-    return watch.met;
-  };
-  const SEEDS = 8;
-  let chance = 0;
-  const rows = walk(game, 'second');
-  for (const row of rows) {
-    const times = (style) => Array.from({ length: SEEDS }, (_, i) => met(row, style, i + 1)).filter(Boolean).length;
-    const { kind } = game.races[row.index].goals[row.round - 1];
-    assert.ok(times(goalDriver(kind)) >= SEEDS * 0.4, `round ${row.round} race ${row.index + 1}: ${kind}`);
-    chance += times('average');
-  }
-  assert.ok(chance / (rows.length * SEEDS) < 0.35, `met by chance: ${chance} of ${rows.length * SEEDS}`);
+test('the first two goals are gifts: one perfect nitro, then a shortcut', () => {
+  assert.deepEqual(game.races.slice(0, 2).map(({ goals }) => goals[0]), [{ kind: 'perfect_nitro', size: 1 }, { kind: 'shortcuts', size: 1 }]);
+  const straight = compile(changed(/fork (left|right) \d+[^\n]*/g, 'straight 60')).game;
+  assert.deepEqual(straight.races[1].goals[0], { kind: 'long_drift', size: 1 }, 'a road without shortcuts');
+});
+
+test('a goal that the author names is taken, or the one that came instead is told', () => {
+  const only = compile(changed('level: 0.2', 'goal: shortcuts, level: 0.2'));
+  assert.deepEqual([only.problems, only.game.races[0].goals[0]], [[], { kind: 'shortcuts' }], 'also a single shortcut');
+  const { game: other, problems: [told] } = compile(changed('level: 0.9', 'goal: no_walls, level: 0.9'));
+  const { kind } = other.races[7].goals[0];
+  assert.notEqual(kind, 'no_walls');
+  assert.ok(told.text.endsWith(`The kit chose ${kind}. Write goal: ${kind}, or leave the line out.`), told.text);
 });
 
 test('there is always one main rival, who comes back, and everybody has a name and a mood', () => {

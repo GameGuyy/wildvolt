@@ -452,7 +452,7 @@ test('a figure eight is raced to the end, under its own bridge', () => {
 test('the player hears of every new place, and nobody else does', () => {
   const heard = [];
   let place = 6;
-  run(1, 'careful', 3, { watch: ({ events, cars, phase }) => {
+  run(1, 'average', 3, { watch: ({ events, cars, phase }) => {
     const told = events.filter((event) => event.kind === 'place');
     if (phase !== 'racing') return;
     assert.equal(told.length, cars[0].place === place ? 0 : 1);
