@@ -2,7 +2,7 @@
 // race and a paint for each goal, and people to race against. The kit works all of it out while it compiles a game, so the
 // page only holds the answers.
 import { clamp } from '../../../core/maths.mjs';
-import { drive } from './drivers.mjs';
+import { STYLES, drive } from './drivers.mjs';
 import { LINES, MOST_STEPS, NO_STEPS, payFor, priceOf, topOf } from './rewards.mjs';
 import { createRace, stepRace } from './sim.mjs';
 import { Watch } from './watch.mjs';
@@ -106,8 +106,14 @@ function setPaces(game) {
 export const GOALS = ['no_walls', 'shortcuts', 'perfect_nitro', 'time', 'long_drift'];
 /** The order in which the kit tries them, begun at another place in each race. */
 const TRIED = ['perfect_nitro', 'time', 'no_walls', 'shortcuts', 'long_drift'];
-/** The test driver that shows how a goal is met: one that keeps out of the narrow shortcuts, one that holds its drifts. */
-export const goalDriver = (kind) => ({ no_walls: 'tidy', long_drift: 'slider' }[kind] ?? 'careful');
+/** Careful, and stays out of the narrow shortcuts: shows that a race can be driven without touching a wall. */
+const TIDY = { ...STYLES.careful, shortcuts: 0 };
+/** Tidy, and holds every drift until the bend is really over, or for as long as the road lets it. */
+const SLIDER = { ...TIDY, react: 2, wobble: 0.02, drifts: 1, perfect: 0, nitro: 0.95, line: 0.2, holds: true };
+/** Average, but never drifts and never touches nitro: from race 3 on this must not be enough to win. */
+export const PLAIN = { ...STYLES.average, drifts: 0, perfect: 0, nitro: 2 };
+/** The test driver that shows how a goal is met. */
+export const goalDriver = (kind) => ({ no_walls: TIDY, long_drift: SLIDER }[kind] ?? 'careful');
 const LONGEST_TRY = 200;
 
 const tried = new Map();

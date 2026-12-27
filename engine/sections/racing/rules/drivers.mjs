@@ -8,17 +8,12 @@ import { valueAt } from './track.mjs';
 /**
  * react: steps between two looks at the road. wobble: how unsteady the hand is. margin: speed kept in hand for bends,
  * above 1 is careful. drifts, shortcuts, perfect: how often they do it. nitro: the bar at which they use it.
- * line: how closely they follow the racing line. slips: mistakes a minute.
+ * line: how closely they follow the racing line. slips: mistakes a minute. holds: slides on until a bend is over.
+ * The kit has more of them, in plan.mjs, and hands them over as they are.
  */
-const STYLES = {
+export const STYLES = {
   careful: { react: 3, wobble: 0.03, margin: 1.06, drifts: 0.95, shortcuts: 1, perfect: 0.9, nitro: 0.45, line: 0.9, slips: 0, avoid: 1 },
-  // Careful, and stays out of the narrow shortcuts: shows that a race can be driven without touching a wall.
-  tidy: { react: 3, wobble: 0.03, margin: 1.06, drifts: 0.95, shortcuts: 0, perfect: 0.9, nitro: 0.45, line: 0.9, slips: 0, avoid: 1 },
-  // Tidy, and holds every drift until the bend is really over, or for as long as the road lets it.
-  slider: { react: 2, wobble: 0.02, margin: 1.06, drifts: 1, shortcuts: 0, perfect: 0, nitro: 0.95, line: 0.2, slips: 0, avoid: 1, holds: true },
   average: { react: 7, wobble: 0.12, margin: 0.99, drifts: 0.6, shortcuts: 0.5, perfect: 0.35, nitro: 0.35, line: 0.6, slips: 2.5, avoid: 0.8 },
-  // Average, but never drifts and never touches nitro: from race 3 on this must not be enough to win.
-  plain: { react: 7, wobble: 0.12, margin: 0.99, drifts: 0, shortcuts: 0.5, perfect: 0, nitro: 2, line: 0.6, slips: 2.5, avoid: 0.8 },
   hurried: { react: 11, wobble: 0.2, margin: 0.8, drifts: 0.25, shortcuts: 0.4, perfect: 0.1, nitro: 0.13, line: 0.3, slips: 7, avoid: 0.2 },
 };
 
@@ -53,6 +48,7 @@ export function newMind(random, level, who) {
 
 const styleOf = (mind, style) => {
   if (style === 'rival') return mind.rival;
+  if (style?.react) return style;
   if (!Object.hasOwn(STYLES, style)) throw new Error(`There is no driver called ${style}. Use careful, average, hurried or rival.`);
   return STYLES[style];
 };

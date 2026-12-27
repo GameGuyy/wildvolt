@@ -8,7 +8,7 @@ import {
   CAR_LENGTH, CAR_WIDTH, KMH, NITRO_MIN, PERFECT_FROM, PERFECT_TO, createRace, fingerprint, stepRace,
 } from '../rules/sim.mjs';
 import { valueAt } from '../rules/track.mjs';
-import { walk } from '../rules/plan.mjs';
+import { PLAIN, walk } from '../rules/plan.mjs';
 import { game } from './sample.mjs';
 
 const input = (steer = 0, brake = false, nitro = false) => ({ steer, brake, nitro });
@@ -578,7 +578,7 @@ test('balance: with what a player owns who was always second, every race can be 
     for (const style of styles) {
       let won = 0;
       for (let seed = 1; seed <= SEEDS; seed++) {
-        const race = run(index, style, seed, { car, steps });
+        const race = run(index, style === 'plain' ? PLAIN : style, seed, { car, steps });
         const [least, most] = index ? [50, 150] : [35, 60];
         assert.ok(race.time >= least && race.time <= most, `race ${index + 1} took ${race.time} s`);
         if (race.cars[0].place === 1) won++;

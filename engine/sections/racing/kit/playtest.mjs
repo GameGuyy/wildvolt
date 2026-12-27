@@ -1,7 +1,7 @@
 // Races every race of a game with the test drivers, in the same simulation that runs on the phone, and writes down what
 // happened. Nothing here judges; that is for `checks.mjs`.
 import { drive } from '../rules/drivers.mjs';
-import { carBy, starsFor, walk } from '../rules/plan.mjs';
+import { PLAIN, carBy, starsFor, walk } from '../rules/plan.mjs';
 import { KMH, createRace, stepRace } from '../rules/sim.mjs';
 import { buildTrack, rampAt } from '../rules/track.mjs';
 
@@ -53,7 +53,7 @@ function extrasFor(game, index) {
   const row = (player, round) => walk(game, player)[(round - 1) * game.races.length + index];
   const all = [
     { what: 'first', style: 'careful', row: row('first', 1) }, { what: 'again', style: 'careful', row: row('second', 2) },
-    ...(index >= 2 ? [{ what: 'plain', style: 'plain', row: row('second', 1) }] : []),
+    ...(index >= 2 ? [{ what: 'plain', style: PLAIN, row: row('second', 1) }] : []),
   ];
   const same = ({ car, steps }) => JSON.stringify([car, steps]);
   // Who wins everything and owns the same drives the same race.
