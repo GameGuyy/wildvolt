@@ -3,7 +3,7 @@
 
 /** Read by the page. Only a game with rewards holds them. */
 export const REWARD_WORDS = {
-  coins: ['Coins', 9], goal: ['Goal', 9], second_round: ['Second round', 18], shop: ['Shop', 9], buy: ['Buy', 8], use: ['Use', 8], owned: ['Owned', 10],
+  coins: ['Coins', 9], goal: ['Goal', 9], second_round: ['Second round', 18], shop: ['Shop', 9], buy: ['Buy', 8], owned: ['Owned', 10],
   // What a race pays
   pay_place: ['Place', 14], pay_skill: ['Clean driving', 16], pay_goal: ['Goal', 14],
   // Upgrades: the names of the lines, beside `nitro`, and what a step changes

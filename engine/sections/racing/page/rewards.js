@@ -2,7 +2,7 @@
 // What a player has and buys in a game with rewards, as the page shows it: the upgrades in the garage, how the car looks
 // with them, and what every race is made with. The rules are in rules/purse.mjs and those beside it.
 
-import { ease, light } from '../../../core/page/gl.js';
+import { clamp, ease, light, normalise } from '../../../core/page/gl.js';
 import { keyOf } from '../../../core/page/store.js';
 import { written } from '../../../core/ui/texts.mjs';
 import { Duel, gainOf, nextStep, secondOpen } from '../rules/next.mjs';
@@ -12,7 +12,7 @@ import { buyGood } from '../rules/shop.mjs';
 import { Watch } from '../rules/watch.mjs';
 import { homeFacts, placesOf, rivalOf } from '../ui/home.mjs';
 import { gapText, goalNow } from '../ui/duel.mjs';
-import { leadOf, paceOf, payFacts } from '../ui/payday.mjs';
+import { LANDS, leadOf, paceOf, payFacts, wonScreen } from '../ui/payday.mjs';
 import { gainText } from '../ui/reward-texts.mjs';
 import { shelfOf, shelfScreen } from '../ui/shelf.mjs';
 import { vivid } from './cars.js';
@@ -24,6 +24,8 @@ const REV = 1.1; // seconds that the engine is heard after an upgrade
 const STANDING = { top: 50, slide: 0, steer: 0, burst: 0, pad: 0, crashed: 0, wallRest: 0 };
 const TOLD = 3600; // ms that the garage says what was bought
 const NEAR = 70; // metres within which the rival's name is seen over the car
+const SHOWN = 2900; // ms that a won car is shown
+const BLACK = [0, 0, 0];
 const AGAIN = 4; // seconds in which only one of the two is said to have passed the other
 
 const counts = new Map();
@@ -201,6 +203,58 @@ export class Rewards {
     [0, 1, 2].forEach((k) => setTimeout(() => sound.play('coin', 0.7, 1 + i * 0.12 + k * 0.06), 300 + k * 70));
   }
 
+  // ---- A car is won ----
+
+  /** What the buttons of the finish do. When cars were won there, every way out shows them first. */
+  leaving(press, won) {
+    this.prizes = won.map((car) => this.game.cars.indexOf(car));
+    const { step, ...ways } = { ...press, ...this.press };
+    return { step, ...Object.fromEntries(Object.entries(ways).map(([name, go]) => [name, () => (this.prizes.length ? this.reveal() : go())])) };
+  }
+
+  /** The first car of `prizes` stands alone in the dark, and a light passes over it. A touch ends it. The player then sits in it. */
+  async reveal() {
+    const { menu, progress, game, sound } = this;
+    const { app } = menu;
+    const { name } = game.cars[progress.car = this.prizes.shift()];
+    this.save();
+    app.dark(true);
+    await new Promise((done) => setTimeout(done, 200));
+    await app.toMenu();
+    $('menu').hidden = true;
+    const end = (e) => {
+      e?.stopPropagation();
+      clearTimeout(over);
+      removeEventListener('click', end, true);
+      this.prize = this.stage.lit = null;
+      app.cards.close();
+      if (this.prizes.length) this.reveal(); else menu.show();
+    };
+    const over = setTimeout(end, SHOWN);
+    addEventListener('click', end, true);
+    this.prize = { time: 0 };
+    app.cards.open((about) => wonScreen(about, name, game.screens.finish.places), { name: 'finish', label: written(game.words.new_car, { car: name }), back: end });
+    app.dark(false);
+    sound.play('up', 0.6, 0.7);
+  }
+
+  /** The lamp goes from behind the car to its front, then stays. */
+  light(prize, dt, view) {
+    const { stage, sound, progress } = this;
+    const before = prize.time;
+    const now = prize.time += dt;
+    if (before < LANDS && now >= LANDS) { this.revving = REV; sound.play('star', 1, 0.7); this.buzz(40); }
+    const on = progress.settings.calm ? 1 : clamp((now - 0.2) / (LANDS - 0.2), 0, 1);
+    const grey = (v) => [v, v, v];
+    const { baseForward: ahead, baseUp, baseRight, pos } = view;
+    const dark = { ...stage.air, haze: BLACK, hazeSun: BLACK, thick: 0.05, night: 1, lamps: 0, wet: 0, snow: 0, bounce: grey(0.01) };
+    stage.lit = {
+      ...dark, sunAt: normalise(ahead.map((v, i) => v * 1.1 + baseUp[i] * 0.7 + baseRight[i] * 0.5)), direct: grey(0.1 + 2.5 * on ** 3), ambient: grey(0.08), thick: 0,
+      glow: ahead, third: on < 1 ? 3.2 - 6.6 * on - ahead.reduce((sum, v, i) => sum + v * pos[i], 0) : 0,
+      round: { ...dark, direct: grey(0.05 * on), ambient: grey(0.02) },
+    };
+  }
+
   // ---- The garage ----
 
   /** The race to drive next, whatever there is to buy: { index, round, why, ... }. */
@@ -340,6 +394,13 @@ export class Rewards {
 
   /** Every frame in the garage: there is less room than in others, so the eye stands further back, and glides when something comes or goes. */
   stand(camera, view, angle, dt, tall, x, y) {
+    const { prize } = this;
+    if (prize) {
+      this.light(prize, dt, view);
+      this.facing = 2.25 + prize.time * (this.progress.settings.calm ? 0 : 0.14);
+      camera.circle(view, this.facing, tall ? 5.6 : 5, 0.95, tall ? 0.8 : 0.42, dt, tall ? 0.2 : 0.2, 0);
+      return;
+    }
     const at = this.seat ??= [x, y];
     // Flames and smoke are seen from behind.
     const to = this.behind ? 0.42 : angle;

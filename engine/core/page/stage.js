@@ -45,14 +45,20 @@ export class Stage {
     if (this.canvas.height !== height) this.canvas.height = height;
   }
 
-  /** Starts a frame: clears the picture and sends the numbers. `one` and `two` are the section's own, as in `fillFrame`. */
-  begin(camera, time, air, one, two) {
-    const { gl, canvas, view, stats } = this;
-    stats.calls = 0; stats.triangles = 0;
-    viewMatrix(view, camera, canvas.width / canvas.height);
-    fillFrame(this.frame, view, camera.eye, time, air, one, two);
+  /** Sends the numbers of a frame. `one` and `two` are the section's own, as in `fillFrame`. */
+  send(camera, time, air, one, two) {
+    const { gl } = this;
+    fillFrame(this.frame, this.view, camera.eye, time, air, one, two);
     gl.bindBuffer(gl.UNIFORM_BUFFER, this.numbers);
     gl.bufferData(gl.UNIFORM_BUFFER, this.frame, gl.DYNAMIC_DRAW);
+  }
+
+  /** Starts a frame: clears the picture and sends the numbers, given as for `send`. */
+  begin(...all) {
+    const { gl, canvas, view, stats } = this;
+    stats.calls = 0; stats.triangles = 0;
+    viewMatrix(view, all[0], canvas.width / canvas.height);
+    this.send(...all);
     gl.viewport(0, 0, canvas.width, canvas.height);
     gl.enable(gl.DEPTH_TEST);
     gl.enable(gl.CULL_FACE);

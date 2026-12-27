@@ -151,7 +151,7 @@ export class Life {
     state.paused = false;
     $('hud').hidden = true;
     $('title').hidden = true;
-    this.play.toMenu();
+    return this.play.toMenu();
   }
 
   /** Before a game: darkens the screen. False when one is starting already. Call `started` once all is ready. */

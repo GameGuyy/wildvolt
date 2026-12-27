@@ -16,7 +16,7 @@ import { earn } from '../rules/purse.mjs';
 import { goalNow } from '../ui/duel.mjs';
 import { homeFacts } from '../ui/home.mjs';
 import { outline } from '../ui/outline.mjs';
-import { payFacts } from '../ui/payday.mjs';
+import { payFacts, wonScreen } from '../ui/payday.mjs';
 import { shelfOf, shelfScreen } from '../ui/shelf.mjs';
 import { countWord, finishScreen, menuFacts, menuScreen, playingScreen, saidWord } from '../ui/screens.mjs';
 import { roadOf } from './playtest.mjs';
@@ -139,6 +139,7 @@ export function wordScreens(game) {
     ...(game.rewards ? ['passed_you', 'you_passed'].map((key) => flash(saidWord, written(words[key], { rival: game.rivals.find(({ main }) => main).name }))) : []),
     ...[1, 2, 3, 4].map((place) => ['finish', (about) => endOf(game, about, { place, seconds: 80, stars: 4 - place, news: [written(words.new_car, { car: game.cars[0].name })], podium: [{ place, me: true }], hasNext: place > 1 })]),
     ...shelves(game),
+    ...(game.rewards ? game.cars.slice(1).map(({ name }) => ['finish', (about) => wonScreen(about, name, game.screens.finish.places)]) : []),
   ];
 }
 

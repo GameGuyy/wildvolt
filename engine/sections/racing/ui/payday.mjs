@@ -6,7 +6,11 @@ import { written } from '../../../core/ui/texts.mjs';
 import { nextStep } from '../rules/next.mjs';
 import { shopOf } from '../rules/shop.mjs';
 import { coin, goalLine, goalOf, pieces, purseOf, rivalLine, rivalOf, stepsOf, tiny } from './home.mjs';
+import { saidWord } from './playing.mjs';
 import { nextText } from './reward-texts.mjs';
+
+/** Seconds after which the name of a won car lands, when the light has passed over it. */
+export const LANDS = 1.3;
 
 /** Seconds: the goal after the last star, the pay after the goal, each pay after the one before, and the buttons after all. */
 const PACE = { goal: 0.15, pay: 0.35, each: 0.3 };
@@ -109,5 +113,15 @@ export function payScreen(ctx, end, places, { place, won, times, steps }) {
     ']finish:podium': 0,
   };
   return ways[ctx.arrange]();
+}
+
+/** A car was won: its name lands under it. The page makes the dark round the car, and the light that passes over it. */
+export function wonScreen(ctx, name, places) {
+  const plate = saidWord(ctx, name, ctx.p.accent);
+  Object.assign(plate.kids[0], { id: 'prize', least: 0.4 });
+  // The words say `New car: {car}`: what is beside the name stands over it.
+  const over = ctx.words.new_car.replace('{car}', '').replace(/^[\s:]+|[\s:]+$/g, '');
+  if (over) plate.kids.unshift(say(over, 'button', { align: 'center', least: 0.7 }));
+  return { shade: null, parts: placedAs([{ name: 'new_car', place: 'bottom', gap: 10, make: () => ({ ...plate, align: 'center', cls: 'stamp', after: LANDS }) }], places) };
 }
 /*! ]coins:on */

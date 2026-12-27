@@ -119,6 +119,10 @@ void main() {
   c += mix(ahead, behind, back) * (.55 + .45 * facing);
   // At night the lights of the place run along the edges of the paint.
   c += (base * .22 + (uAmb.rgb + .04) * edge * .9) * (1.1 - base) * uSunCol.a * step(.15, vLook.x) * shine;
+  if (uGlow.w != 0.) { // a bar of light passes over a car in the dark: uGlow is then the way ahead, and where the bar is
+    float ahead = dot(uEye.xyz - vToEye, uGlow.xyz) + uGlow.w;
+    c = c * smoothstep(.5, -.6, ahead) + (base + .22) * 2.2 * exp(-ahead * ahead * 16.) * (.3 + facing);
+  }
   c = mix(c, vec3(1.6), uState.w);
   outColor = vec4(show(mix(c, vHaze.rgb, vHaze.a)), 1.);
 }`;

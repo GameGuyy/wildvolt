@@ -60,7 +60,7 @@ layout(std140) uniform Frame {
   vec4 uGnd;     // light from the ground, thickness of the haze
   vec4 uHaze;    // colour, brightness of lamps
   vec4 uHazeSun; // colour towards the sun, another number of the section's own
-  vec4 uGlow;    // the look's bright colour, spare
+  vec4 uGlow;    // the look's bright colour, a third number of the section's own
   vec4 uLine;    // a colour of the section's own, snow on the ground
   vec4 uSky;     // colour overhead, spare
 };

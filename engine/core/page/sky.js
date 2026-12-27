@@ -45,7 +45,7 @@ export function airOf(look) {
 
 function put(out, at, c, w) { out[at] = c[0]; out[at + 1] = c[1]; out[at + 2] = c[2]; out[at + 3] = w; }
 
-/** Fills the numbers every shader reads. `one`, `two` and `air.line`, a colour, are the section's own: see FRAME. */
+/** Fills the numbers every shader reads. `one`, `two`, `air.third` and `air.line`, a colour, are the section's own: see FRAME. */
 export function fillFrame(out, view, eye, time, air, one = 0, two = 1) {
   out.set(view, 0);
   put(out, 16, eye, time);
@@ -55,7 +55,7 @@ export function fillFrame(out, view, eye, time, air, one = 0, two = 1) {
   put(out, 32, air.bounce, air.thick);
   put(out, 36, air.haze, air.lamps);
   put(out, 40, air.hazeSun, two);
-  put(out, 44, air.glow, 0);
+  put(out, 44, air.glow, air.third ?? 0);
   put(out, 48, air.line ?? air.glow, air.snow);
   put(out, 52, air.top, 0);
 }

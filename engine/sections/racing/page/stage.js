@@ -107,9 +107,10 @@ export class RaceStage extends Stage {
     await step();
   }
 
-  /** `scene`: camera, views, time, dt, blur, rush, velocity, and floor, the height of the road. */
+  /** `lit`: the light on one car alone in the dark, as `air`, with that of everything else as `round`. `scene`: camera, views, time, dt, blur, rush, velocity, and floor, the height of the road. */
   draw(scene, level) {
-    const { gl, programs, air, world, look, view, stats, effects } = this;
+    const { gl, programs, lit, world, look, view, stats, effects } = this;
+    const air = lit ?? this.air;
     const { camera } = scene;
     const keep = LEVELS[level];
     this.begin(camera, scene.time, air, scene.blur, world.parts.lampGap);
@@ -121,13 +122,14 @@ export class RaceStage extends Stage {
     useTexture(gl, PICTURE_PLACES.uFar, look.strip);
 
     drawCars(gl, programs, this.garage, this.wheels, scene.views, keep.detail, stats);
+    if (lit) this.send(camera, scene.time, lit.round, scene.blur, world.parts.lampGap);
     drawRoads(gl, programs, world.parts, air, view, camera.eye, 1500 * keep.reach, stats);
-    drawCopies(gl, programs.copies.program, this.props, world.placed, view, camera.eye, keep.reach, stats, cheer, scene.views);
+    if (!lit) drawCopies(gl, programs.copies.program, this.props, world.placed, view, camera.eye, keep.reach, stats, cheer, scene.views);
     drawGround(gl, programs, world.parts, air, world.place.paved, view, stats);
-    drawSky(gl, programs, this.sky, this.farTone, keep.far, stats);
+    if (!lit) drawSky(gl, programs, this.sky, this.farTone, keep.far, stats);
     if (keep.shine) glowCars(effects, this.garage, scene.views, camera.eye, air.night);
     effects.drawGround(gl, programs, stats);
-    if (keep.shine && air.night > 0.2) {
+    if (keep.shine && air.night > 0.2 && !lit) {
       gl.blendFunc(gl.ONE, gl.ONE);
       if (air.lamps > 0) drawShine(gl, programs, this.props.lamp, LAMP_SHINE, LAMP_TONE, false, scene.floor, stats);
       if (world.placed.packed.neonHouse) drawShine(gl, programs, this.props.neonHouse, SIGN_SHINE, LAMP_TONE, true, scene.floor, stats);

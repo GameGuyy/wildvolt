@@ -110,7 +110,7 @@ screen menu { arrange: big_car }
 
 - `screen playing` has the parts place, lap, clock, map, speed, nitro_bar, pause, steering and buttons. Each takes a place: top_left, top, top_right, left, right, bottom_left, bottom, bottom_right, or `under`, `over` or `beside` another part. After it, or alone, a size: S, M, L. `off` takes a part away.
 - `arrange`: start has poster, sign, badge; menu has sides, stack, big_car; pause has side, note, band; finish has side, report, podium.
-- With `rewards`, menu also has coins, upgrades, goal, rival, why, paint, shop and shelf (their card), playing goal and rival, finish coins, goal, pay and rival: `screen menu { rival: off, goal: top L }`.
+- With `rewards`, menu also has coins, upgrades, goal, rival, why, paint, shop and shelf (their card), playing goal and rival, finish coins, goal, pay, rival and new_car: `screen menu { rival: off, goal: top L }`.
 - `play` says when parts lie on each other or on the car, and names the line.
 
 ## Words
@@ -131,7 +131,7 @@ Every word that a player reads can be changed. When one is too long, the game ke
 
 With `rewards`:
 
-- **Coins and shop:** coins, goal, second_round, shop, buy, use, owned, pay_place, pay_skill, pay_goal, flame, smoke, rival_paint, shop_rival, shop_paint, purse_lost
+- **Coins and shop:** coins, goal, second_round, shop, buy, owned, pay_place, pay_skill, pay_goal, flame, smoke, rival_paint, shop_rival, shop_paint, purse_lost
 - **Upgrades:** engine, tyres, step_of, to_go, faster, gain_top, gain_seconds_to, gain_push, gain_fill, gain_burst, gain_lasts
 - **The next step:** then_buy, then_save, then_car, then_car_one, then_next, then_again, then_goal, then_stars, then_time
 - **Goals:** goal_no_walls, goal_shortcuts, goal_perfect_nitro, goal_long_drift, goal_time, goal_beat_rival, goal_any_beat_rival; for a single one goal_one_shortcuts, goal_one_perfect_nitro, goal_one_long_drift

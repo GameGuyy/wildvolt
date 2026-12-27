@@ -165,6 +165,33 @@ describe('rewards', { concurrency: 4 }, () => {
     assert.equal(there, true);
   });
 
+  test('a car that was won is shown for at most three seconds, a touch ends it, and then the player sits in it', async (t) => {
+    const page = await open(t, { name: 'won', start: false });
+    await page.tap('#start');
+    await at(page, 'menu');
+    await drive(page);
+    assert.equal(await page.evaluate(() => window.wvr.hooks.progress.car), 0);
+    const scene = () => page.waitForFunction(() => document.getElementById('prize')?.textContent, null, { timeout: 8000 });
+    await page.tap('#cards');
+    await page.waitForTimeout(420);
+    await page.tap('[data-press=home]');
+    const name = await (await scene()).jsonValue();
+    const began = Date.now();
+    const dark = await page.evaluate(() => ({ air: window.wvr.hooks.stage.lit?.haze, menu: document.getElementById('menu').hidden, car: window.wvr.hooks.progress.car }));
+    assert.deepEqual(dark, { air: [0, 0, 0], menu: true, car: 1 });
+    assert.equal(name, (await page.evaluate(() => window.wvr.hooks.stage.game.cars[1].name)));
+    await page.waitForFunction(() => !document.getElementById('menu').hidden, null, { timeout: 5000 });
+    assert.ok(Date.now() - began < 3600, `${Date.now() - began} ms`);
+    assert.equal(await text(page, 'carName'), name);
+    assert.equal(await page.evaluate(() => window.wvr.hooks.stage.lit), null);
+    // Once more, by the large button of the next race, and with a touch in the middle of it.
+    await page.evaluate(() => { const { run } = window.wvr.hooks; run.rewards.prizes = [2]; run.rewards.reveal(); });
+    await scene();
+    await page.touchscreen.tap(400, 180);
+    await page.waitForFunction(() => !document.getElementById('menu').hidden, null, { timeout: 700 });
+    assert.equal(await page.evaluate(() => window.wvr.hooks.progress.car), 2);
+  });
+
   /** The car in the garage as it is drawn. */
   const seen = (page) => page.evaluate(() => { const [{ flame, smokes, paint, nitro }] = window.wvr.hooks.run.scene.views; return { flame: Boolean(flame), smokes: Boolean(smokes), paint: paint && [...paint], burns: nitro > 0.5 }; });
 

@@ -8,7 +8,7 @@ import { keyOf } from '../../../core/page/store.js';
 import { emptyProgress, noteRace } from '../page/save.js';
 import { compile } from '../rules/lang.mjs';
 import { earn } from '../rules/purse.mjs';
-import { payFacts } from '../ui/payday.mjs';
+import { payFacts, wonScreen } from '../ui/payday.mjs';
 import { finishScreen } from '../ui/screens.mjs';
 import { SCREENS, STYLES } from '../ui/styles.mjs';
 import { files } from './sample.mjs';
@@ -90,11 +90,11 @@ test('it builds up in order: place, stars, goal, each pay, and the buttons after
   }
 });
 
-test('coins, pay, goal and rival of the finish can be moved, made larger or left out', () => {
-  const bits = { coins: /^4321$/, pay: /Clean driving/, goal: /One perfect nitro/, rival: /Vex/ };
+test('the name of a won car, coins, pay, goal and rival of the finish can be moved, made larger or left out', () => {
+  const bits = { coins: /^4321$/, pay: /Clean driving/, goal: /One perfect nitro/, rival: /Vex/, new_car: /^Halcyon$/ };
   assert.deepEqual(Object.keys(SCREENS.finish.parts).sort(), Object.keys(bits).sort());
   for (const base of Object.keys(STYLES)) for (const [name, sign] of Object.entries(bits)) {
-    const show = (line) => { const game = made(base, line ? `screen finish { ${name}: ${line} }` : ''); return finish(game, ended(game, { coins: 4321 })); };
+    const show = (line) => { const game = made(base, line ? `screen finish { ${name}: ${line} }` : ''); return name === 'new_car' ? placeScreen(game, 'finish', (about) => wonScreen(about, 'Halcyon', game.screens.finish.places), [800, 360]) : finish(game, ended(game, { coins: 4321 })); };
     const seen = (screen) => boxes(screen).filter(({ text }) => sign.test(String(text ?? '')));
     assert.equal(seen(show('')).length, 1, `${base} ${name}`);
     assert.equal(seen(show('off')).length, 0, `${base} ${name} off`);

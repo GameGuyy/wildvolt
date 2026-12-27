@@ -72,7 +72,7 @@ const app = {
   jolt() { camera.showShake(); },
   showRace() { clearTimeout(app.waiting); app.waiting = setTimeout(() => visit(), 260); },
   startRace, again: () => startRace(state.raceIndex, progress.car, state.round),
-  toMenu: () => life.toMenu(), resume: () => life.resume(), testPhone: () => life.testPhone(),
+  toMenu: () => life.toMenu(), dark: (on) => life.dark(on), resume: () => life.resume(), testPhone: () => life.testPhone(),
   nextRace() {
     const { index, round } = rewards?.next() ?? { index: (state.raceIndex + 1) % game.races.length };
     startRace(index, progress.car, round);
@@ -179,7 +179,7 @@ function toMenu() {
   menu.show();
   sound.setMusic('menu');
   sound.drive(QUIET, true, 0, 0);
-  if (menu.race !== state.raceIndex) visit();
+  return menu.race !== state.raceIndex && visit();
 }
 const QUIET = { speed: 0, top: 50, slide: 0, steer: 0, burst: 0, pad: 0, crashed: 0, wallRest: 0 };
 
