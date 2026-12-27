@@ -91,7 +91,7 @@ describe('the parts of the page', () => {
   let browser;
   let parts;
   before(async () => {
-    const names = ['controls'];
+    const names = ['controls', 'gl', 'lit', 'painters', 'shape', 'sky', 'stack', 'stage'];
     const contents = names.map((name) => `export * from './${name}.js';`).join('\n');
     const resolveDir = fileURLToPath(new URL('../page/', import.meta.url));
     const { outputFiles } = await build({ stdin: { contents, resolveDir }, bundle: true, write: false, format: 'iife', globalName: 'core' });
@@ -159,6 +159,41 @@ describe('the parts of the page', () => {
       return [before, [controls.touches.size, controls.keys.size, reads]];
     });
     assert.deepEqual(seen, [[1, 2], [0, 1, 3]]);
+  });
+
+  test('a part is lit by its height above the ground, wherever its own middle is', async (t) => {
+    const page = await blank(t);
+    const pictures = await page.evaluate(async () => {
+      const { LAYER, PICTURE_PLACES, Shape, Stage, airOf, drawShape, makeShape, paintStack, plain, skin, standing, startShapeProgram, useTexture } = core;
+      const stage = new Stage(document.createElement('canvas'), {});
+      stage.open();
+      stage.resize(80, 80);
+      stage.makeNumbers();
+      const { gl } = stage;
+      const { one } = startShapeProgram(gl)();
+      useTexture(gl, PICTURE_PLACES.uWalls, await paintStack(gl, [[LAYER.plain, plain]], [], '#fff', async () => {}), gl.TEXTURE_2D_ARRAY);
+      const air = airOf({ time: 'dusk', weather: 'snow', sky: '#5d7fa8', horizon: '#c9d3dc', sun: '#fff4e0', ground: '#8a8d92', glow: '#35e0ff', fog: 0 });
+      const camera = { eye: [0, 2, 6], right: [1, 0, 0], up: [0, 1, 0], forward: [0, 0, -1], wide: 0.5, near: 0.1, far: 100 };
+      return [0, 2].map((hip) => { // a leg with its foot, from the ground up and from the hip down
+        const leg = () => {
+          const shape = new Shape();
+          shape.box([0, 1 - hip, 0], [0.3, 1, 0.3], skin([0.8, 0.5, 0.4]));
+          shape.box([0, 0.1 - hip, 0], [0.9, 0.1, 0.9], skin([0.8, 0.5, 0.4]));
+          return shape;
+        };
+        stage.begin(camera, 0, air);
+        drawShape(gl, one, makeShape(gl, [leg, leg, 0.9, 1, 1]), standing(new Float32Array(16), [0, hip, 0]), [1, 1, 1, 0], stage.stats, 0);
+        const bytes = new Uint8Array(80 * 80 * 4);
+        gl.readPixels(0, 0, 80, 80, gl.RGBA, gl.UNSIGNED_BYTE, bytes);
+        stage.check();
+        return [...bytes];
+      });
+    });
+    const [foot, hip] = pictures;
+    const seen = foot.filter((v, i) => i % 4 < 3 && v > 20).length;
+    assert.ok(seen > 1000, `${seen} bytes of something to see`);
+    const other = foot.reduce((most, v, i) => Math.max(most, Math.abs(v - hip[i])), 0);
+    assert.ok(other <= 1, `a point differs by ${other}`);
   });
 
   test('the section is told when tilting is turned off', async (t) => {

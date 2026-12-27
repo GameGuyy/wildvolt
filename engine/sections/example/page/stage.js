@@ -46,7 +46,7 @@ export class LanternStage extends Stage {
     this.begin(camera, time, this.air);
     useTexture(gl, PICTURE_PLACES.uSkyArt, this.world.sky);
     useTexture(gl, PICTURE_PLACES.uWalls, this.walls, gl.TEXTURE_2D_ARRAY);
-    drawShape(gl, programs.one, this.lantern, standing(this.place, place), toneOf(this.air.glow, bright), stats);
+    drawShape(gl, programs.one, this.lantern, standing(this.place, place), toneOf(this.air.glow, bright), stats, PIER_AT[1]);
     drawShape(gl, programs.one, this.pier, standing(this.place, PIER_AT), WHITE, stats);
     drawCopies(gl, programs.copies.program, this.many, this.trees, this.view, camera.eye, 1, stats);
     drawSky(gl, programs, this.sky, [0, 0, 0], 0, stats);

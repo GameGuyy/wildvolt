@@ -14,7 +14,7 @@ function levelPicture(width, height, look) {
   camera.circle({ pos: [0, 0, 0], baseForward: [0, 0, -1], baseUp: [0, 1, 0] }, 0, 5, 0.8, 0.5, 10, 0);
   const raster = studio.raster(width, height, camera);
   const place = new Float32Array(16);
-  studio.drawShape(raster, LANTERN, standing(place, placeOf({ x: 0 })), toneOf(studio.air.glow, 1));
+  studio.drawShape(raster, LANTERN, standing(place, placeOf({ x: 0 })), toneOf(studio.air.glow, 1), PIER_AT[1]);
   studio.drawShape(raster, PIER, standing(place, PIER_AT), [1, 1, 1, 0]);
   studio.drawCopies(raster, MANY, placeTrees().packed);
   return studio.develop(raster);

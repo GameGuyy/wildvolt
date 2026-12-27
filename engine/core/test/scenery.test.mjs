@@ -6,9 +6,10 @@ import { build } from 'esbuild';
 import { CORNER } from '../kit/raster.mjs';
 import { Studio } from '../kit/studio.mjs';
 import { packCopies } from '../page/copies.js';
-import { COVERED, LAYER, standing } from '../page/lit.js';
+import { COVERED, LAYER, skin, standing } from '../page/lit.js';
 import * as painters from '../page/painters.js';
 import * as scenery from '../page/scenery.js';
+import { Shape } from '../page/shape.js';
 import { airOf } from '../page/sky.js';
 
 const KINDS = Object.entries(scenery).filter(([, kind]) => typeof kind?.[0] === 'function');
@@ -60,6 +61,22 @@ test('snow falls on a stand but not on the seats under its roof', () => {
   assert.ok(green(true).length >= 8);
   assert.ok(Math.max(...green(true)) < 0.1, 'the seats are dark');
   assert.ok(Math.max(...green(false)) > 0.5, 'the roof is white');
+});
+
+test('a part is lit by its height above the ground, wherever its own middle is', () => {
+  const look = { ...LOOK, time: 'dusk', weather: 'snow' };
+  const [foot, hip] = [0, 2].map((high) => pictured((studio, raster) => {
+    const leg = () => {
+      const shape = new Shape();
+      shape.box([0, 1 - high, 0], [0.3, 1, 0.3], skin([0.8, 0.5, 0.4]));
+      shape.box([0, 0.1 - high, 0], [0.9, 0.1, 0.9], skin([0.8, 0.5, 0.4]));
+      return shape;
+    };
+    studio.drawShape(raster, [leg, leg, 0.9, 1, 1], standing(new Float32Array(16), [0, high, 8]), [1, 1, 1, 0], 0);
+  }, look));
+  assert.ok(!foot.equals(pictured(() => {}, look)), 'nothing to see');
+  const other = foot.reduce((most, v, i) => Math.max(most, Math.abs(v - hip[i])), 0);
+  assert.ok(other <= 1, `a point differs by ${other}`);
 });
 
 test('a page carries only the shapes and painters that it names', async () => {

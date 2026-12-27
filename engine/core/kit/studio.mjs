@@ -188,13 +188,13 @@ export class Studio {
   }
 
   /** Draws the near shape of a kind (core/page/scenery.js) where the matrix `place` puts it, as `drawShape` of lit.js does. */
-  drawShape(raster, [near, , crease], place, tint) {
+  drawShape(raster, [near, , crease], place, tint, floor = place[13]) {
     const [size, right, up, ahead] = [[], [], [], []];
     [right, up, ahead].forEach((axis, i) => {
       size.push(Math.hypot(place[i * 4], place[i * 4 + 1], place[i * 4 + 2]));
       for (let k = 0; k < 3; k++) axis.push(place[i * 4 + k] / size[i]);
     });
-    this.put(raster, shapeOf(near, near, crease), [place[12], place[13], place[14]], size, right, up, ahead, tint);
+    this.put(raster, shapeOf(near, near, crease), [place[12], place[13], place[14]], size, right, up, ahead, tint, 1, floor);
   }
 
   /** Draws every copy near enough to see, as `drawCopies` of copies.js does. `packed`: { name: what packCopies gave }. */
@@ -218,8 +218,8 @@ export class Studio {
     }
   }
 
-  /** Puts a shape into the picture with the light of lit.js. `grown` lets it rise out of the haze. */
-  put(raster, { corners, indices }, [x, y, z], [sx, sy, sz], right, up, ahead, [tr, tg, tb, own], grown = 1) {
+  /** Puts a shape into the picture with the light of lit.js. `grown` lets it rise out of the haze; `floor` is the height of the ground, if not its own 0. */
+  put(raster, { corners, indices }, [x, y, z], [sx, sy, sz], right, up, ahead, [tr, tg, tb, own], grown = 1, floor = null) {
     const { air } = this;
     const turned = (a, b, d) => [0, 1, 2].map((k) => right[k] * a + up[k] * b + ahead[k] * d);
     const out = new Float32Array(corners.length * CORNER);
@@ -231,10 +231,11 @@ export class Studio {
       const [layer, shine] = [code >> 3, code & 3];
       if (moves === WINDY || moves === STORMY) { facing[1] += 0.55; normalise(facing); }
       const lit = this.lit(facing);
-      const foot = mix(0.55, 1, soft(-0.4, 1.6, py));
-      const lamp = air.lamps * 0.13 * Math.exp(-Math.max(py, 0) * 0.22);
+      const high = floor === null ? py : y + wy - floor;
+      const foot = mix(0.55, 1, soft(-0.4, 1.6, high));
+      const lamp = air.lamps * 0.13 * Math.exp(-Math.max(high, 0) * 0.22);
       const tint = code & 4 ? [tr, tg, tb] : [1, 1, 1];
-      const snow = moves === COVERED ? 0 : air.snow * soft(0.35, 0.8, facing[1]) * (py > -0.2 ? 0.92 : 0);
+      const snow = moves === COVERED ? 0 : air.snow * soft(0.35, 0.8, facing[1]) * (high > -0.2 ? 0.92 : 0);
       const n = i * CORNER;
       out[n] = x + wx; out[n + 1] = y + wy; out[n + 2] = z + wz;
       for (let k = 0; k < 3; k++) {

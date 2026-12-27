@@ -4,7 +4,7 @@
 import { FRAME, makeMesh, startPrograms } from './gl.js';
 import { SHAPE_PARTS } from './shape.js';
 
-/** The layers of the stack of pictures (painters.js) that every section shares. A section's own start at 7; the last is 31. */
+/** The layers of the stack of pictures (painters.js) that every section shares. A section's own start at 7; the last is 23. */
 export const LAYER = { plain: 0, office: 1, glass: 2, crowd: 3, neon: 4, board: 5, metal: 6 };
 
 // How a surface shines: not, its lit windows by night, its sign always, all of it.
@@ -37,14 +37,15 @@ void stand(out vec3 at, out vec3 size, out vec3 right, out vec3 up, out vec3 ahe
 const ONE = `
 uniform mat4 uPlace; // where its right, up and ahead go, and its place
 uniform vec4 uTint; // colour, a number of its own
+uniform float uFloor; // height of the ground
 void stand(out vec3 at, out vec3 size, out vec3 right, out vec3 up, out vec3 ahead, out vec4 tint) {
   size = vec3(length(uPlace[0].xyz), length(uPlace[1].xyz), length(uPlace[2].xyz));
   right = uPlace[0].xyz / size.x; up = uPlace[1].xyz / size.y; ahead = uPlace[2].xyz / size.z;
   at = uPlace[3].xyz; tint = uTint;
 }`;
 
-/** `stand` says where a shape stands. */
-const vertex = (stand) => `${FRAME}${stand}
+/** `stand` says where a shape stands, and `high` how far a point is above the ground. */
+const vertex = (stand, high) => `${FRAME}${stand}
 const float PAIR = ${PAIR};
 layout(location=0) in vec3 aAt;
 layout(location=1) in vec4 aNormal;
@@ -93,9 +94,10 @@ void main() {
 
   vec3 lit = mix(uGnd.rgb, uAmb.rgb, n.y * .5 + .5) + uSunCol.rgb * max(dot(n, uSun.xyz), 0.);
   // Darker near the ground, warmer near the lamps.
-  lit *= mix(.55, 1., smoothstep(-.4, 1.6, p.y));
-  lit += vec3(1., .74, .45) * uHaze.w * .13 * exp(-max(p.y, 0.) * .22);
-  own = mix(own, vec3(.86, .9, .96), uLine.a * smoothstep(.35, .8, n.y) * step(-.2, p.y) * step(moves, 3.5) * .92);
+  float high = ${high};
+  lit *= mix(.55, 1., smoothstep(-.4, 1.6, high));
+  lit += vec3(1., .74, .45) * uHaze.w * .13 * exp(-max(high, 0.) * .22);
+  own = mix(own, vec3(.86, .9, .96), uLine.a * smoothstep(.35, .8, n.y) * step(-.2, high) * step(moves, 3.5) * .92);
   vColour = own * lit;
   float dark = uSunCol.a;
   vGlow = vec4(0.);
@@ -121,9 +123,9 @@ void main() {
 }`;
 
 /** The program that drawCopies draws with: `copies`. */
-export const startCopyProgram = (gl) => startPrograms(gl, { copies: [vertex(COPIES), FRAGMENT] });
+export const startCopyProgram = (gl) => startPrograms(gl, { copies: [vertex(COPIES, 'p.y'), FRAGMENT] });
 /** The program that drawShape draws with: `one`. */
-export const startShapeProgram = (gl) => startPrograms(gl, { one: [vertex(ONE), FRAGMENT] });
+export const startShapeProgram = (gl) => startPrograms(gl, { one: [vertex(ONE, 'world.y - uFloor'), FRAGMENT] });
 
 /** A mesh of the near shape of a kind (scenery.js), for drawShape. */
 export const makeShape = (gl, [near, , crease]) => makeMesh(gl, near().finish(crease), SHAPE_PARTS);
@@ -135,11 +137,15 @@ export function standing(to, [x, y, z], heading = 0, [wide, high, long] = [1, 1,
   return to;
 }
 
-/** Draws one mesh. `place` is a matrix, column by column: where its right, its up and its ahead go, and its place. `tint`: colour and the number of its own. */
-export function drawShape(gl, { program, at }, mesh, place, tint, stats) {
+/**
+ * Draws one mesh. `place` is a matrix, column by column: where its right, its up and its ahead go, and its place. `tint`: colour and
+ * the number of its own. `floor`: the height of the ground under it, for a thing that does not stand on it with its own 0.
+ */
+export function drawShape(gl, { program, at }, mesh, place, tint, stats, floor = place[13]) {
   gl.useProgram(program);
   gl.uniformMatrix4fv(at.uPlace, false, place);
   gl.uniform4fv(at.uTint, tint);
+  gl.uniform1f(at.uFloor, floor);
   gl.bindVertexArray(mesh.vao);
   gl.drawElements(gl.TRIANGLES, mesh.count, mesh.type, 0);
   stats.calls++; stats.triangles += mesh.count / 3;
