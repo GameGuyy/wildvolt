@@ -1,0 +1,72 @@
+// Wide and quick, with one easy jump and one shortcut.
+track "Harbour Run" {
+  look: harbour_dusk, width: 16, loop: yes
+  straight 260 { boost at 170, scenery: cranes }
+  turn right 60 radius 120 bank 6 { scenery: palms }
+  straight 150
+  ramp 18 height 2.5 spin flat
+  straight 230 { scenery: towers }
+  turn right 110 radius 95 bank 8
+  fork left 200 { boost at 90 }
+  turn right 60 radius 110 climb 6
+  straight 120 { boost at 50, scenery: arches }
+  turn left 50 radius 100 climb -6 { scenery: palms }
+}
+
+// Open desert: long bends, a big roll and dust.
+track "Salt Road" {
+  look: salt_noon, width: 16, loop: yes
+  straight 300 { boost at 200, scenery: rocks }
+  turn left 90 radius 160 climb 12 bank 6
+  straight 140
+  ramp 22 height 4 spin roll
+  straight 260 { scenery: fields }
+  turn left 80 radius 90 bank 10
+  turn right 60 radius 80
+  fork right 220 { boost at 60, boost at 150 }
+  turn left 130 radius 85 climb -12 bank 10 { scenery: rocks }
+  straight 120 { scenery: stands }
+}
+
+// Narrow and twisty, up and down a mountain.
+track "Pinewhite Pass" {
+  look: pine_snow, width: 14, loop: yes
+  straight 200 { scenery: pines }
+  turn right 80 radius 80 climb 10 bank 8
+  turn left 60 radius 75 climb 8
+  straight 120 { boost at 40, scenery: tunnel }
+  turn right 120 radius 70 climb 6 bank 12
+  straight 90
+  ramp 16 height 2 spin flip
+  straight 180 { scenery: rocks }
+  turn right 90 radius 80 climb -14 bank 8 { scenery: pines }
+  fork right 180 { width: 6, boost at 80 }
+  turn left 50 radius 90 climb -10
+  straight 140 { boost at 60, scenery: bridge }
+}
+
+// A sprint through the city at night, from the hill to the finish.
+track "Glass Mile" {
+  look: neon_night, width: 15, loop: no
+  straight 280 { boost at 180, scenery: neon }
+  turn right 70 radius 90 bank 8
+  straight 180 { scenery: towers }
+  turn left 100 radius 80 bank 10
+  ramp 20 height 3 spin flat
+  straight 260 { scenery: neon }
+  turn left 60 radius 100 climb -8
+  fork left 240 { boost at 60, boost at 160 }
+  turn right 110 radius 75 bank 12
+  straight 220 { boost at 80, scenery: tunnel }
+  turn right 50 radius 120 climb 10
+  ramp 22 height 4 spin roll
+  straight 280 { scenery: arches }
+  turn left 90 radius 85 bank 10 { scenery: neon }
+  straight 200 { boost at 60 }
+  turn left 60 radius 90
+  turn right 80 radius 85 bank 6
+  straight 180 { scenery: bridge }
+  fork right 200 { boost at 90 }
+  turn right 40 radius 140
+  straight 420 { boost at 120, scenery: stands }
+}

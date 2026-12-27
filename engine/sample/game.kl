@@ -1,0 +1,28 @@
+// Monsoon Rush: a small, complete racing game.
+game "Monsoon Rush" { kind: racing, start_car: "Comet" }
+
+music { mood: driving, tempo: 128, key: d_minor }
+
+look harbour_dusk {
+  time: dusk, weather: rain, fog: 0.4
+  sky: #2b1b5a, horizon: #ff8a4c, sun: #ffd9a0
+  ground: #26303a, road: #30323c, line: #ffe08a, glow: #35e0ff
+}
+
+look salt_noon {
+  time: day, weather: dust, fog: 0.25
+  sky: #3f8fd6, horizon: #ffe2b0, sun: #fff4d6
+  ground: #d9a566, road: #54505a, line: #fff7e6, glow: #ff9f43
+}
+
+look pine_snow {
+  time: day, weather: snow, fog: 0.45
+  sky: #7fa8cf, horizon: #e8f1f8, sun: #fff3dd
+  ground: #e9eef4, road: #4a5260, line: #ffd166, glow: #6be3ff
+}
+
+look neon_night {
+  time: night, weather: clear, fog: 0.3
+  sky: #070a1f, horizon: #3a1a66, sun: #b7c4ff
+  ground: #141826, road: #20222e, line: #f5f0ff, glow: #ff3fa4
+}

@@ -1,0 +1,178 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { compile } from '../src/lang.mjs';
+import { files, game, problems } from './sample.mjs';
+
+const SMALL = `game "Small" { kind: racing, start_car: "Comet" }
+look noon { time: day }
+car "Comet" { body: wedge, speed: 300 }
+track "Ring" {
+  look: noon, width: 14, loop: yes
+  straight 220
+  turn right 180 radius 90
+  straight 220
+  turn right 120 radius 90
+}
+race "One" { track: "Ring", laps: 2, rivals: 3, level: 0.3 }`;
+
+const compileOne = (text) => compile([{ name: 'game.kl', text }]);
+const errorsOf = (text) => compileOne(text).problems.filter((p) => p.level === 'error');
+
+/** Swaps one part of the small game and gives the one mistake that follows. */
+function mistake(from, to) {
+  assert.ok(SMALL.includes(from), `the small game holds ${from}`);
+  const errors = errorsOf(SMALL.replace(from, to));
+  assert.equal(compileOne(SMALL.replace(from, to)).game, null);
+  assert.equal(errors.length, 1, JSON.stringify(errors));
+  return errors[0];
+}
+
+test('the sample game compiles without a remark', () => {
+  assert.deepEqual(problems, []);
+  assert.equal(game.title, 'Monsoon Rush');
+  assert.equal(game.startCar, 'Comet');
+  assert.deepEqual([Object.keys(game.looks).length, game.cars.length, game.tracks.length, game.races.length], [4, 5, 4, 8]);
+  assert.deepEqual(JSON.parse(JSON.stringify(game)), game, 'the game is plain data');
+});
+
+test('the small game gets every usual value', () => {
+  const { game: small, problems: none } = compileOne(SMALL);
+  assert.deepEqual(none, []);
+  assert.deepEqual(small.cars[0], {
+    name: 'Comet', body: 'wedge', paint: '#d8342c', trim: '#15161c', spoiler: 'none', stripe: 'none', height: 'normal',
+    speed: 300, pull: 0.5, grip: 0.5, drift: 0.5, nitro: 0.5, stars: 0,
+  });
+  assert.deepEqual(small.music, { mood: 'driving', tempo: 124, key: 'd_minor' });
+  assert.deepEqual(small.tracks[0].pieces[1], {
+    kind: 'turn', length: 282.74, side: 'right', degrees: 180, radius: 90, climb: 0, bank: 0, height: 0, spin: 'none',
+    width: 14, boosts: [], scenery: 'none',
+  });
+  assert.equal(small.looks.noon.weather, 'clear');
+});
+
+test('scenery carries on, but a tunnel ends with its piece', () => {
+  const text = SMALL.replace('straight 220\n', 'straight 220 { scenery: palms }\n  straight 60 { scenery: tunnel, boost at 30 }\n');
+  assert.deepEqual(compileOne(text).game.tracks[0].pieces.map((p) => p.scenery), ['palms', 'tunnel', 'palms', 'palms', 'palms']);
+});
+
+test('each kind of mistake names its line and the way out', () => {
+  const cases = [
+    ['body: wedge', 'body: wegde', 3, /body cannot be "wegde"\. Did you mean wedge\?/],
+    ['body: wedge', 'body: spaceship', 3, /Use one of: wedge, coupe, muscle/],
+    ['speed: 300', 'sped: 300', 3, /"sped" is not known in car "Comet"\. Did you mean speed\?/],
+    ['speed: 300', 'speed: 900', 3, /speed is 900 but must be from 180 to 450/],
+    ['speed: 300', 'speed: fast', 3, /speed must be a number from 180 to 450, not "fast"/],
+    ['speed: 300', 'speed: 300kmh', 3, /Write numbers without units: 300, not "300kmh"/],
+    ['speed: 300', 'speed 300', 3, /Put a : after speed/],
+    ['speed: 300', 'speed:', 3, /speed has no value/],
+    ['speed: 300', 'speed: 300, speed: 310', 3, /speed is given twice/],
+    ['speed: 300', 'paint: #ff3', 3, /"#ff3" is not a colour/],
+    ['speed: 300', 'paint: red', 3, /paint must be a colour such as #ff8a4c, not "red"/],
+    ['speed: 300', 'speed: 300;', 3, /";" is not part of the language/],
+    ['time: day', 'time: dsuk', 2, /Did you mean dusk\?/],
+    ['look: noon', 'look: moon', 5, /no look called "moon"\. Did you mean noon\?/],
+    ['  look: noon, width: 14, loop: yes', '  width: 14', 4, /track "Ring" needs a line "look: \.\.\."/],
+    ['loop: yes', 'loop: true', 5, /loop cannot be "true"\. Use one of: yes, no/],
+    ['loop: yes', 'loop: no', 11, /not a loop, so the race can have only 1 lap/],
+    ['straight 220', 'strait 220', 6, /"strait" is not known in track "Ring"\. Did you mean straight\?/],
+    ['straight 220', 'straight', 6, /straight needs its length in metres, as in: straight 220/],
+    ['straight 220', 'straight 220 clim 4', 6, /"clim" is not known after straight\. Did you mean climb\?/],
+    ['straight 220', 'straight 220 width 9', 6, /Put it in a block: straight \.\.\. \{ width: \.\.\. \}/],
+    ['straight 220', 'straight 220 { boost 40 }', 6, /boost at 40/],
+    ['straight 220', 'straight 220 { boost at 300 }', 6, /boost at 300 is past the end of this straight, which is 220 long/],
+    ['straight 220', 'straight 220 { scenery: plams }', 6, /Did you mean palms\?/],
+    ['turn right 180', 'turn 180 right', 7, /turn needs left or right first, as in: turn right 70 radius 90/],
+    ['track: "Ring"', 'track: "Rign"', 11, /no track called "Rign"\. Did you mean Ring\?/],
+    ['laps: 2', 'laps: 2.5', 11, /laps must be a whole number/],
+    ['start_car: "Comet"', 'start_car: "Comit"', 1, /no car called "Comit"\. Did you mean Comet\?/],
+    ['kind: racing', 'kind: chess', 1, /kind cannot be "chess"/],
+  ];
+  for (const [from, to, line, text] of cases) {
+    const found = mistake(from, to);
+    assert.match(found.text, text);
+    assert.equal(found.line, line, found.text);
+    assert.equal(found.file, 'game.kl');
+  }
+});
+
+test('one mistake can bring others, and the cause is still named', () => {
+  const cases = [
+    ['race "One"', 'rase "One"', 11, /"rase" does not start a block\. Did you mean race\?/],
+    ['car "Comet" {', 'car {', 3, /Give the car a name/],
+    ['"Small"', '"Small', 1, /has no closing "/],
+  ];
+  for (const [from, to, line, text] of cases) {
+    const errors = errorsOf(SMALL.replace(from, to));
+    assert.ok(errors.some((e) => e.line === line && text.test(e.text)), JSON.stringify(errors));
+  }
+});
+
+test('a missing brace is named where it opened', () => {
+  const [found] = errorsOf(SMALL.replace('speed: 300 }', 'speed: 300'));
+  assert.equal(found.line, 3);
+  assert.match(found.text, /The \{ of car "Comet" is never closed\. Add a \} before line 4/);
+});
+
+test('a road too tight for its width is refused', () => {
+  const [found] = errorsOf(SMALL.replace('180 radius 90', '180 radius 16').replace('width: 14', 'width: 24'));
+  assert.equal(found.line, 7);
+  assert.match(found.text, /radius 16 is too tight for a road 24 wide\. Use a radius of 20 or more/);
+});
+
+test('mistakes in several files name the right file', () => {
+  const broken = files.map((f) => (f.name === 'cars.kl' ? { ...f, text: f.text.replace('body: rally', 'body: raly') } : f));
+  const found = compile(broken);
+  assert.equal(found.game, null);
+  assert.deepEqual(found.problems.map((p) => p.file), ['cars.kl']);
+  assert.match(found.problems[0].text, /Did you mean rally\?/);
+});
+
+test('names used twice and things never used are told', () => {
+  assert.match(errorsOf(`${SMALL}\ncar "comet" { speed: 310 }`)[0].text, /already used by the car in game\.kl on line 3/);
+  const { game: fine, problems: remarks } = compileOne(`${SMALL}\nlook spare { time: night }`);
+  assert.ok(fine);
+  assert.deepEqual(remarks.map((p) => [p.level, p.line]), [['warn', 12]]);
+  assert.match(remarks[0].text, /look "spare" is never used/);
+});
+
+test('cars that cannot be earned and locked start cars are refused', () => {
+  assert.match(errorsOf(SMALL.replace('speed: 300', 'stars: 2'))[0].text, /start car "Comet" needs 2 stars/);
+  assert.match(errorsOf(`${SMALL}\ncar "Far" { stars: 50 }`)[0].text, /needs 50 stars but 1 races give at most 3/);
+});
+
+test('hostile text is refused quickly', () => {
+  const hostile = {
+    'a huge file': 'straight 200\n'.repeat(400_000),
+    'deep nesting': `${SMALL}\ntrack "Deep" ${'{ '.repeat(60_000)}`,
+    'closing marks': '}'.repeat(150_000),
+    'ten thousand pieces': SMALL.replace('straight 220\n', 'straight 220\n'.repeat(10_000)),
+    'one long word': 'a'.repeat(190_000),
+    'odd marks': '§'.repeat(150_000),
+    'open text': '"'.repeat(150_001),
+    'a name of the machine': `${SMALL}\nlook __proto__ { time: day }`,
+    'a name of an object': SMALL.replaceAll('"Comet"', '"constructor"'),
+    'a key of the machine': SMALL.replace('body: wedge', '__proto__: wedge'),
+    'an unseen letter': SMALL.replaceAll('Ring', 'Ri\u202eng'),
+    'a long name': SMALL.replaceAll('Ring', 'R'.repeat(5000)),
+    'nothing at all': '',
+  };
+  for (const [what, text] of Object.entries(hostile)) {
+    const start = performance.now();
+    const { game: made, problems: found } = compileOne(text);
+    const ms = performance.now() - start;
+    assert.equal(made, null, what);
+    assert.ok(found.some((p) => p.level === 'error') && found.length <= 41, what);
+    assert.ok(found.every((p) => p.text.length < 700 && p.line >= 1), what);
+    assert.ok(ms < 1000, `${what} took ${ms} ms`);
+  }
+  assert.equal({}.wedge, undefined);
+  assert.equal(compile([{ name: 'x.kl' }]).game, null);
+  assert.equal(compile([]).game, null);
+  assert.equal(compile(Array.from({ length: 500 }, () => ({ name: 'x.kl', text: SMALL }))).game, null);
+});
+
+test('windows line ends and a byte mark change nothing', () => {
+  const { game: same, problems: found } = compileOne(`\uFEFF${SMALL.replaceAll('\n', '\r\n')}`);
+  assert.deepEqual(found, []);
+  assert.deepEqual(same, compileOne(SMALL).game);
+});
