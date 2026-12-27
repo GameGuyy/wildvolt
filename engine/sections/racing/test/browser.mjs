@@ -579,7 +579,7 @@ describe('racing page', { concurrency: 4 }, () => {
     assert.equal(await drawn(1.2, 0.3), false, 'right before the eye');
   });
 
-  test('a new player is told of the second touch before it is needed', async (t) => {
+  test('a new player is told one thing at a time, and only what they can do now', async (t) => {
     const page = await open(t);
     await race(page);
     await toGo(page);
@@ -588,15 +588,80 @@ describe('racing page', { concurrency: 4 }, () => {
       const me = state.race.cars[0];
       state.busy = true;
       const now = [];
-      const say = (nitro, burst) => { me.nitro = nitro; me.burst = burst; run.lesson(me); now.push(document.getElementById('hint').textContent); };
-      state.race.time = 8;
-      say(0.1, 0); say(0.5, 0); say(0.4, 1); say(0.1, 0); say(0.5, 0);
+      const hint = document.getElementById('hint');
+      const shown = () => (document.getElementById('hintBox').getAnimations().length ? hint.textContent : '');
+      const say = (time, change = {}, steer = 0) => {
+        state.race.time = time;
+        Object.assign(me, { nitro: 0, burst: 0, drift: 0 }, change);
+        run.input.now.steer = steer;
+        run.lesson(me);
+        now.push(shown());
+      };
+      say(2); say(9, { nitro: 0.6 }); say(10, {}, 1); say(10.2); say(12); say(12.2, {}, 1); say(13, { drift: 1 }, 1); say(15, { drift: 1 }, 1);
+      say(16); say(17, { nitro: 0.6, burst: 1 }); say(18, { nitro: 0.6 }); say(19, { nitro: 0.5, burst: 1 }); say(20, { nitro: 0.5 });
       state.busy = false;
       return now;
     });
-    assert.match(words[1], /^Touch Nitro/);
-    assert.equal(words[2], words[1], 'nothing new to read during the burst');
-    assert.match(words[4], /again[^]*yellow/, 'said when the next nitro is ready');
+    assert.match(words[0], /^Hold an arrow to steer/);
+    assert.equal(words[1], words[0], 'nothing else until the player has steered');
+    assert.deepEqual(words.slice(2, 5), ['', '', ''], 'gone once they steer, and no word of drifting while the car goes straight');
+    assert.match(words[5], /^Hold Drift/);
+    assert.deepEqual(words.slice(7, 10), ['', '', ''], 'no word of nitro while there is none, nor while it burns');
+    assert.match(words[10], /again[^]*yellow/, 'said when the next nitro is ready');
+    assert.deepEqual(words.slice(11), ['', '']);
+  });
+
+  test('nothing lies on the word that ends the race, and a word that flashes up is never under a part of the screen', async (t) => {
+    for (const base of Object.keys(STYLES)) for (const size of [LAND, TALL]) {
+      const page = await open(t, { size, name: 'words', of: compile([...files, { name: 'style.wv', text: `style { base: ${base} }` }]).game });
+      await race(page);
+      await toGo(page);
+      const seen = await page.evaluate(() => {
+        const { run, state } = window.wvr.hooks;
+        state.busy = true;
+        const box = (el) => { const { left, top, right, bottom } = el.getBoundingClientRect(); return [left, top, right, bottom]; };
+        const [say, big] = ['say', 'big'].map((id) => document.getElementById(id));
+        const moving = (el) => el.getAnimations().length > 0;
+        run.hud.say('Double flip!', '#7cffa0', 3);
+        for (const one of say.getAnimations({ subtree: true })) { one.pause(); one.currentTime = 300; }
+        const word = box(say.firstElementChild ?? say);
+        const parts = ['placeNo', 'lap', 'clock', 'speedNo', 'map', 'pause', 'left', 'right', 'drift', 'nitro'].map((id) => [id, box(document.getElementById(id))]);
+        run.hud.last('Finish');
+        const after = [moving(say), moving(big), moving(document.getElementById('hintBox'))];
+        run.hud.say('Knockout!', '#fff', 9);
+        state.busy = false;
+        return { word, parts, after, late: moving(say) };
+      });
+      const under = seen.parts.filter(([, [l, tp, r, b]]) => l < seen.word[2] - 2 && seen.word[0] + 2 < r && tp < seen.word[3] - 2 && seen.word[1] + 2 < b).map(([id]) => id);
+      assert.deepEqual(under, [], `${base} ${size.width}`);
+      assert.deepEqual(seen.after, [false, true, false], base);
+      assert.equal(seen.late, false, base);
+    }
+  });
+
+  test('the finish builds up: the place, then star after star, and the buttons last', async (t) => {
+    for (const base of Object.keys(STYLES)) {
+      const page = await open(t, { name: 'finish', of: compile([...files, { name: 'style.wv', text: `style { base: ${base} }` }]).game });
+      await race(page);
+      await driver(page, 'careful');
+      await toGo(page);
+      await skip(page, "race.phase === 'finished'");
+      const starts = await (await page.waitForFunction(() => {
+        const main = document.querySelector('#cards .main');
+        if (!main) return null;
+        // The seconds before a part comes, whether it moves itself, or what it stands on or holds does.
+        const when = (el) => {
+          const near = [el, ...el.querySelectorAll('*')];
+          for (let up = el.parentElement; up && up.id !== 'cards'; up = up.parentElement) near.push(up);
+          return Math.max(...near.flatMap((one) => one.getAnimations()).map((one) => one.effect.getTiming().delay));
+        };
+        return { place: when(document.querySelector('#cards :is(.spot, .stamp)')), stars: [...document.querySelectorAll('#cards .won')].map(when), main: when(main) };
+      }, null, { polling: 'raf' })).jsonValue();
+      const all = [starts.place, ...starts.stars, starts.main];
+      assert.equal(starts.stars.length, 3, base);
+      for (let i = 1; i < all.length; i++) assert.ok(all[i] > all[i - 1], `${base}: ${all}`);
+      assert.deepEqual(starts.stars.slice(1).map((one, i) => Math.round(one - starts.stars[i])), [250, 250], base);
+    }
   });
 
   for (const [way, size] of [['wide', LAND], ['tall', TALL], ['small', { width: 360, height: 640 }]]) {

@@ -7,6 +7,8 @@ import { compile } from '../rules/lang.mjs';
 import { placeScreen } from '../../../core/kit/screens.mjs';
 import { buildersOf } from '../kit/screens.mjs';
 import { SCREENS, STYLES } from '../ui/styles.mjs';
+import { finishScreen } from '../ui/finish.mjs';
+import { walk } from '../../../core/ui/layout.mjs';
 import { files } from './sample.mjs';
 
 const withLines = (text) => [...files, { name: 'style.wv', text }];
@@ -128,6 +130,27 @@ test('large buttons never lie on the car: there they get smaller, and the author
     const { findings, notes } = section.screens(made(text).game, withLines(text));
     assert.deepEqual(findings, [], base);
     assert.match(notes.map((one) => one.text).join('\n'), /buttons is L but there is only room for [MS] when the phone is held upright -> "style\.wv" line 3/, base);
+  }
+});
+
+test('after a race without stars the large button is Again, and the player stands on the podium at any place', () => {
+  const { game } = made('style { base: chrome }');
+  const finish = (base, end) => {
+    game.style = { ...game.style, base };
+    game.screens.finish = { ...game.screens.finish, arrange: STYLES[base].screens.finish.arrange };
+    const { placed } = placeScreen(game, 'finish', (about) => finishScreen(about, { seconds: 80, race: 'First', news: [], hasNext: true, ...end }), [800, 360]);
+    return placed.parts.flatMap((part) => [...walk(part.node)].map(([node]) => node));
+  };
+  const three = [1, 2, 3].map((place) => ({ place, name: `Rival ${place}` }));
+  for (const base of Object.keys(STYLES)) {
+    const large = (end) => finish(base, end).filter((node) => node.skin === 'main').map((node) => node.press);
+    assert.deepEqual(large({ place: 4, stars: 0, podium: [...three, { place: 4, me: true }] }), ['again'], base);
+    assert.deepEqual(large({ place: 2, stars: 2, podium: [three[0], { place: 2, me: true }, three[2]] }), ['next'], base);
+  }
+  for (const place of [1, 2, 3, 4, 6]) {
+    const podium = [...three.map((one) => (one.place === place ? { place, me: true } : one)), ...(place > 3 ? [{ place, me: true }] : [])];
+    const texts = finish('chrome', { place, stars: 1, podium }).map((node) => node.text);
+    assert.ok(texts.includes('You') && texts.includes(String(place)), `${place}: ${texts}`);
   }
 });
 
