@@ -187,6 +187,27 @@ test('a piece let go outside the board or on filled cells goes back to the tray'
   assert.deepEqual(await tray(page), [4, 0, 1]);
 });
 
+test('the bottom row can be reached on a phone on its side', async (t) => {
+  for (const [width, height] of [[740, 320], [844, 390]]) {
+    for (const [piece, row, cells] of [[4, 7, 1], [0, 6, 4]]) {
+      for (const col of [0, 6]) {
+        const page = await open(await phone(t, { viewport: { width, height } }));
+        await setBoard(page, EMPTY, [piece, 1, 1]);
+        const where = `${width}x${height} piece ${piece} column ${col}`;
+        const { from, to } = await page.evaluate(([r, c]) => ({
+          from: window.pk0.hooks.slotPoint(0), to: window.pk0.hooks.dropPoint(0, r, c),
+        }), [row, col]);
+        assert.ok(to.y <= height - 12, `${where}: finger at ${to.y}`);
+        await drag(page, from, to);
+        const now = await board(page);
+        assert.equal(filled(now), cells, where);
+        assert.notEqual(now[56 + col], '0', where);
+        await page.close();
+      }
+    }
+  }
+});
+
 test('a dragged piece is shown with the cells it would fill', async (t) => {
   const page = await open(await phone(t));
   await setBoard(page, HALF, [3, 1, 0]);
@@ -261,6 +282,43 @@ test('a picture that stays lost ends in the plain message', async (t) => {
   await page.evaluate(() => document.querySelector('canvas').getContext('webgl2').getExtension('WEBGL_lose_context').loseContext());
   await page.getByRole('alert').waitFor({ timeout: 10000 });
   assert.match(await shown(page), /This phone can't draw this game\./);
+});
+
+const losePicture = (page) => page.evaluate(() => {
+  window.loss = document.querySelector('canvas').getContext('webgl2').getExtension('WEBGL_lose_context');
+  window.loss.loseContext();
+});
+
+test('time in another app does not count towards a lost picture', async (t) => {
+  const page = await open(await phone(t));
+  const lookAway = (away) => page.evaluate((hidden) => {
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => hidden });
+    document.dispatchEvent(new Event('visibilitychange'));
+  }, away);
+  await losePicture(page);
+  await lookAway(true);
+  await page.waitForTimeout(5000);
+  await lookAway(false);
+  await page.waitForTimeout(1000);
+  assert.equal(await page.getByRole('alert').count(), 0);
+  await page.evaluate(() => window.loss.restoreContext());
+  await page.waitForFunction(() => window.pk0.result().gl);
+  assert.ok(await dragPiece(page, 0, [3, 3]));
+});
+
+test('a picture that comes back late brings the game back', async (t) => {
+  const page = await open(await phone(t));
+  await setBoard(page, HALF, [3, 1, 0]);
+  await losePicture(page);
+  await page.getByRole('alert').waitFor({ timeout: 10000 });
+  await page.evaluate(() => window.loss.restoreContext());
+  await page.waitForFunction(() => window.pk0.ready && window.pk0.result().gl, null, { timeout: 10000 });
+  assert.doesNotMatch(await shown(page), /can't draw/);
+  assert.equal(await page.getByRole('button', { name: 'Test my phone' }).isVisible(), true);
+  await page.waitForTimeout(600);
+  assert.ok(await litPixels(await page.screenshot()) > 0.2);
+  assert.equal(await board(page), HALF);
+  assert.ok(await dragPiece(page, 0, [0, 1]));
 });
 
 test('when storage is refused the board still plays and says so', async (t) => {
@@ -351,6 +409,60 @@ test('no value can break out of the page', async (t) => {
   assert.equal(await long.evaluate(() => document.documentElement.scrollWidth), PHONE.width);
 });
 
+test('nothing fits: the keyboard cannot get round the message', async (t) => {
+  const page = await open(await phone(t));
+  const checks = Array.from({ length: 64 }, (_, i) => (((i >> 3) + i) % 2 ? '2' : '0')).join('');
+  await setBoard(page, checks, [0, 1, 3]);
+  for (const key of ['Shift+Tab', 'Shift+Tab', 'Shift+Tab', 'Tab', 'Tab', 'Tab', 'Tab']) {
+    await page.keyboard.press(key);
+    assert.equal(await page.evaluate(() => Boolean(document.activeElement.closest('footer'))), false, key);
+  }
+  await page.keyboard.press('Escape');
+  assert.match(await shown(page), /none of these pieces fit/i);
+  // However another card came to be open, closing it shows the message again.
+  await page.evaluate(() => document.querySelector('#copy').click());
+  await page.getByLabel('Your progress').waitFor();
+  await page.keyboard.press('Escape');
+  assert.match(await shown(page), /none of these pieces fit/i);
+  await page.getByRole('button', { name: 'Start again' }).tap();
+  assert.equal(await board(page), EMPTY);
+  assert.doesNotMatch(await shown(page), /none of these pieces fit/i);
+  await page.getByRole('button', { name: 'Copy my progress' }).tap(); // the page is usable again
+});
+
+test('getting ready is timed from the start of the script until play', async (t) => {
+  const page = await open(await phone(t, {
+    init: () => {
+      // The script's first act is to look for its game details.
+      const find = Document.prototype.getElementById;
+      Document.prototype.getElementById = function (id) {
+        window.begunAt ??= performance.now();
+        return find.call(this, id);
+      };
+      let api;
+      Object.defineProperty(window, 'pk0', {
+        get: () => api,
+        set(value) {
+          api = value;
+          let { ready } = value;
+          Object.defineProperty(value, 'ready', {
+            get: () => ready,
+            set(now) { if (now) window.readyAt ??= performance.now(); ready = now; },
+          });
+        },
+      });
+    },
+  }), `${v1}?testSeconds=0.5`);
+  const whole = await page.evaluate(() => window.readyAt - window.begunAt);
+  await page.getByRole('button', { name: 'Test my phone' }).tap();
+  const field = page.getByLabel('Result line');
+  await field.waitFor();
+  const [, art, sound] = /art=(\S+)s sound=(\S+)s/.exec(await field.inputValue()).map(Number);
+  assert.ok(Math.abs(art + sound - whole / 1000) <= 0.1, `${art} + ${sound} against ${whole} ms`);
+  const r = await result(page);
+  assert.ok(Math.abs(r.buildMs + r.soundMs - whole) < 50);
+});
+
 test('Test my phone reports honestly and leaves the board and save alone', async (t) => {
   const page = await open(await phone(t), `${v1}?testSeconds=1.5`);
   await setBoard(page, HALF, [3, 1, 0]);
@@ -367,7 +479,7 @@ test('Test my phone reports honestly and leaves the board and save alone', async
   assert.match(line, /saves=new opens=1 gl=ok wasm=ok audio=ok$/);
   const r = await result(page);
   assert.ok(r.fps > 0 && r.p95 > 0 && 1000 / r.fps <= r.p95 + 1);
-  assert.match(line, new RegExp(`fps=${Math.round(r.fps)} p95=${Math.round(r.p95)} art=${(r.buildMs / 1000).toFixed(1)}s sound=${(r.soundMs / 1000).toFixed(1)}s`));
+  assert.match(line, new RegExp(`fps=${Math.round(r.fps)} p95=${Math.round(r.p95)} art=\\d+\\.\\ds sound=${(r.soundMs / 1000).toFixed(1)}s`));
   await page.waitForTimeout(300);
   await page.screenshot({ path: inDist('shot-result.png') });
   await page.getByRole('button', { name: 'Close' }).tap();

@@ -2,6 +2,7 @@
 // the phone test. The rules, textures and sounds come from board.wasm.
 /* global BOARD_WASM, PlaykilnShell */
 
+const scriptBegan = performance.now();
 const { gameId, version } = JSON.parse(document.getElementById('game').textContent);
 const $ = (id) => document.getElementById(id);
 const canvas = $('view');
@@ -34,10 +35,14 @@ function result() {
 
 function resultLine() {
   const r = result();
-  const seconds = (ms) => `${(ms / 1000).toFixed(1)}s`;
+  // Rounded so that art and sound add up to the whole wait.
+  const tenths = (ms) => Math.round(ms / 100);
+  const seconds = (count) => `${(count / 10).toFixed(1)}s`;
+  const sound = tenths(r.soundMs);
+  const art = tenths(r.buildMs + r.soundMs) - sound;
   const ok = (value) => (value ? 'ok' : 'no');
-  return `PK0 v${version} fps=${Math.round(r.fps)} p95=${Math.round(r.p95)} art=${seconds(r.buildMs)}`
-    + ` sound=${seconds(r.soundMs)} saves=${r.saves} opens=${r.opens}`
+  return `PK0 v${version} fps=${Math.round(r.fps)} p95=${Math.round(r.p95)} art=${seconds(art)}`
+    + ` sound=${seconds(sound)} saves=${r.saves} opens=${r.opens}`
     + ` gl=${ok(r.gl)} wasm=${ok(r.wasm)} audio=${ok(r.audio)}`;
 }
 
@@ -177,7 +182,7 @@ function checkStuck() {
   if (anythingFits()) return;
   openCard('None of these pieces fit', [
     ['p', 'The board has no room left for them.'],
-  ], [['Start again', () => { closeCard(); startAgain(); }, 'gold']]);
+  ], [['Start again', () => { startAgain(); closeCard(); }, 'gold']]);
 }
 
 // Returns whether the line was good. A bad line changes nothing.
@@ -186,8 +191,8 @@ function bringBack(line) {
   if (!progress || !board) return false;
   opens = Math.max(opens, progress.opens);
   measured.opens = opens;
-  closeCard();
   useProgress(progress);
+  closeCard();
   save();
   showNote();
   return true;
@@ -270,11 +275,12 @@ const RIM = 4.62; // outer edge of the gold rim
 const SLOT_SCALE = 0.64;
 const FLOAT_Z = 1.5; // height of a dragged piece
 const FINGER_GAP = 64; // screen pixels between a finger and the piece above it
+const GAP_SHRINKS_OVER = 160; // pixels of finger travel above the lowest place it needs
 
 const cellX = (col) => col - 3.5;
 const cellY = (row) => 3.5 - row;
 
-const scene = { slots: [], slotHalf: [1, 1], corners: [], centre: [0, 0] };
+const scene = { slots: [], slotHalf: [1, 1], corners: [], centre: [0, 0], lowest: 0, lowestGap: 0 };
 const camera = { f: 1, cx: 0, cy: 0, eye: [0, 0, 1], right: [1, 0, 0], up: [0, 1, 0], forward: [0, 0, -1] };
 let laidOut = false; // cleared when the space for the board changes
 let size = { width: 1, height: 1, dpr: 1 };
@@ -355,6 +361,10 @@ function layOut() {
   camera.f = 0.965 * Math.min(area.width / (rightmost - left), area.height / (high - low));
   camera.cx = area.left + area.width / 2 - camera.f * (left + rightmost) / 2;
   camera.cy = area.top + area.height / 2 + camera.f * (low + high) / 2;
+
+  // With the finger at the bottom of the space, a held piece reaches the last row.
+  scene.lowest = area.bottom - 12;
+  scene.lowestGap = Math.min(FINGER_GAP, scene.lowest - toScreen([0, -SIDE / 2, FLOAT_Z]).y);
 }
 
 function sceneBox() {
@@ -366,16 +376,23 @@ function sceneBox() {
 
 // ---- Dragging ----
 
-let drag = null; // { slot, id, x, y, gap, start, from }
+let drag = null; // { slot, id, x, y, finger, start, from }
 let trayMoves = []; // by slot: a piece on its way to its place
 const born = new Float64Array(CELLS); // when each cell was filled
 
 const slotRest = (slot) => ({ x: scene.slots[slot][0], y: scene.slots[slot][1], z: GROUND + DEPTH * SLOT_SCALE, scale: SLOT_SCALE });
 
+// The gap closes towards the bottom, or a short screen would leave no room to
+// drag a piece down to the last row.
+function gapAt(y) {
+  const low = clamp((y - scene.lowest) / GAP_SHRINKS_OVER + 1, 0, 1);
+  return mix(FINGER_GAP, scene.lowestGap, low);
+}
+
 function dragPose(now) {
   const { rows } = shapes[tray[drag.slot]];
-  const [x, y] = toHeight(drag.x, drag.y - drag.gap, FLOAT_Z);
-  const held = { x, y: y + (drag.gap ? rows / 2 : 0), z: FLOAT_Z, scale: 0.94 };
+  const [x, y] = toHeight(drag.x, drag.y - (drag.finger ? gapAt(drag.y) : 0), FLOAT_Z);
+  const held = { x, y: y + (drag.finger ? rows / 2 : 0), z: FLOAT_Z, scale: 0.94 };
   return blend(drag.from, held, easeOut(clamp((now - drag.start) / 140, 0, 1)));
 }
 
@@ -410,7 +427,7 @@ canvas.addEventListener('pointerdown', (event) => {
   if (slot < 0 || tray[slot] === USED) return;
   drag = {
     slot, id: event.pointerId, x: event.clientX, y: event.clientY,
-    gap: event.pointerType === 'mouse' ? 0 : FINGER_GAP,
+    finger: event.pointerType !== 'mouse',
     start: performance.now(), from: slotRest(slot),
   };
   try { canvas.setPointerCapture(event.pointerId); } catch { /* already lifted */ }
@@ -1324,13 +1341,22 @@ function openCard(title, parts, choices) {
       element('button', { textContent: name, className: look, onclick: act })))),
   );
   $('cover').hidden = false;
+  holdPage(true);
+  $('card').setAttribute('role', 'dialog');
   $('card').focus();
+}
+
+// Nothing behind an open card can be touched or reached with the keyboard.
+function holdPage(held) {
+  for (const part of document.querySelectorAll('canvas, header, main, footer')) part.inert = held;
 }
 
 function closeCard() {
   $('cover').hidden = true;
+  holdPage(false);
   if (openedFrom?.isConnected) openedFrom.focus?.({ preventScroll: true });
   openedFrom = null;
+  if (pk0.ready) checkStuck();
 }
 
 const say = (text) => { document.querySelector('#card .say').textContent = text; };
@@ -1380,6 +1406,15 @@ addEventListener('keydown', (event) => {
 
 // ---- Starting, and what happens when a phone can't ----
 
+function play() {
+  $('loading').hidden = true;
+  $('actions').hidden = false;
+  started = true;
+  pk0.ready = true;
+  closeCard();
+  frameAsked = requestAnimationFrame(frame);
+}
+
 function fail(message) {
   pk0.ready = false;
   phoneTest = null;
@@ -1394,6 +1429,8 @@ function fail(message) {
 const CANT_DRAW = "This phone can't draw this game.";
 const CANT_RUN = "This phone can't run this game.";
 const LOST_WAIT_MS = 4000;
+const LOST_STEP_MS = 250;
+let started = false; // the game has been playable since the page opened
 let lostTimer = 0;
 
 canvas.addEventListener('webglcontextlost', (event) => {
@@ -1405,20 +1442,31 @@ canvas.addEventListener('webglcontextlost', (event) => {
   if (!pk0.ready) return;
   $('making').textContent = 'One moment';
   $('loading').hidden = false;
-  clearTimeout(lostTimer);
-  lostTimer = setTimeout(() => fail(CANT_DRAW), LOST_WAIT_MS);
+  // Phones take the picture away from apps in the background, so only time
+  // spent looking at the game counts.
+  let waited = 0;
+  clearInterval(lostTimer);
+  lostTimer = setInterval(() => {
+    if (document.hidden) return;
+    waited += LOST_STEP_MS;
+    if (waited < LOST_WAIT_MS) return;
+    clearInterval(lostTimer);
+    fail(CANT_DRAW);
+  }, LOST_STEP_MS);
 });
 
-canvas.addEventListener('webglcontextrestored', async () => {
-  if (!pk0.ready) return;
-  clearTimeout(lostTimer);
+canvas.addEventListener('webglcontextrestored', () => {
+  if (!started) return;
+  clearInterval(lostTimer);
   try {
     kit = makeKit([1, 2, 3, 4].map(makeArt));
-    measured.gl = true;
-    $('loading').hidden = true;
   } catch {
-    fail(CANT_DRAW);
+    if (!gl.isContextLost()) fail(CANT_DRAW); // lost again: wait for the next one
+    return;
   }
+  measured.gl = true;
+  $('loading').hidden = true;
+  if (!pk0.ready) play(); // it came back after the message was shown
 });
 
 const pk0 = window.pk0 = {
@@ -1438,7 +1486,9 @@ const pk0 = window.pk0 = {
     dropPoint(slot, row, col) {
       const { rows, cols } = shapes[tray[slot]];
       const held = toScreen([cellX(col + (cols - 1) / 2), cellY(row + (rows - 1) / 2) - rows / 2, FLOAT_Z]);
-      return { x: held.x, y: held.y + FINGER_GAP };
+      let y = held.y;
+      for (let i = 0; i < 60; i++) y += (held.y + gapAt(y) - y) / 2; // the finger whose gap ends there
+      return { x: held.x, y };
     },
   },
 };
@@ -1465,17 +1515,14 @@ async function start() {
 
   shapes = Array.from({ length: board.PIECES.value }, (_, piece) => shapeOf(piece));
   const art = [];
-  let begun = performance.now();
   for (let seed = 1; seed <= 4; seed++) {
-    begun = performance.now();
     art.push(makeArt(seed));
-    measured.buildMs += performance.now() - begun;
     made(seed * 0.18);
     await pause();
   }
-  begun = performance.now();
+  const soundBegan = performance.now();
   samples = makeSamples();
-  measured.soundMs = performance.now() - begun;
+  measured.soundMs = performance.now() - soundBegan;
   made(1);
   await pause();
 
@@ -1486,16 +1533,19 @@ async function start() {
     console.info(error.message);
     return fail(CANT_DRAW);
   }
-  useProgress({ cells: kept?.cells ?? EMPTY_BOARD, tray: kept?.tray ?? tray });
-  save();
-  $('actions').hidden = false;
+  $('actions').hidden = false; // the buttons take their share of the screen
   layOut();
   const layOutAgain = () => { laidOut = false; };
   addEventListener('resize', layOutAgain);
   new ResizeObserver(layOutAgain).observe($('stage'));
-  $('loading').hidden = true;
-  pk0.ready = true;
-  frameAsked = requestAnimationFrame(frame);
+  useProgress({ cells: kept?.cells ?? EMPTY_BOARD, tray: kept?.tray ?? tray });
+  save();
+  // Some phones finish their shaders only when they are first used. Reading a
+  // pixel back waits for that, so it counts as getting ready.
+  draw(performance.now());
+  gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
+  play();
+  measured.buildMs = performance.now() - scriptBegan - measured.soundMs;
   return undefined;
 }
 
