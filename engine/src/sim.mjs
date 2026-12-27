@@ -166,7 +166,7 @@ export function stepRace(race, input = STILL) {
       race.phase = 'racing';
       tell(race, 'go', cars[0], 1);
     }
-    cars[0].steer += (clamp(input.steer, -1, 1) - cars[0].steer) * STEER_SPEED * DT;
+    cars[0].steer += ((clamp(input.steer, -1, 1) || 0) - cars[0].steer) * STEER_SPEED * DT;
     race.steps++;
     if (race.phase === 'countdown') return;
   }

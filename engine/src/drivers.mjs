@@ -31,7 +31,7 @@ export function newMind(random, level) {
     // Where this rival likes to be, in metres before or behind the player.
     spot: -70 + 120 * random() + 25 * level,
     side: random() * 2 - 1,
-    wait: 0, steer: 0, hand: 0, slip: 0, slipSide: 1, drifting: false, inBend: false, willDrift: false,
+    wait: 0, steer: 0, slip: 0, slipSide: 1, drifting: false, inBend: false, willDrift: false,
     fork: -1, takeFork: false, tapAt: -1, release: 0,
   };
 }

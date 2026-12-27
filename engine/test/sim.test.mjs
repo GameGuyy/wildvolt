@@ -468,6 +468,10 @@ test('odd input cannot break a race', () => {
   for (const press of [{ steer: NaN }, { steer: Infinity }, { steer: -9, brake: 1, nitro: 'yes' }, {}, undefined]) go(race, 0.5, press);
   assertSound(race);
   assert.ok(Math.abs(me.steer) <= 1);
+  const early = createRace(game, 0, { seed: 1 });
+  for (const press of [{ steer: NaN }, {}]) go(early, 2, press);
+  assertSound(early);
+  assert.ok(Number.isFinite(early.cars[0].steer), 'nor during the countdown');
   assert.throws(() => drive(race, 0, 'reckless'), /There is no driver called reckless/);
 });
 
