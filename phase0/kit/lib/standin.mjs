@@ -168,19 +168,30 @@ export function readSource(dir, file) {
 
 /**
  * Adds or replaces a source file, keeping what was there for one `undo`.
- * Nothing changes if the file is refused.
+ * Nothing changes if the file is refused: `check` throws when it is not to be taken.
  */
-export function writeSource(dir, { name, source }) {
+export function writeSource(dir, { name, source }, check = checkSource) {
   checkName(dir, name);
+  check({ name, source });
+  const path = join(dir, 'src', name);
+  const replaced = keepForUndo(dir, name);
+  mkdirSync(join(dir, 'src'), { recursive: true });
+  replaceFiles([path], source);
+  return { replaced };
+}
+
+function checkSource({ name, source }) {
   const fault = faultIn(tidy(source));
   if (fault) throw new Error(`Not written: in ${name}, ${fault}.`);
+}
+
+/** Keeps a source file as it is now for one `undo`. Says whether it was there. */
+export function keepForUndo(dir, name) {
   const path = join(dir, 'src', name);
   const before = existsSync(path) ? readFileSync(path, 'utf8') : null;
-  mkdirSync(join(dir, 'src'), { recursive: true });
   mkdirSync(join(dir, 'undo'), { recursive: true });
   replaceFiles([join(dir, 'undo', UNDO_FILE)], JSON.stringify({ name, before }));
-  replaceFiles([path], source);
-  return { replaced: before !== null };
+  return before !== null;
 }
 
 /** Takes back the last `write`. Returns what was done, in words. */

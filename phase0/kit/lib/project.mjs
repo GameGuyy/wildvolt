@@ -12,7 +12,7 @@ import { MAX_BYTES, MAX_ENTRIES, readZip, writeZip } from './zip.mjs';
 
 /**
  * @typedef {{ name: string, gameId: string, version: number, secret: string, finished: boolean,
- *   notes: string[] }} Project
+ *   notes: string[], kit?: string }} Project
  */
 
 const PROJECT_FILE = 'kiln.json';
@@ -121,6 +121,7 @@ function parseProject(bytes) {
     && Number.isInteger(p.version) && p.version >= 0 && p.version <= 1_000_000
     && typeof p.secret === 'string' && /^[a-z]{1,20}$/.test(p.secret)
     && typeof p.finished === 'boolean'
+    && (p.kit === undefined || (typeof p.kit === 'string' && /^[\d.]{1,20}$/.test(p.kit)))
     && Array.isArray(p.notes) && p.notes.length <= 200
     && p.notes.every((note) => typeof note === 'string' && note.length <= 2000);
   if (!valid) throw new Error(`not a Playkiln project: ${PROJECT_FILE} is damaged`);
@@ -152,8 +153,8 @@ export function writeProject(dir, project) {
   plainly(`save the project in ${dir}`, () => replaceFiles([join(dir, PROJECT_FILE)], text));
 }
 
-/** @returns {Project} */
-export function newProject(dir, name) {
+/** `kit` is the version of the kit that made it. @returns {Project} */
+export function newProject(dir, name, kit) {
   return plainly(`start a project in ${dir}`, () => {
     checkFolder(dir);
     if (existsSync(join(dir, PROJECT_FILE))) {
@@ -167,6 +168,7 @@ export function newProject(dir, name) {
       secret: WORDS[randomInt(WORDS.length)],
       finished: false,
       notes: [],
+      ...(kit && { kit }),
     };
     writeProject(dir, project);
     return project;
@@ -359,10 +361,11 @@ function replaceParts(dir, files, failAt) {
  * whole file is good. A copy of the same game already in `dir` is replaced.
  * @param {string} file
  * @param {string} dir
- * @param {{ failAt?: string }} [options] for the test of a stopped replacement
+ * @param {{ failAt?: string, check?: (files: Map<string, Buffer>) => void }} [options] `failAt` is for the test of a
+ *   stopped replacement; `check` may throw a reason to refuse the files before anything is written
  * @returns {Project}
  */
-export function openProject(file, dir, { failAt } = {}) {
+export function openProject(file, dir, { failAt, check } = {}) {
   const refuse = (why) => new Error(`That file is not a Playkiln project: ${why}.`);
   const bytes = plainly(`read ${file}`, () => {
     const stat = statSync(file);
@@ -375,6 +378,7 @@ export function openProject(file, dir, { failAt } = {}) {
     files = unpack(bytes);
     if (!files.has(PROJECT_FILE)) throw new Error(`there is no ${PROJECT_FILE} inside`);
     project = parseProject(files.get(PROJECT_FILE));
+    check?.(files);
   } catch (error) {
     throw refuse(error.message.replace(/^not a Playkiln project: /, ''));
   }
@@ -441,12 +445,14 @@ function readCalls(path) {
 /**
  * What the log adds up to. A new session starts at an `open` that succeeded (or at the calls made just
  * before it in a new chat), or after 30 minutes without a call; the time between sessions is not counted.
+ * With `known`, only calls of those names count: the log may come from someone else, and its names are printed.
  */
-export function report(dir) {
+export function report(dir, known) {
   const sessions = [];
   const perCommand = new Map();
   let calls = 0, inChars = 0, outChars = 0;
   for (const call of readCalls(join(dir, LOG_FILE))) {
+    if (known && !known.includes(call.cmd)) continue;
     const start = call.at - call.ms;
     const session = sessions.at(-1);
     const opens = call.fresh || (call.cmd === 'open' && call.ok !== false && !call.joined);
