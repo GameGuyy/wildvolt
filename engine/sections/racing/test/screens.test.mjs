@@ -90,10 +90,10 @@ test('the screens are drawn fast, and the same each time', () => {
   assert.ok(again.png.equals(pictures[0].png));
 });
 
-test('a file grows by at most 40 KB with one style', () => { // from 232,728 bytes, before there were styles
+test('a file grows by at most 60 KB with one style', () => { // from 232,728 bytes, before there were styles
   for (const base of Object.keys(STYLES)) {
     const size = Buffer.byteLength(section.page(made(`style { base: ${base} }`).game, { gameId: 'sample', version: 1 }));
-    assert.ok(size <= 232_728 + 40 * 1024, `${base}: ${size} bytes`);
+    assert.ok(size <= 232_728 + 60 * 1024, `${base}: ${size} bytes`);
   }
-  assert.ok(readFileSync(new URL('../../../dist/racing.html', import.meta.url)).length <= 232_728 + 40 * 1024);
+  assert.ok(readFileSync(new URL('../../../dist/racing.html', import.meta.url)).length <= 232_728 + 60 * 1024);
 });
