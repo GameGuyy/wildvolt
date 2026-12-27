@@ -37,6 +37,7 @@ for (const [name, files] of [...Object.entries(SIZES), ['the starter', starter('
     assert.match(text, /\+425 coins, then: engine 1/);
     assert.match(text, /Places: careful 1/);
     assert.match(text, /\n {2}A person who makes mistakes[^\n]*:\n {4}1 race 1 "(Comet|Starter Car)" 0-0-0, rivals at 9[5-7]%: place \d[^\n]*\n[\s\S]*Round one took \d+ finish[^\n]* It ends with \d+ stars?\./);
+    assert.match(text, /\n {2}The shop, for what never changes a race: 3 nitro flames and 3 tyre smokes at 300 each, the colours of "Vex" at 1500 after 3 wins against that rival, and the paint of a missed goal at 800 after round one\. After both rounds \d+ coins are left to the player who is always second, \d+ to the one who wins everything\.$/);
     assert.equal(results.people.length, 3);
     assert.ok(text.length < 7800, `${text.length} letters`);
   });
@@ -53,6 +54,11 @@ test('a race that cannot be won, and a car that comes too late, fail with the li
   const late = play(changed(one, ['stars: 4\n', 'stars: 5\n']));
   assert.deepEqual(late.found.filter(({ level }) => level === 'FAIL').map(({ text }) => text.replace(/line \d+/, 'line N')),
     ['car "Halcyon" opens only after the last race for a player who comes in second, with 5 stars -> at most 4 stars ("cars.wv" line N)']);
+});
+
+test('a closed shop is not told', () => {
+  const { told } = play(SIZES['one car and one race'].map((file) => ({ ...file, text: file.text.replace(/rewards \{/, 'rewards { shop: no,') })));
+  assert.doesNotMatch(told.join('\n'), /shop/i);
 });
 
 test('a person who comes in four times without a star is stuck, and that fails', () => {

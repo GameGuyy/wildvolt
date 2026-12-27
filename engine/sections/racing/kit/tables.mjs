@@ -1,6 +1,7 @@
 // The three tables that `play` prints for a game with rewards: what a player owns, earns and buys who is always second, one
 // who wins everything, and one who makes mistakes. An AI reads them to see at once whether the coins, the cars and the rivals fit together.
 import { ROUNDS, walk } from '../rules/plan.mjs';
+import { MOST_BEAT } from '../rules/purse.mjs';
 import { LINES, MOST_STEPS, rivalSpeed, topOf } from '../rules/rewards.mjs';
 import { goalSays } from '../rules/watch.mjs';
 import { middleOf, sumUp } from './person.mjs';
@@ -37,6 +38,15 @@ function personTable(people) {
   ];
 }
 
+/** What the coins that are left can buy. */
+function shopLine(game) {
+  const { glow, paint, rival, flames, smokes } = game.rewards.shop;
+  const left = (player) => walk(game, player).at(-1).left;
+  const { name } = game.rivals.find(({ main }) => main);
+  return `  The shop, for what never changes a race: ${some(flames.length, 'nitro flame')} and ${some(smokes.length, 'tyre smoke')} at ${glow} each, the colours of ${JSON.stringify(name)} at ${rival} after ${MOST_BEAT} wins against that rival, `
+    + `and the paint of a missed goal at ${paint} after round one. After both rounds ${left('second')} coins are left to the player who is always second, ${left('first')} to the one who wins everything.`;
+}
+
 export function tables(game, results) {
   const { pay, goal, prices, coins } = game.rewards;
   const row = (player, { round, index, wins, car, steps, earned, buys, left, won }) => {
@@ -59,5 +69,6 @@ export function tables(game, results) {
     ...table('second', 'A player who is always second and meets every other goal:'),
     ...table('first', 'A player who wins everything and meets every goal:'),
     ...(results.people ? personTable(results.people) : []),
+    ...(game.rewards.shop ? [shopLine(game)] : []),
   ];
 }

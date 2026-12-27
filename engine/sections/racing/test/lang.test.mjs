@@ -322,7 +322,8 @@ test('there is no chase yet, and the nearest thing is named', () => {
 
 test('rewards written as a line get the block to write', () => {
   for (const [text, wanted] of [['rewards: yes', 'rewards { on: yes }'], ['coins: many', 'rewards { on: yes, coins: many }'], ['help: no', 'rewards { on: yes, help: no }'],
-    ['coins', 'rewards { on: yes, coins: many }'], ['help', 'rewards { on: yes, help: no }'], ['coins: 900', 'rewards { on: yes, coins: many }']]) {
+    ['coins', 'rewards { on: yes, coins: many }'], ['help', 'rewards { on: yes, help: no }'], ['shop: no', 'rewards { on: yes, shop: no }'], ['flames: #112233', 'rewards { on: yes, flames: #4dff88 #ff4fd8 #ffc93d }'],
+    ['coins: 900', 'rewards { on: yes, coins: many }']]) {
     const [found, ...more] = errorsOf(`${SMALL}\n${text}`);
     assert.deepEqual([more.length, found.line], [0, last]);
     assert.ok(found.text.endsWith(`Write ${wanted}`), found.text);

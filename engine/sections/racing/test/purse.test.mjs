@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { keyOf } from '../../../core/page/store.js';
 import * as saves from '../page/save.js';
-import { buy, earn, newPurse, noteDuel, paintsOf } from '../rules/purse.mjs';
+import { buy, cleanPurse, earn, newPurse, noteDuel, paintsOf, unpackPurse } from '../rules/purse.mjs';
 import { compile } from '../rules/lang.mjs';
 import { files, game } from './sample.mjs';
 
@@ -212,9 +212,11 @@ test('the purse knows how many races there were, and who was ahead when the main
   const { purse } = saves.emptyProgress(game);
   const after = (ahead) => { noteDuel(purse, ahead); return purse.duel; };
   assert.deepEqual([null, true, null, true, false].map((ahead) => ({ ...after(ahead) })), [
-    { met: 1, won: 0 }, { met: 2, won: 1 }, { met: 3, won: 1 }, { met: 4, won: 2 }, { met: 5, won: 0 },
+    { met: 1, won: 0, beat: 0 }, { met: 2, won: 1, beat: 1 }, { met: 3, won: 1, beat: 1 }, { met: 4, won: 2, beat: 2 }, { met: 5, won: 0, beat: 2 },
   ]);
   for (let i = 0; i < 1000; i++) noteDuel(purse, true);
   assert.ok(purse.duel.met < 1000 && purse.duel.won < 1000 && purse.duel.met % 3 === 1005 % 3, 'short in the line, and lines still take turns');
-  assert.deepEqual(saves.clean({ purse: { duel: { met: 'x', won: -4 } } }, game).purse.duel, { met: 0, won: 0 });
+  assert.deepEqual(saves.clean({ purse: { duel: { met: 'x', won: -4 } } }, game).purse.duel, { met: 0, won: 0, beat: 0 });
+  const { duel, wins, goods, coins, goals } = cleanPurse(unpackPurse(`rs.210.0.0.7.2_${keys[0]}.3.0.0.00`), game, keys);
+  assert.deepEqual([duel, wins, goods, coins, goals], [{ met: 7, won: 2, beat: 0 }, 0, 0, 1000, { [keys[0]]: 3 }], 'a line from before the shop');
 });

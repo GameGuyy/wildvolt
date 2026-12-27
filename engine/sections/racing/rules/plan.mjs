@@ -14,12 +14,19 @@ export const ROUNDS = [1, 2];
 
 /** They go together: with much more pay for the same prices all would be bought after one race. */
 const MONEY = {
-  few: { pay: [100, 75, 60, 50], goal: 20, clean: 1, perfect: 2, most: 20, prices: [60, 140, 280] },
-  normal: { pay: [500, 375, 300, 250], goal: 100, clean: 5, perfect: 10, most: 100, prices: [250, 600, 1200] },
-  many: { pay: [5000, 3750, 3000, 2500], goal: 1000, clean: 50, perfect: 100, most: 1000, prices: [2000, 5000, 10000] },
+  few: { pay: [100, 75, 60, 50], goal: 20, clean: 1, perfect: 2, most: 20, prices: [60, 140, 280], shop: { glow: 70, paint: 190, rival: 350 } },
+  normal: { pay: [500, 375, 300, 250], goal: 100, clean: 5, perfect: 10, most: 100, prices: [250, 600, 1200], shop: { glow: 300, paint: 800, rival: 1500 } },
+  many: { pay: [5000, 3750, 3000, 2500], goal: 1000, clean: 50, perfect: 100, most: 1000, prices: [2000, 5000, 10000], shop: { glow: 2500, paint: 6500, rival: 12500 } },
 };
 export const COINS = Object.keys(MONEY);
-export const rewardsFor = (coins) => ({ coins, ...MONEY[coins], again: 1.5 });
+/** What the shop sells where the author names no colours: flames of the nitro and smoke of the tyres. */
+export const FLAMES = ['#4dff88', '#ff4fd8', '#ffc93d'];
+const SMOKES = ['#ff8fc7', '#6fc3ff', '#a6e35a'];
+/** `shop` is false, or holds the author's `flames` and `smokes`. */
+export function rewardsFor(coins, shop = {}) {
+  const { shop: prices, ...money } = MONEY[coins];
+  return { coins, ...money, again: 1.5, ...(shop ? { shop: { ...prices, flames: shop.flames ?? FLAMES, smokes: shop.smokes ?? SMOKES } } : {}) };
+}
 
 // ---- What two kinds of player own by each race ----
 
@@ -391,8 +398,8 @@ export function castOf(game, own) {
  * Fills in all that rewards add to a compiled game. `tell(race, kind, other)` hears of a goal that the race cannot have, and
  * which one it got. Choosing goals takes many test races: `kept` holds them for the next time, and without it there are no goals.
  */
-export function addRewards(game, { coins, help }, kept, tell = () => {}) {
-  game.rewards = { ...rewardsFor(coins), ...(help ? {} : { help }) };
+export function addRewards(game, { coins, help, shop, flames, smokes }, kept, tell = () => {}) {
+  game.rewards = { ...rewardsFor(coins, shop && { flames, smokes }), ...(help ? {} : { help }) };
   const rows = setPaces(game);
   if (kept) setGoals(game, rows, kept, tell);
   for (const race of game.races) delete race.goal;

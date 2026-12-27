@@ -5,7 +5,7 @@ import {
   readBlocks, scopeOf, shown, suggest, word, yesNo,
 } from '../../../core/lang.mjs';
 import { MOODS } from './cast.mjs';
-import { COINS, GOALS, LONGEST, PAINTS, SAYS, addRewards, castOf } from './plan.mjs';
+import { COINS, FLAMES, GOALS, LONGEST, PAINTS, SAYS, addRewards, castOf } from './plan.mjs';
 import { roadFor } from './sim.mjs';
 
 const LIMITS = { look: 20, car: 12, track: 16, race: 40, rival: 8, pieces: 200, boosts: 12 };
@@ -20,6 +20,10 @@ const ONE_PIECE_SCENERY = ['tunnel', 'bridge', 'arches'];
 const line = { type: 'line', usual: null };
 /** A paint of the kit by its name, or any colour. */
 const paint = { type: 'paint', usual: null };
+
+/** Up to three colours in one line. */
+const colours = { type: 'colours', usual: null };
+const MOST_COLOURS = 3;
 
 /** `usual` is the value when the line is left out; without one the line is needed. */
 const { glow, fog, ...air } = LOOK;
@@ -40,7 +44,7 @@ const FIELDS = {
   rival: {
     car: name('car', null), colour: colour(null), mood: word(Object.keys(MOODS), null), main: yesNo(null), ...Object.fromEntries(Object.keys(LONGEST).map((key) => [key, line])),
   },
-  rewards: { on: yesNo(true), coins: word(COINS, 'normal'), help: yesNo(true) },
+  rewards: { on: yesNo(true), coins: word(COINS, 'normal'), help: yesNo(true), shop: yesNo(true), flames: colours, smokes: colours },
   music: MUSIC,
 };
 const LANGUAGE = { fields: FIELDS, nameless: ['music', 'rewards'], example: 'car "Comet" { ... }' };
@@ -96,7 +100,7 @@ class RaceReader extends Reader {
     if (word === 'rewards') return `rewards is a block. Write rewards { on: ${given === 'no' ? 'no' : 'yes'} }`;
     if (!Object.hasOwn(FIELDS.rewards, word)) return '';
     // Only a value that can be read: else the usual wish.
-    const can = { on: ['yes', 'no'], coins: ['many', ...COINS], help: ['no', 'yes'] }[word];
+    const can = { on: ['yes', 'no'], coins: ['many', ...COINS], help: ['no', 'yes'], shop: ['no', 'yes'], flames: [FLAMES.join(' ')], smokes: [FLAMES.join(' ')] }[word];
     const value = can.includes(given) ? given : can[0];
     return `${word} belongs in the block of the rewards. Write rewards { ${word === 'on' ? '' : 'on: yes, '}${word}: ${value} }`;
   }
@@ -138,7 +142,23 @@ class RaceReader extends Reader {
       if (said) return this.take().value.trim();
       if (type !== 'mark' && type !== 'newline' && type !== 'end') return wrong(`${key} must be words in quotes, as in ${key}: "See you at the line."`);
     }
+    if (rule.type === 'colours') return this.colours(key, wrong);
     return super.value(rule, key, at);
+  }
+
+  /** With spaces or commas between them. */
+  colours(key, wrong) {
+    if (this.now.type !== 'colour') return wrong(`${key} must be up to ${MOST_COLOURS} colours, as in ${key}: ${FLAMES[1]} ${FLAMES[0]} ${FLAMES[2]}`);
+    const { line } = this.now;
+    const all = [];
+    while (this.now.type === 'colour' || (isMark(this.now, ',') && this.after.type === 'colour')) {
+      const { type, value } = this.take();
+      if (type === 'colour') all.push(value);
+    }
+    const twice = all.find((each, i) => all.indexOf(each) < i);
+    if (all.length > MOST_COLOURS) this.report(line, `${key} has ${all.length} colours. Use at most ${MOST_COLOURS}.`);
+    else if (twice) this.report(line, `${key} has ${twice} twice. Each is sold once.`);
+    return all;
   }
 
   own(into) {
