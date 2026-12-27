@@ -109,13 +109,20 @@ export class Screens {
     const fresh = was?.name !== name;
     this.shown.set(into, { name, build, press, el, kept: fresh ? new Map() : was.kept });
     if (fresh) el.replaceChildren(...el.querySelectorAll(':scope > noscript'));
-    if (!el.onclick) el.onclick = (e) => this.pressed(into, e);
+    if (!el.onclick) { el.onclick = (e) => this.pressed(into, e); el.onpointerdown = (e) => this.touched(e); }
     this.write(into);
     if (!quiet && !el.hidden) this.comeIn(into);
   }
 
-  pressed(into, e) {
+  /** A button that is still sliding in may be gone from under the finger before it is lifted. It was pressed all the same. */
+  touched(e) {
     const button = e.target.closest('[data-press]');
+    this.sliding = button?.closest('.part')?.getAnimations?.().length ? button : null;
+  }
+
+  pressed(into, e) {
+    const button = e.target.closest('[data-press]') ?? this.sliding;
+    this.sliding = null;
     if (!button || button.disabled) return;
     const [name, ...more] = button.dataset.press.split(':');
     this.shown.get(into)?.press[name]?.(...more);

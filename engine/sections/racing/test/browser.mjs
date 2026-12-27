@@ -246,6 +246,39 @@ describe('racing page', { concurrency: 4 }, () => {
     assert.equal(await page.evaluate(() => history.length), long);
   });
 
+  test('a quick touch on a button that is still sliding in is not lost', async (t) => {
+    const tried = [];
+    for (const base of Object.keys(STYLES)) {
+      const page = await open(t, { name: 'quick', of: compile([...files, { name: 'style.wv', text: `style { base: ${base} }` }]).game });
+      const point = await page.evaluate(() => {
+        const go = document.getElementById('go');
+        const box = () => { const { left, top, right, bottom } = go.getBoundingClientRect(); return [left, top, right, bottom]; };
+        document.getAnimations().forEach((one) => { if (one.effect.getTiming().iterations === 1) one.finish(); });
+        const rest = box();
+        window.wvr.hooks.screens.comeIn('menu');
+        const moving = go.closest('.part').getAnimations();
+        // As far off as it can be while it already takes a touch.
+        for (let ms = 0; ms < 900; ms += 5) {
+          for (const one of moving) { one.pause(); one.currentTime = ms; }
+          if (getComputedStyle(go).pointerEvents === 'none') continue;
+          const now = box();
+          for (const x of [now[0] + 3, (now[0] + now[2]) / 2, now[2] - 3]) for (const y of [now[1] + 3, (now[1] + now[3]) / 2, now[3] - 3]) {
+            if (document.elementFromPoint(x, y)?.closest('#go') && !(x > rest[0] - 1 && x < rest[2] + 1 && y > rest[1] - 1 && y < rest[3] + 1)) return [x, y];
+          }
+        }
+        return null;
+      });
+      if (!point) continue; // in this style it moves too little to miss it
+      const session = await page.context().newCDPSession(page);
+      await session.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: point[0], y: point[1] }] });
+      await page.evaluate(() => document.getElementById('go').closest('.part').getAnimations().forEach((one) => one.finish()));
+      await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      await at(page, 'race');
+      tried.push(base);
+    }
+    assert.ok(tried.length, 'in some style the button moved from under the finger');
+  });
+
   test('controls stay clear of the edges where a swipe means Back', async (t) => {
     for (const size of [LAND, { width: 360, height: 640 }]) {
       const page = await open(t, { size });
