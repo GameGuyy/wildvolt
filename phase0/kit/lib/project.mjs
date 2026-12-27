@@ -1,6 +1,6 @@
 // The project folder, the one file that carries it to a new chat, and the session log.
 //
-// Folder layout: kiln.json (the Project), log.jsonl (one call per line), src/ (source files)
+// Folder layout: volt.json (the Project), log.jsonl (one call per line), src/ (source files)
 // and undo/ (one step back).
 import { randomBytes, randomInt } from 'node:crypto';
 import {
@@ -15,10 +15,10 @@ import { MAX_BYTES, MAX_ENTRIES, readZip, writeZip } from './zip.mjs';
  *   notes: string[], kit?: string, kind?: string }} Project
  */
 
-const PROJECT_FILE = 'kiln.json';
+const PROJECT_FILE = 'volt.json';
 const LOG_FILE = 'log.jsonl';
 // Calls made before there is a project, kept in the folder the kit is run from.
-const EARLY_FILE = 'playkiln-early.jsonl';
+const EARLY_FILE = 'wildvolt-early.jsonl';
 const FOLDERS = ['src', 'undo'];
 const SESSION_GAP = 30 * 60_000;
 // A project of 20 MB unpacked is never this big as a file.
@@ -108,7 +108,7 @@ export function slugFor(title) {
   return /^(con|prn|aux|nul|com\d|lpt\d)$/.test(slug) ? `${slug}-game` : slug;
 }
 
-/** Reads kiln.json, which may come from someone else: the name is cleaned and the rest checked. */
+/** Reads volt.json, which may come from someone else: the name is cleaned and the rest checked. */
 function parseProject(bytes) {
   let p;
   try {
@@ -125,7 +125,7 @@ function parseProject(bytes) {
     && (p.kind === undefined || (typeof p.kind === 'string' && /^[a-z]{1,20}$/.test(p.kind)))
     && Array.isArray(p.notes) && p.notes.length <= 200
     && p.notes.every((note) => typeof note === 'string' && note.length <= 2000);
-  if (!valid) throw new Error(`not a Playkiln project: ${PROJECT_FILE} is damaged`);
+  if (!valid) throw new Error(`not a Wildvolt project: ${PROJECT_FILE} is damaged`);
   return { ...p, name: titleFor(p.name) };
 }
 
@@ -141,14 +141,14 @@ export function replaceFiles(paths, data, { failBeforeRename } = {}) {
   }
 }
 
-/** kiln.json as text, refused if it could not be read back. */
+/** volt.json as text, refused if it could not be read back. */
 function projectText(project) {
   const text = `${JSON.stringify(project, null, 2)}\n`;
   parseProject(text);
   return text;
 }
 
-/** Use this for every change to kiln.json. */
+/** Use this for every change to volt.json. */
 export function writeProject(dir, project) {
   const text = projectText(project);
   plainly(`save the project in ${dir}`, () => replaceFiles([join(dir, PROJECT_FILE)], text));
@@ -184,7 +184,7 @@ export function loadProject(dir) {
       bytes = readFileSync(join(dir, PROJECT_FILE));
     } catch (error) {
       if (error.code !== 'ENOENT' && error.code !== 'ENOTDIR') throw error;
-      throw new Error(`not a Playkiln project: there is no ${PROJECT_FILE} in ${dir}. Open a project file or start one.`);
+      throw new Error(`not a Wildvolt project: there is no ${PROJECT_FILE} in ${dir}. Open a project file or start one.`);
     }
     return parseProject(bytes);
   });
@@ -232,10 +232,10 @@ function projectFiles(dir) {
 }
 
 /**
- * Writes `<slug>.kiln` and an identical `<slug>.kiln.zip` in the project folder.
+ * Writes `<slug>.volt` and an identical `<slug>.volt.zip` in the project folder.
  * @param {string} dir
  * @param {{ project?: Project, failBeforeRename?: boolean }} [options] `project` is packed in place of
- *   kiln.json, for a change that is only written there once it is safely in the project file;
+ *   volt.json, for a change that is only written there once it is safely in the project file;
  *   `failBeforeRename` is for the test of a stopped save
  * @returns {string[]} both paths
  */
@@ -256,26 +256,33 @@ export function saveProject(dir, options) {
       throw new Error(`The project cannot be saved: ${error.message}.`);
     }
     const slug = slugFor(project.name);
-    const paths = [join(dir, `${slug}.kiln`), join(dir, `${slug}.kiln.zip`)];
+    const paths = [join(dir, `${slug}.volt`), join(dir, `${slug}.volt.zip`)];
     replaceFiles(paths, writeZip(entries), options);
     return paths;
   });
 }
 
+/** Wildvolt was called Playkiln until 27 December 2026. Its projects had other file names. */
+function fromOldNames([name, data]) {
+  const now = name.replace(/(^|\/)kiln\.json$/, '$1volt.json').replace(/\.kl$/i, '.wv').replace(/\.kiln(\.zip)?$/i, '.volt$1');
+  if (!/(^|\/)undo\/last\.json$/.test(name)) return [now, data];
+  return [now, Buffer.from(String(data).replace(/("name"\s*:\s*"[^"\\]{1,60})\.kl"/i, '$1.wv"'))];
+}
+
 /**
  * The project's files out of a zip, also when a chat app wrapped them in one outer folder or in
- * an outer zip holding a single .kiln file.
+ * an outer zip holding a single .volt file.
  * @returns {Map<string, Buffer>} files only, all inside the layout
  */
-function unpack(bytes, mayHoldKiln = true) {
-  let all = [...readZip(bytes)];
+function unpack(bytes, mayHoldVolt = true) {
+  let all = [...readZip(bytes)].map(fromOldNames);
   for (const [name] of all) checkSafeName(name);
   all = all.filter(([name]) => !JUNK.test(name));
   let files = all.filter(([name]) => !name.endsWith('/'));
   let names = all.map(([name]) => name);
 
   if (!files.some(([name]) => name === PROJECT_FILE)) {
-    if (mayHoldKiln && files.length === 1 && /\.kiln(\.zip)?$/i.test(files[0][0])) return unpack(files[0][1], false);
+    if (mayHoldVolt && files.length === 1 && /\.volt(\.zip)?$/i.test(files[0][0])) return unpack(files[0][1], false);
     const top = `${names[0]?.split('/')[0]}/`;
     if (names.every((name) => name.startsWith(top)) && files.some(([name]) => name === top + PROJECT_FILE)) {
       files = files.map(([name, data]) => [name.slice(top.length), data]);
@@ -296,7 +303,7 @@ function checkTarget(dir, gameId) {
     try {
       there = loadProject(dir).gameId;
     } catch (error) {
-      if (!error.message.startsWith('not a Playkiln project')) throw error;
+      if (!error.message.startsWith('not a Wildvolt project')) throw error;
       there = null;
     }
     if (there !== gameId) {
@@ -324,7 +331,7 @@ function replaceParts(dir, files, failAt) {
       mkdirSync(dirname(join(fresh, name)), { recursive: true });
       writeFileSync(join(fresh, name), data);
     }
-    // kiln.json goes first, and is never missing: if this is stopped dead, opening again finishes it.
+    // volt.json goes first, and is never missing: if this is stopped dead, opening again finishes it.
     for (const name of [PROJECT_FILE, ...FOLDERS, LOG_FILE]) {
       const here = join(dir, name);
       if (existsSync(here)) {
@@ -368,7 +375,7 @@ function replaceParts(dir, files, failAt) {
  * @returns {Project}
  */
 export function openProject(file, dir, { failAt, check, unwrap = (all) => all } = {}) {
-  const refuse = (why) => new Error(`That file is not a Playkiln project: ${why}.`);
+  const refuse = (why) => new Error(`That file is not a Wildvolt project: ${why}.`);
   const bytes = plainly(`read ${file}`, () => {
     const stat = statSync(file);
     if (!stat.isFile()) throw new Error(`Could not read ${file}: it is a folder. Give the project file itself.`);
@@ -382,7 +389,7 @@ export function openProject(file, dir, { failAt, check, unwrap = (all) => all } 
     project = parseProject(files.get(PROJECT_FILE));
     check?.(files);
   } catch (error) {
-    throw refuse(error.message.replace(/^not a Playkiln project: /, ''));
+    throw refuse(error.message.replace(/^not a Wildvolt project: /, ''));
   }
   plainly(`open the project into ${dir}`, () => {
     checkFolder(dir);

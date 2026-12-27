@@ -6,7 +6,7 @@ import { hashText } from './gl.js';
 export const STEERING = ['buttons', 'drag', 'tilt'];
 export const DEFAULTS = { sound: true, music: true, vibration: true, steering: 'buttons', calm: false };
 const FLAGS = ['sound', 'music', 'vibration', 'calm'];
-const HEAD = 'PKR';
+const HEAD = 'WVR';
 
 export const raceKey = (name) => hashText(name).toString(36).slice(0, 5);
 const check = (text) => hashText(text).toString(36).padStart(7, '0').slice(-6);
@@ -63,7 +63,7 @@ export function clean(data, game) {
   return progress;
 }
 
-/** The line to copy: PKR-opens-car-settings-races-check. */
+/** The line to copy: WVR-opens-car-settings-races-check. */
 export function toLine(progress, gameId) {
   const flags = FLAGS.reduce((sum, flag, i) => sum + (progress.settings[flag] ? 1 << i : 0), 0) + STEERING.indexOf(progress.settings.steering) * 16;
   const races = Object.entries(progress.races).map(([key, { stars, best }]) => `${key}.${stars}.${Math.round(best * 1000).toString(36)}`).join('_') || '0';
@@ -74,7 +74,7 @@ export function toLine(progress, gameId) {
 /** Reads a line back, or gives null when any of it is wrong. */
 export function fromLine(line, gameId, game) {
   const text = String(line).replace(/\s+/g, '');
-  const match = /^(PKR-([0-9a-z]{1,6})-([0-9a-z]{1,2})-([0-9a-z]{1,2})-([0-9a-z._]{1,2000}))-([0-9a-z]{6})$/.exec(text);
+  const match = /^(WVR-([0-9a-z]{1,6})-([0-9a-z]{1,2})-([0-9a-z]{1,2})-([0-9a-z._]{1,2000}))-([0-9a-z]{6})$/.exec(text);
   if (!match || check(`${gameId}|${match[1]}`) !== match[6]) return null;
   const flags = parseInt(match[4], 36);
   const races = {};
@@ -93,8 +93,8 @@ export function fromLine(line, gameId, game) {
 /** Reads and writes the phone's own store, or the app's when the game is in one. */
 export class Store {
   constructor(gameId) {
-    this.key = `pkr.${gameId}`;
-    this.shell = window.PlaykilnShell ?? null;
+    this.key = `wvr.${gameId}`;
+    this.shell = window.WildvoltShell ?? null;
     this.state = 'new';
   }
 

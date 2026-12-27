@@ -1,4 +1,4 @@
-// The game language: `.kl` text in, one plain Game object out, or a list of mistakes that each name a file, a line,
+// The game language: `.wv` text in, one plain Game object out, or a list of mistakes that each name a file, a line,
 // what is wrong and the nearest correct word.
 import { buildTrack } from './track.mjs';
 

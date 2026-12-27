@@ -14,7 +14,7 @@ const input = (steer = 0, brake = false, nitro = false) => ({ steer, brake, nitr
 
 /** A race on a road of our own, already going, with the only rival out of the way at the start line. */
 function alone(pieces, { width = 16, loop = 'no', car = '' } = {}) {
-  const { game: made, problems } = compile([{ name: 'game.kl', text: `game "T" { kind: racing }
+  const { game: made, problems } = compile([{ name: 'game.wv', text: `game "T" { kind: racing }
 look noon { time: day }
 car "Comet" { speed: 300, ${car} }
 race "One" { track: "T", rivals: 1, level: 0 }
@@ -529,7 +529,7 @@ test('slowest and fastest cars all finish on made-up roads at the limits of the 
       if (kind === 'ramp') return `ramp ${between(12, 40)} height 3 spin ${pick(['none', 'flat', 'roll', 'flip'])}`;
       return `fork ${pick(['left', 'right'])} ${between(100, 400)} { width: ${between(5, Math.min(12, width))}, boost at 50 }`;
     });
-    const { game: made } = compile([{ name: 'game.kl', text: `game "T" { kind: racing }
+    const { game: made } = compile([{ name: 'game.wv', text: `game "T" { kind: racing }
 look noon { time: day }
 car "Slow" { speed: 180, pull: 0, grip: 1 }
 car "Fast" { speed: 450, pull: 1, grip: 0, drift: 1, nitro: 1 }

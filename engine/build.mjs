@@ -34,7 +34,7 @@ await mkdir(at('dist/'), { recursive: true });
 await writeFile(at('dist/page.generated.mjs'), `// Made by build.mjs.\nexport const page = ${JSON.stringify(page)};\n`);
 
 const files = [];
-for (const name of (await readdir(at('sample/'))).filter((n) => n.endsWith('.kl'))) files.push({ name, text: await readFile(at(`sample/${name}`), 'utf8') });
+for (const name of (await readdir(at('sample/'))).filter((n) => n.endsWith('.wv'))) files.push({ name, text: await readFile(at(`sample/${name}`), 'utf8') });
 const { game, problems } = compile(files);
 if (!game) throw new Error(problems.map((p) => `${p.file}:${p.line} ${p.text}`).join('\n'));
 const { buildGame } = await import('./src/page.mjs');

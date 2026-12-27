@@ -26,7 +26,7 @@ if (path.basename(process.execPath).toLowerCase().replace(/\.exe$/, '') === 'adb
 
 async function tab() {
   const tabs = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
-  const ours = tabs.filter((t) => t.type === 'page' && /^Playkiln check/.test(t.title)).at(0);
+  const ours = tabs.filter((t) => t.type === 'page' && /^Wildvolt check/.test(t.title)).at(0);
   const socket = new WebSocket(ours.webSocketDebuggerUrl);
   await new Promise((done, failed) => { socket.onopen = done; socket.onerror = failed; });
   const call = (method, params) => new Promise((done) => {
@@ -88,7 +88,7 @@ async function answer() {
   if (/content query/.test(line)) return 'Row: 0 _id=7\n';
   if (/am start/.test(line)) {
     const address = words[words.indexOf('-d') + 1];
-    const name = fs.readdirSync(download()).find((n) => /^playkiln-android-test-\w+\.html$/.test(n) && !n.includes('-old'));
+    const name = fs.readdirSync(download()).find((n) => /^wildvolt-android-test-\w+\.html$/.test(n) && !n.includes('-old'));
     if (address.startsWith('http:')) await show(address);
     else if (mode === 'http') {
       // Both ways of opening from Download end on an error page, and one saves a second copy first.

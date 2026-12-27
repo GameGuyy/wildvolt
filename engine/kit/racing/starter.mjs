@@ -7,7 +7,7 @@ export function titleIn(text) {
 }
 
 export const starter = (title) => [
-  { name: 'game.kl', text: `// The game, its music and its looks. Replace everything here with your own.
+  { name: 'game.wv', text: `// The game, its music and its looks. Replace everything here with your own.
 game "${titleIn(title)}" { kind: racing, start_car: "Starter Car" }
 
 music { mood: driving, tempo: 120, key: a_minor }
@@ -18,7 +18,7 @@ look plain_day {
   ground: #6f7f56, road: #3d4048, line: #f2f2f2, glow: #35b0ff
 }
 ` },
-  { name: 'cars.kl', text: `car "Starter Car" {
+  { name: 'cars.wv', text: `car "Starter Car" {
   body: coupe, paint: #b8bcc4
   speed: 290, pull: 0.6, grip: 0.6, drift: 0.5, nitro: 0.5, stars: 0
 }
@@ -28,7 +28,7 @@ car "Second Car" {
   speed: 315, pull: 0.7, grip: 0.7, drift: 0.6, nitro: 0.6, stars: 3
 }
 ` },
-  { name: 'tracks.kl', text: `track "Plain Loop" {
+  { name: 'tracks.wv', text: `track "Plain Loop" {
   look: plain_day, width: 16, loop: yes
   straight 300 { boost at 180, scenery: fields }
   turn right 90 radius 110 bank 6
@@ -39,7 +39,7 @@ car "Second Car" {
   straight 240
 }
 ` },
-  { name: 'races.kl', text: `race "First Race" { track: "Plain Loop", laps: 2, rivals: 4, level: 0.2 }
+  { name: 'races.wv', text: `race "First Race" { track: "Plain Loop", laps: 2, rivals: 4, level: 0.2 }
 race "Second Race" { track: "Plain Loop", laps: 3, rivals: 5, level: 0.65 }
 ` },
 ];

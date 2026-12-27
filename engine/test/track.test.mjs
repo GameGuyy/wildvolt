@@ -11,7 +11,7 @@ const loops = tracks.filter((track) => track.loop);
 
 /** A track from its pieces in the game's own words. */
 function draw(pieces, { width = 14, loop = 'yes' } = {}) {
-  const { game: made, problems } = compile([{ name: 'game.kl', text: `game "T" { kind: racing }
+  const { game: made, problems } = compile([{ name: 'game.wv', text: `game "T" { kind: racing }
 look noon { time: day }
 car "Comet" { speed: 300 }
 race "One" { track: "T", laps: 1 }

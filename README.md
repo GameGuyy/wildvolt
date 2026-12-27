@@ -1,8 +1,8 @@
-# Playkiln
+# Wildvolt
 
 **Ask an AI for a game in a normal chat, on your phone, and get a real 3D game file back.**
 
-Playkiln is a game engine that the AI runs itself. The AI writes the game as short text files, really test-drives it, looks at pictures
+Wildvolt is a game engine that the AI runs itself. The AI writes the game as short text files, really test-drives it, looks at pictures
 of it, fixes what is wrong, and hands you one web file that plays offline in your phone's browser. No computer needed.
 
 ![Night race through neon streets](docs/pictures/neon-bazaar.jpg)
@@ -17,9 +17,9 @@ nitro and jumps." It ran at 60 frames a second on a Samsung Galaxy A12.
 
 ## Install it once
 
-1. Download **[playkiln.zip](https://github.com/GameGuyy/playkiln/releases/latest/download/playkiln.zip)**. Do not unpack it.
+1. Download **[wildvolt.zip](https://github.com/GameGuyy/wildvolt/releases/latest/download/wildvolt.zip)**. Do not unpack it.
 2. In your phone's browser, open [claude.ai/customize/skills/yours](https://claude.ai/customize/skills/yours) and sign in.
-3. Tap **Add**, then **Upload plugin**, choose `playkiln.zip` and tap **Upload**.
+3. Tap **Add**, then **Upload plugin**, choose `wildvolt.zip` and tap **Upload**.
 4. In the Claude app, start a new chat and just ask. Nothing needs to be attached.
 
 Talk the way you normally do, short is fine:
@@ -29,9 +29,9 @@ Talk the way you normally do, short is fine:
 > make the cars faster and the sky more pink
 
 Claude must be allowed to run code and create files (in its settings). To change a game later, in a new chat, attach its project file
-(`.kiln.zip`) or its web file: a new chat remembers nothing of the last one.
+(`.volt.zip`) or its web file: a new chat remembers nothing of the last one.
 
-ChatGPT and Gemini can also take skills, but Playkiln has not been tested there yet.
+ChatGPT and Gemini can also take skills, but Wildvolt has not been tested there yet.
 
 ## What is ready
 
@@ -59,9 +59,9 @@ the files needs no internet. They appear in `engine/dist`, all three holding the
 
 | File | For |
 |---|---|
-| `playkiln.zip` | A skill to install once in an AI app that takes skills |
-| `playkiln.mjs` | Any other chat that can run Node: attach it and ask the AI to run `node playkiln.mjs` |
-| `playkiln-0.1.0.tgz` | A computer: `npm install -g ./playkiln-0.1.0.tgz`, then `playkiln` works anywhere |
+| `wildvolt.zip` | A skill to install once in an AI app that takes skills |
+| `wildvolt.mjs` | Any other chat that can run Node: attach it and ask the AI to run `node wildvolt.mjs` |
+| `wildvolt-0.1.0.tgz` | A computer: `npm install -g ./wildvolt-0.1.0.tgz`, then `wildvolt` works anywhere |
 
 The kit itself uses no internet and installs nothing.
 
@@ -82,9 +82,9 @@ They appear in `phase0/dist`, all three holding the same program:
 
 | File | For |
 |---|---|
-| `playkiln.mjs` | A phone chat: attach it and ask the AI to run `node playkiln.mjs` |
-| `playkiln.zip` | Chat apps that refuse `.mjs` uploads |
-| `playkiln-0.0.1.tgz` | A computer: `npm install -g ./playkiln-0.0.1.tgz`, then `playkiln` works anywhere |
+| `wildvolt.mjs` | A phone chat: attach it and ask the AI to run `node wildvolt.mjs` |
+| `wildvolt.zip` | Chat apps that refuse `.mjs` uploads |
+| `wildvolt-0.0.1.tgz` | A computer: `npm install -g ./wildvolt-0.0.1.tgz`, then `wildvolt` works anywhere |
 
 ### Tests
 
@@ -95,7 +95,7 @@ In `phase0`: `npm test` builds the files and tests them.
 `Medium_Phone_API_36.0` emulator, and plays it with touches. It needs Node 22 or later and the Android SDK
 (found on `PATH`, in `ANDROID_HOME` or `ANDROID_SDK_ROOT`, or in its usual folder), and the emulator needs
 the computer's hardware acceleration. Without them it says so and skips. On a phone it puts one file,
-`playkiln-android-test-<code>.html`, in Download. At the end, also after Ctrl+C, it removes the files, Chrome
+`wildvolt-android-test-<code>.html`, in Download. At the end, also after Ctrl+C, it removes the files, Chrome
 tabs and saved progress that run made, and prints what it could not remove. Always left behind: Chrome history
 entries for the test page. If an attempt to open the file fails, Chrome may be left asking for permission, and
 a tab it cannot recognise as its own stays open.

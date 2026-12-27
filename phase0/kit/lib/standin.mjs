@@ -82,7 +82,7 @@ export function sourceFiles(dir) {
   const folder = join(dir, 'src');
   if (!existsSync(folder)) return [];
   return readdirSync(folder, { withFileTypes: true })
-    .filter((entry) => entry.isFile() && extname(entry.name).toLowerCase() === '.kl')
+    .filter((entry) => entry.isFile() && extname(entry.name).toLowerCase() === '.wv')
     .map((entry) => entry.name)
     .sort();
 }
@@ -101,7 +101,7 @@ export const notLookedFor = (dir) => `Problems are looked for once all ${WANTED_
 
 export const lineCount = (source) => source.replace(/\n$/, '').split('\n').length;
 
-/** "game.kl (251 lines), levels.kl (260 lines)", or "none yet". */
+/** "game.wv (251 lines), levels.wv (260 lines)", or "none yet". */
 export function describeFiles(dir) {
   const described = sourceFiles(dir).map((name) => {
     const lines = lineCount(readFileSync(join(dir, 'src', name), 'utf8'));
@@ -119,7 +119,7 @@ export function openProblems(dir) {
 
 /** Refuses a file name that the project file could not hold. */
 function checkName(dir, name) {
-  if (extname(name).toLowerCase() !== '.kl') throw new Error(`Not written: ${name} is not a .kl file. Name source files like levels.kl.`);
+  if (extname(name).toLowerCase() !== '.wv') throw new Error(`Not written: ${name} is not a .wv file. Name source files like levels.wv.`);
   if (name.length > MAX_FILE_NAME) throw new Error(`Not written: the file name is longer than ${MAX_FILE_NAME} characters. Shorten it.`);
   try {
     checkSafeName(`undo/${name}`);
@@ -202,7 +202,7 @@ export function undoWrite(dir) {
   try {
     last = JSON.parse(readFileSync(record, 'utf8'));
     // The record may come from someone else's project file: it must not point anywhere else.
-    if (basename(last.name) !== last.name || extname(last.name).toLowerCase() !== '.kl') throw new Error();
+    if (basename(last.name) !== last.name || extname(last.name).toLowerCase() !== '.wv') throw new Error();
     if (last.before !== null && typeof last.before !== 'string') throw new Error();
     checkSafeName(`undo/${last.name}`);
   } catch {

@@ -5,7 +5,7 @@ The first Linux run is the phone test.
 The steps are in [PHONE-TEST.md](PHONE-TEST.md).
 
 This kit's full phone test was never finished: the racing kit in `../engine` took its place. What was seen with this kit in the Claude
-Android app on 27 December 2026: `playkiln.mjs` could be attached, Node 22.24.0 was there, and a picture made by `look` could be opened.
+Android app on 27 December 2026: `wildvolt.mjs` could be attached, Node 22.24.0 was there, and a picture made by `look` could be opened.
 The tables below stay unfilled.
 
 ## Claude app
@@ -20,7 +20,7 @@ The tables below stay unfilled.
 
 | Fact | Value |
 |---|---|
-| File attached (`playkiln.mjs` or `playkiln.zip`) | not run yet |
+| File attached (`wildvolt.mjs` or `wildvolt.zip`) | not run yet |
 | Plan used | not run yet |
 | Chats used | not run yet |
 | Limit messages, word for word | not run yet |
@@ -37,7 +37,7 @@ The tables below stay unfilled.
 
 | Fact | Value |
 |---|---|
-| File attached (`playkiln.mjs` or `playkiln.zip`) | not run yet |
+| File attached (`wildvolt.mjs` or `wildvolt.zip`) | not run yet |
 | Plan used | not run yet |
 | Chats used | not run yet |
 | Limit messages, word for word | not run yet |

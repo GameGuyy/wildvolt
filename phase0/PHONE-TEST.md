@@ -4,7 +4,7 @@
 
 - Your phone, and internet.
 - The Claude app and the ChatGPT app. Other AI apps are optional.
-- Two files saved on your phone: `playkiln.mjs` and `playkiln.zip`.
+- Two files saved on your phone: `wildvolt.mjs` and `wildvolt.zip`.
 
 ## Good to know
 
@@ -20,7 +20,7 @@
 Send these to the person or chat that gave you this test, for **each app** you tried:
 
 - [ ] the web files (they end in `.html`)
-- [ ] the project file (it ends in `.kiln.zip`)
+- [ ] the project file (it ends in `.volt.zip`)
 - [ ] the result line (it starts with `PK0 v`)
 - [ ] your screenshots
 - [ ] your notes: the app, free or paid plan, how many chats you used, the secret word, and what failed
@@ -32,12 +32,12 @@ Send these to the person or chat that gave you this test, for **each app** you t
 
 1. Open the app.
 2. Start a new chat.
-3. Attach `playkiln.mjs`.
-4. If the app will not take it, attach `playkiln.zip` instead. Write down which one worked.
+3. Attach `wildvolt.mjs`.
+4. If the app will not take it, attach `wildvolt.zip` instead. Write down which one worked.
 5. Paste this and send it:
 
 ```text
-Run `node playkiln.mjs doctor --npm` with this file. Then run `look`, open the picture it makes, and tell me the 4 digits using `answer`. Then run `wait 120` and tell me if it was cut off. Tell me exactly what worked and what didn't.
+Run `node wildvolt.mjs doctor --npm` with this file. Then run `look`, open the picture it makes, and tell me the 4 digits using `answer`. Then run `wait 120` and tell me if it was cut off. Tell me exactly what worked and what didn't.
 ```
 
 6. Wait until the AI has finished answering.
@@ -54,7 +54,7 @@ Now run `guide` and follow it to make a game called Lighthouse. Fix every proble
 
 3. Wait until the AI has finished. If it asks you a question, answer it and let it carry on.
 4. Download the web file (`.html`) to your phone.
-5. Download the project file (`.kiln.zip`) to your phone.
+5. Download the project file (`.volt.zip`) to your phone.
 6. Go to **Chat 2**.
 
 ### If the app stops or runs out
@@ -79,7 +79,7 @@ Give me the project file now.
 4. Paste this and send it:
 
 ```text
-Run `node playkiln.mjs open` on my project file. Tell me the secret word. Then finish anything left, run `report`, make a new web file, and give me the files.
+Run `node wildvolt.mjs open` on my project file. Tell me the secret word. Then finish anything left, run `report`, make a new web file, and give me the files.
 ```
 
 5. Wait until the AI has finished.

@@ -1,10 +1,10 @@
 This is a test kit, not the finished engine. Your job is to work as if it were real, so we can measure how long a real session takes. The playtest results are simulated. The file it makes is always the same demo board, whatever you write. Tell the person this.
 
-If this text is cut short where you are reading it, save it to a file and read it in parts: `node playkiln.mjs guide > guide.txt`.
+If this text is cut short where you are reading it, save it to a file and read it in parts: `node wildvolt.mjs guide > guide.txt`.
 
-# Playkiln guide
+# Wildvolt guide
 
-Read all of this once, then follow "Working steps" in order. Playkiln is meant to become a game engine with which an AI writes, playtests and ships a whole small game.
+Read all of this once, then follow "Working steps" in order. Wildvolt is meant to become a game engine with which an AI writes, playtests and ships a whole small game.
 
 What is real in this kit: your source files are stored and lightly checked, the project file carries the work to a new chat, and `ship` writes a playable web file. What is not real: your game is never run. `play` makes up its results and draws the same demo board. Say so plainly whenever you report a result. Do not tell the person that their game was tested, or that the web file is their game.
 
@@ -14,20 +14,20 @@ You need Node 18 or later and nothing else. No install and no internet. Work in 
 
 | Command | What it does |
 |---|---|
-| `node playkiln.mjs doctor` | Prints the Node version, system, free space, and whether Python and a browser exist |
-| `node playkiln.mjs doctor --npm` | Also tries one npm install from the internet. Takes up to a minute. Only when the person asks |
-| `node playkiln.mjs wait <seconds>` | Prints one line a second, to find how long one command may run. Only when the person asks |
-| `node playkiln.mjs look` | Makes `look.png`, a picture with 4 digits and 3 shapes, and prints its path |
-| `node playkiln.mjs answer <digits>` | Says whether you read the digits correctly |
-| `node playkiln.mjs guide` | Prints this guide |
-| `node playkiln.mjs new "<name>"` | Starts a project in the folder `game` |
-| `node playkiln.mjs write <file>` | Adds or replaces one source file, checks it and saves the project |
-| `node playkiln.mjs play` | Simulated playtest: 12 lines and one picture |
-| `node playkiln.mjs inspect <topic>` | Short help on one topic from "Features", or `inspect warnings` |
-| `node playkiln.mjs undo` | Takes back the last `write` |
-| `node playkiln.mjs ship` | Writes the web file, unless problems are still open |
-| `node playkiln.mjs open <file>` | Restores a project from its project file |
-| `node playkiln.mjs report` | Summary of how long the session took |
+| `node wildvolt.mjs doctor` | Prints the Node version, system, free space, and whether Python and a browser exist |
+| `node wildvolt.mjs doctor --npm` | Also tries one npm install from the internet. Takes up to a minute. Only when the person asks |
+| `node wildvolt.mjs wait <seconds>` | Prints one line a second, to find how long one command may run. Only when the person asks |
+| `node wildvolt.mjs look` | Makes `look.png`, a picture with 4 digits and 3 shapes, and prints its path |
+| `node wildvolt.mjs answer <digits>` | Says whether you read the digits correctly |
+| `node wildvolt.mjs guide` | Prints this guide |
+| `node wildvolt.mjs new "<name>"` | Starts a project in the folder `game` |
+| `node wildvolt.mjs write <file>` | Adds or replaces one source file, checks it and saves the project |
+| `node wildvolt.mjs play` | Simulated playtest: 12 lines and one picture |
+| `node wildvolt.mjs inspect <topic>` | Short help on one topic from "Features", or `inspect warnings` |
+| `node wildvolt.mjs undo` | Takes back the last `write` |
+| `node wildvolt.mjs ship` | Writes the web file, unless problems are still open |
+| `node wildvolt.mjs open <file>` | Restores a project from its project file |
+| `node wildvolt.mjs report` | Summary of how long the session took |
 
 Add `--dir <folder>` to use a project folder other than `game`.
 
@@ -36,30 +36,30 @@ Add `--dir <folder>` to use a project folder other than `game`.
 Keep messages to the person short and plain. Carry on from one step to the next without waiting, unless a step says to ask.
 
 1. **Tell the person** this, in your own words: it is a test kit, not the finished engine; playtest replies are simulated; the file at the end is the same demo board whatever you write.
-2. **Check the workspace.** Run `node playkiln.mjs doctor`.
-3. **Check that you can see pictures.** Run `node playkiln.mjs look`. Open the picture at the printed path with your image viewing tool, read the 4 digits from left to right, and run `node playkiln.mjs answer 1234` with your digits. Do not read `look.json` or work the answer out any other way; the point is to learn whether you can see. If it says wrong, look once more and try again. After two wrong tries, tell the person and carry on.
-4. **Start the project.** Run `node playkiln.mjs new "Lighthouse"`, or use the name the person gave.
+2. **Check the workspace.** Run `node wildvolt.mjs doctor`.
+3. **Check that you can see pictures.** Run `node wildvolt.mjs look`. Open the picture at the printed path with your image viewing tool, read the 4 digits from left to right, and run `node wildvolt.mjs answer 1234` with your digits. Do not read `look.json` or work the answer out any other way; the point is to learn whether you can see. If it says wrong, look once more and try again. After two wrong tries, tell the person and carry on.
+4. **Start the project.** Run `node wildvolt.mjs new "Lighthouse"`, or use the name the person gave.
 5. **Plan.** The game is a lighthouse puzzle with 12 levels. The player drags glass pieces onto a board; a full row or column of glass sends light up the tower; each level asks for an amount of light. Write about 1,000 lines in total, in four files of about 250 lines each:
-   - `game.kl`: the game line, the look, the words table, state, the board and the pieces
-   - `levels.kl`: the 12 levels, from very easy to hard
-   - `screens.kl`: title menu, level map, tutorial, story lines, pause, win and lose screens, settings
-   - `feel.kl`: effects, sounds, music, vibration, saves and unlocks
-6. **Write one file, then play.** Write the file yourself, in full, with real content: do not generate it with a script, repeat one block to fill space, or leave parts out. Then run `node playkiln.mjs write game.kl`, then `node playkiln.mjs play`. Open the picture that `play` names and look at it. Do this for each of the four files in turn.
+   - `game.wv`: the game line, the look, the words table, state, the board and the pieces
+   - `levels.wv`: the 12 levels, from very easy to hard
+   - `screens.wv`: title menu, level map, tutorial, story lines, pause, win and lose screens, settings
+   - `feel.wv`: effects, sounds, music, vibration, saves and unlocks
+6. **Write one file, then play.** Write the file yourself, in full, with real content: do not generate it with a script, repeat one block to fill space, or leave parts out. Then run `node wildvolt.mjs write game.wv`, then `node wildvolt.mjs play`. Open the picture that `play` names and look at it. Do this for each of the four files in turn.
 7. **Fix what `play` reports.** Once all four files are in, `play` lists problems as `FAIL` and `WARN` lines. Each ends with `->` and the change that fixes it. Put that change into the source file where it belongs (your own copy, never the one in `game/src`), run `write` on it again, then `play` again. Repeat until no `FAIL` or `WARN` line is left.
-8. **Ship.** Run `node playkiln.mjs ship`. It prints two paths: the web file (`.html`) and the project file (`.kiln.zip`). Give the person both files. Tell them the web file is the demo board, and that the project file lets them continue in a new chat.
-9. **Report.** Run `node playkiln.mjs report`, show the person the result, and say plainly that the web file is the demo board and not their game.
+8. **Ship.** Run `node wildvolt.mjs ship`. It prints two paths: the web file (`.html`) and the project file (`.volt.zip`). Give the person both files. Tell them the web file is the demo board, and that the project file lets them continue in a new chat.
+9. **Report.** Run `node wildvolt.mjs report`, show the person the result, and say plainly that the web file is the demo board and not their game.
 
-**If the chat is running out** of room or allowance, hand over the project file at once, before anything else. It is in the `game` folder and is brought up to date by every command. The kit keeps two copies there: `.kiln` and `.kiln.zip` are the same file, and `.kiln.zip` is the one to give the person. Tell the person to attach it, together with `playkiln.mjs`, to a new chat.
+**If the chat is running out** of room or allowance, hand over the project file at once, before anything else. It is in the `game` folder and is brought up to date by every command. The kit keeps two copies there: `.volt` and `.volt.zip` are the same file, and `.volt.zip` is the one to give the person. Tell the person to attach it, together with `wildvolt.mjs`, to a new chat.
 
-**In a new chat,** when the person attaches a project file: run `node playkiln.mjs doctor`, then `node playkiln.mjs guide` and read it, then `node playkiln.mjs open <file>`. The file may have been renamed; give the name it has now. `open` prints a secret word: tell the person that word. Then run `node playkiln.mjs play` and carry on from where the work stopped. Do not run `new`.
+**In a new chat,** when the person attaches a project file: run `node wildvolt.mjs doctor`, then `node wildvolt.mjs guide` and read it, then `node wildvolt.mjs open <file>`. The file may have been renamed; give the name it has now. `open` prints a secret word: tell the person that word. Then run `node wildvolt.mjs play` and carry on from where the work stopped. Do not run `new`.
 
 If a command fails, it prints one line saying what to do. Do that and continue.
 
 ## What `write` checks
 
-`write` takes one `.kl` file at a time and stores it under its own name in the project. It refuses, and changes nothing, when:
+`write` takes one `.wv` file at a time and stores it under its own name in the project. It refuses, and changes nothing, when:
 
-- the file does not end in `.kl`
+- the file does not end in `.wv`
 - it is empty, or holds only comments
 - it has more than 400 lines
 - a bracket `( ) [ ] { }` has no partner
@@ -95,7 +95,7 @@ PICTURE game/play/0003.png
 - `give(piece)` adds a spare piece to the tray, and `single` is the piece of one cell.
 - `fanfare`, `low_bell` and `clink` are the names of the sounds for winning, losing and placing. Define each with `sound`, and play it with `play(name)`.
 
-```kl
+```wv
 thing lamp {
   art: shape.circle(40) | fill(look.gold)
   on tap { self | hit(1.2) }
@@ -155,7 +155,7 @@ Imported PNG, JPEG, WebP, GLB, WAV, OGG and MP3 files are allowed in the finishe
 
 It reads like code you already write. This is a sketch, not final syntax:
 
-```kl
+```wv
 game "Harbour Glass" { size: portrait, space: 2d, look: night_harbour }
 
 state light = 0
@@ -181,18 +181,18 @@ A 3D game says `space: 3d` and uses solids, lights and a camera. Everything else
 
 ## Features
 
-One short example each. `node playkiln.mjs inspect <topic>` prints one of these again.
+One short example each. `node wildvolt.mjs inspect <topic>` prints one of these again.
 
 ### values
 Numbers, text and true or false. `state` is kept while the game runs; `let` is local.
-```kl
+```wv
 state moves = 0
 let title = "Low Tide"
 ```
 
 ### lists
 Ordered values, counted from 0.
-```kl
+```wv
 let order = [single, pair, corner]
 order.push(line3)
 let first = order[0]
@@ -200,14 +200,14 @@ let first = order[0]
 
 ### maps
 Named values.
-```kl
+```wv
 let goal = { light: 12, moves: 20 }
 goal.moves += 2
 ```
 
 ### functions
 Named pieces of logic that may return a value.
-```kl
+```wv
 fn stars(used, limit) {
   if used <= limit / 2 { return 3 }
   if used <= limit * 3 / 4 { return 2 }
@@ -217,7 +217,7 @@ fn stars(used, limit) {
 
 ### conditions
 Choose what happens.
-```kl
+```wv
 if light >= goal.light {
   win()
 } else if moves >= goal.moves {
@@ -227,7 +227,7 @@ if light >= goal.light {
 
 ### loops
 Loops always have a known limit.
-```kl
+```wv
 for row in 0..6 {
   if board.row_full(row) { board.clear_row(row) }
 }
@@ -235,14 +235,14 @@ for row in 0..6 {
 
 ### grids
 A board of cells that pieces snap into.
-```kl
+```wv
 grid board { size: (6, 6), cell: 56, at: (center, 520) }
 board.set((2, 5), glass.amber)
 ```
 
 ### things
 Objects with art, values and reactions.
-```kl
+```wv
 thing lamp {
   art: shape.circle(40) | fill(look.gold) | glow(12)
   bright = 0.2
@@ -252,7 +252,7 @@ thing lamp {
 
 ### groups
 Handle many things at once.
-```kl
+```wv
 group gulls
 spawn gull in gulls
 gulls.each(g => g.speed *= 1.1)
@@ -260,7 +260,7 @@ gulls.each(g => g.speed *= 1.1)
 
 ### scenes
 Whole screens; one is shown at a time.
-```kl
+```wv
 scene title {
   text(words.title, size=48, at=(center, 200))
   button(words.play) { go(map, with=fade) }
@@ -269,7 +269,7 @@ scene title {
 
 ### levels
 A goal, a limit and a start.
-```kl
+```wv
 level "Two Gulls" {
   pieces: [pair, pair, corner]
   win when light >= 8
@@ -279,7 +279,7 @@ level "Two Gulls" {
 
 ### menus
 Rows and columns of buttons that lay themselves out.
-```kl
+```wv
 column(gap=16, at=center) {
   button(words.resume) { resume() }
   button(words.restart) { restart() }
@@ -288,7 +288,7 @@ column(gap=16, at=center) {
 
 ### story
 Short lines shown between levels.
-```kl
+```wv
 story before("Fog Bank") {
   say(keeper, words.fog_one)
   say(keeper, words.fog_two)
@@ -297,7 +297,7 @@ story before("Fog Bank") {
 
 ### tutorial
 Steps that wait for the player to do the thing shown.
-```kl
+```wv
 tutorial first_move {
   step point_at(tray.piece(0)), say(words.drag_me), until placed
   step say(words.fill_a_row), until row_cleared
@@ -306,14 +306,14 @@ tutorial first_move {
 
 ### timers
 Do something later, or again and again.
-```kl
+```wv
 after 2s: show(hint)
 every 6s: lamp | pulse(0.2)
 ```
 
 ### sequences
 Steps one after another.
-```kl
+```wv
 sequence beacon_lit {
   lamp | grow(1.4, 0.4s)
   wait 0.2s
@@ -323,25 +323,25 @@ sequence beacon_lit {
 
 ### tap
 A touch and release. Keep the touch area at least 44 px.
-```kl
+```wv
 on tap(lamp) { lamp | hit(1.2) | play(chime) }
 ```
 
 ### hold
 A touch that stays down.
-```kl
+```wv
 on hold(piece, 0.4s) { piece.rotate(90) }
 ```
 
 ### drag
 Follow the finger.
-```kl
+```wv
 on drag(piece) { piece.follow(touch, lift=60) }
 ```
 
 ### drop
 Where a dragged thing is let go.
-```kl
+```wv
 on drop(piece) {
   if board.fits(piece, at=touch.cell) { board.place(piece) }
   else { piece | back_home() | play(thud) }
@@ -350,25 +350,25 @@ on drop(piece) {
 
 ### swipe
 A quick flick with a direction and speed.
-```kl
+```wv
 on swipe(left) { map.page += 1 }
 ```
 
 ### steering
 Continuous control for racing and runners.
-```kl
+```wv
 on steer(x) { car.turn = x * 2.4 }
 ```
 
 ### tilt
 The phone's angle. Always offer a touch control too.
-```kl
+```wv
 on tilt(x) { marble.push(x * 300, 0) }
 ```
 
 ### timing
 Reward a touch at the right moment.
-```kl
+```wv
 on tap {
   let off = abs(beam.angle - target.angle)
   if off < 8 { light += 3 } else { light += 1 }
@@ -377,45 +377,45 @@ on tap {
 
 ### mouse
 Taps work with a mouse; keys can be added for computers.
-```kl
+```wv
 on key(space) { drop_piece() }
 on key(escape) { pause() }
 ```
 
 ### saves
 What is kept after the game closes.
-```kl
+```wv
 save { unlocked, best_stars, settings }
 ```
 
 ### settings
 Sound, music, vibration and reduced motion.
-```kl
+```wv
 settings { sound: on, music: on, buzz: on, reduced_motion: off }
 toggle(words.music, settings.music)
 ```
 
 ### stars
 Up to three per level.
-```kl
+```wv
 on win { best_stars[level.id] = max(best_stars[level.id], stars(moves, goal.moves)) }
 ```
 
 ### unlocks
 Open content as the player goes.
-```kl
+```wv
 if total(best_stars) >= 18 { unlocked.looks.add("dawn_glass") }
 ```
 
 ### daily
 A level that is the same for everyone on one day.
-```kl
+```wv
 level "Daily" from seed(today()) { pieces: make_pieces(rng, 12) }
 ```
 
 ### seeds
 Levels made by a function that always gives the same result for one seed.
-```kl
+```wv
 fn make_pieces(rng, count) {
   return range(count).map(i => rng.pick([single, pair, corner, line3]))
 }
@@ -423,7 +423,7 @@ fn make_pieces(rng, count) {
 
 ### words
 One table for everything the player reads.
-```kl
+```wv
 words {
   title: "Lighthouse"
   play: "Play"
@@ -433,19 +433,19 @@ words {
 
 ### shapes
 Art written as text.
-```kl
+```wv
 let tower = shape.polygon([(0, 0), (60, 0), (48, 160), (12, 160)]) | fill(look.stone)
 ```
 
 ### materials
 How a surface catches the light.
-```kl
+```wv
 let glass_block = shape.rounded_box(52, 52, 14) | material(glass, tint=look.accent, shine=0.7)
 ```
 
 ### look
 Colours, shape rules, lettering and sound in one place.
-```kl
+```wv
 look night_harbour {
   base: "#14213d"
   support: "#e5e9f0"
@@ -457,27 +457,27 @@ look night_harbour {
 
 ### lighting
 One sun and a few lamps.
-```kl
+```wv
 light sun { from: (-1, 2, 1), warmth: 0.6, shadow: soft }
 light lamp_glow { at: lamp, range: 220, color: look.accent }
 ```
 
 ### particles
 Small pieces that sell a moment.
-```kl
+```wv
 on row_cleared { sparks(look.accent, count=24, spread=120) }
 ```
 
 ### sound
 Effects built from tones and noise.
-```kl
+```wv
 sound chime { tone(sine, 880) | decay(0.4) | shimmer(0.2) }
 on placed { play(chime, pitch=vary(0.03)) }
 ```
 
 ### music
 Chords and patterns with moods that follow the game.
-```kl
+```wv
 music harbour {
   tempo: 84
   chords: [Am, F, C, G]
@@ -487,19 +487,19 @@ music harbour {
 
 ### feel
 The reaction to each action, in one place.
-```kl
+```wv
 feel win { beam.sweep(360, 1.5s), sparks(look.accent, 60), play(chime), buzz(strong), shake(0.2) }
 ```
 
 ### data
 Long tables can come from a CSV, JSON or text file.
-```kl
+```wv
 let chapters = load_table("chapters.csv")
 ```
 
 ### review
 The finished engine returns a sheet of pictures from across the game with questions. Here, use the `play` picture and ask yourself: Is the goal clear in the first five seconds? Does every action answer back? Is anything too small or too faint? What would make someone play one more level?
-```kl
+```wv
 on open(first_time) { go(tutorial_one) }
 ```
 

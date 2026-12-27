@@ -1,21 +1,21 @@
-# Playkiln racing guide
+# Wildvolt racing guide
 
 This makes a 3D arcade racing game for phones: up to 12 cars, 16 tracks and 40 races, with ramps, drifts, nitro, shortcuts, knockouts, rivals, a garage, stars, music, sound and saves. You write what is special: the places, roads, cars and races. The engine brings the driving, drawing, menus and rivals.
 
-If this text is cut short where you read it, save it and read it in parts: `node playkiln.mjs guide racing > guide.txt`.
+If this text is cut short where you read it, save it and read it in parts: `node wildvolt.mjs guide racing > guide.txt`.
 
 ## Working steps
 
 Keep messages to the person short. Go from step to step without waiting.
 
 1. **Decide the idea** in a few lines: title, 3 to 4 places that look nothing alike, 5 cars with a character each, 6 to 8 races. The person's wishes come first.
-2. **Start:** `node playkiln.mjs new "Neon Coast" --kind racing`. It makes a small plain starter with four files: `game.kl`, `cars.kl`, `tracks.kl`, `races.kl`.
-3. **Write your own four files** in the current folder (not in `game/src`) and add each one with `node playkiln.mjs write game.kl`. Under the same name it replaces the starter's file. A file with mistakes is refused, with the line and the fix. Until all four are in, `write` lists what does not fit together yet. That is normal.
-4. **Play:** `node playkiln.mjs play`. Test drivers race every race for real. Read every line, and **open the pictures** it names with your image viewer.
-5. **Fix** each FAIL and WARN: each names a file, a line and a change. Edit your own copy, `write` it, `play` again. Then improve what looks dull in the pictures. `node playkiln.mjs play "Track name"` draws six moments and a large map of one track.
-6. **Ship:** `node playkiln.mjs ship`. Give the person both files that it names, and say:
+2. **Start:** `node wildvolt.mjs new "Neon Coast" --kind racing`. It makes a small plain starter with four files: `game.wv`, `cars.wv`, `tracks.wv`, `races.wv`.
+3. **Write your own four files** in the current folder (not in `game/src`) and add each one with `node wildvolt.mjs write game.wv`. Under the same name it replaces the starter's file. A file with mistakes is refused, with the line and the fix. Until all four are in, `write` lists what does not fit together yet. That is normal.
+4. **Play:** `node wildvolt.mjs play`. Test drivers race every race for real. Read every line, and **open the pictures** it names with your image viewer.
+5. **Fix** each FAIL and WARN: each names a file, a line and a change. Edit your own copy, `write` it, `play` again. Then improve what looks dull in the pictures. `node wildvolt.mjs play "Track name"` draws six moments and a large map of one track.
+6. **Ship:** `node wildvolt.mjs ship`. Give the person both files that it names, and say:
    - the web file (`.html`) is the game. Open it in the phone's browser; it needs no internet;
-   - a new chat remembers nothing of this one: to change the game there, attach the project file (`.kiln.zip`) or the web file;
+   - a new chat remembers nothing of this one: to change the game there, attach the project file (`.volt.zip`) or the web file;
    - what was tested and what was not: see "What play cannot tell".
 
 Later wishes: edit, write, play, ship again. Progress in the game is kept when races and cars keep their names.
@@ -25,7 +25,7 @@ Later wishes: edit, write, play, ship again. Progress in the game is kept when r
 | Command | What it does |
 |---|---|
 | `new "<name>" --kind racing` | Starts a project in the folder `game` |
-| `write <file>` | Checks one `.kl` file and adds or replaces it |
+| `write <file>` | Checks one `.wv` file and adds or replaces it |
 | `remove <file>` | Takes a file out of the project |
 | `undo` | Takes back the last `write` or `remove` (one step) |
 | `play` | Races everything, reports, draws pictures. Usually 10 to 30 s. On a slow computer it may ask you to run it again to finish |
@@ -36,7 +36,7 @@ Later wishes: edit, write, play, ship again. Progress in the game is kept when r
 | `inspect <topic>` | One part of this guide, or `inspect warnings` |
 | `doctor`, `report` | About this computer; how long the work took |
 
-Each is typed after `node playkiln.mjs`. Add `--dir <folder>` for a project folder other than `game`.
+Each is typed after `node wildvolt.mjs`. Add `--dir <folder>` for a project folder other than `game`.
 
 ## The language
 
@@ -44,7 +44,7 @@ Files hold blocks. A block has a name and lines of `key: value`. Commas and line
 
 ### Game and music
 
-```kl
+```wv
 game "Neon Coast" { kind: racing, start_car: "Tern" }
 
 music { mood: dreamy, tempo: 118, key: f_sharp_minor }
@@ -59,7 +59,7 @@ car "Tern" { stars: 0 }
 
 A look is the light, weather and colours of a place. Each track uses one.
 
-```kl
+```wv
 look coral_dusk {
   time: dusk, weather: clear, fog: 0.25
   sky: #3b2a6b, horizon: #ff9a6b, sun: #ffe0b0
@@ -74,7 +74,7 @@ look coral_dusk {
 
 ### Cars
 
-```kl
+```wv
 car "Old Heron" {
   body: muscle, paint: #e2562b, trim: #17181d, stripe: #f7f0e0, spoiler: lip, height: normal
   speed: 312, pull: 0.7, grip: 0.45, drift: 0.9, nitro: 0.6, stars: 6
@@ -98,7 +98,7 @@ car "Old Heron" {
 
 A track is pieces of road, one after another, in metres and degrees.
 
-```kl
+```wv
 look dune { time: day, weather: dust, sky: #4a8fd0, horizon: #ffdfae, ground: #cf9a5c, road: #4d4a52, glow: #ff7a2f }
 
 // A loop: the turns add up to 360 degrees to the right.
@@ -155,7 +155,7 @@ track "Dry River" {
 
 ### Races
 
-```kl
+```wv
 car "Tern" { stars: 0 }
 look plain { time: day }
 track "Ring" {

@@ -18,7 +18,7 @@ const TALL = { width: 390, height: 844 };
 
 const files = [];
 for (const name of await readdir(new URL('../sample/', import.meta.url))) {
-  if (name.endsWith('.kl')) files.push({ name, text: await readFile(new URL(`../sample/${name}`, import.meta.url), 'utf8') });
+  if (name.endsWith('.wv')) files.push({ name, text: await readFile(new URL(`../sample/${name}`, import.meta.url), 'utf8') });
 }
 const { game } = compile(files);
 let browser;
@@ -42,20 +42,20 @@ async function open(t, { size = LAND, of = game, name = 'sample', query = '', in
   page.on('pageerror', (e) => wrong.push(String(e.stack)));
   page.on('request', (r) => { if (!/^(file|data|blob):/.test(r.url())) wrong.push(r.url()); });
   await page.goto(`${file.href}${query}`);
-  await page.waitForFunction(() => window.pkr?.ready, null, { timeout: 30000 });
-  if (full) await page.evaluate(() => { window.pkr.hooks.quality.hold(1, 0); dispatchEvent(new Event('resize')); });
+  await page.waitForFunction(() => window.wvr?.ready, null, { timeout: 30000 });
+  if (full) await page.evaluate(() => { window.wvr.hooks.quality.hold(1, 0); dispatchEvent(new Event('resize')); });
   if (start) { await page.tap('#start'); await at(page, 'menu'); }
   return page;
 }
-const at = (page, where) => page.waitForFunction((w) => window.pkr.at === w, where, { timeout: 15000 });
+const at = (page, where) => page.waitForFunction((w) => window.wvr.at === w, where, { timeout: 15000 });
 /** Waits until something is true of the race. */
 const until = (page, js, timeout = 30000) => page.waitForFunction((text) => {
-  const { race } = window.pkr.hooks.state;
+  const { race } = window.wvr.hooks.state;
   return new Function('race', 'me', `return ${text}`)(race, race.cars[0]);
 }, js, { timeout, polling: 30 });
-const skip = (page, js, most = 40000) => page.evaluate(([text, n]) => window.pkr.hooks.skip(n, new Function('race', 'me', `return ${text}`)), [js, most]);
-const driver = (page, style) => page.evaluate((s) => window.pkr.hooks.driver(s), style);
-const me = (page, key) => page.evaluate((k) => window.pkr.hooks.state.race.cars[0][k], key);
+const skip = (page, js, most = 40000) => page.evaluate(([text, n]) => window.wvr.hooks.skip(n, new Function('race', 'me', `return ${text}`)), [js, most]);
+const driver = (page, style) => page.evaluate((s) => window.wvr.hooks.driver(s), style);
+const me = (page, key) => page.evaluate((k) => window.wvr.hooks.state.race.cars[0][k], key);
 
 async function race(page, index = 0) {
   for (let i = 0; i < index; i++) await page.tap('#raceNext');
@@ -129,7 +129,7 @@ describe('racing page', { concurrency: 4 }, () => {
   test('from the garage to the finish card by touch, and the stars stay', async (t) => {
     const page = await open(t);
     await race(page);
-    assert.equal(await page.evaluate(() => window.pkr.at), 'race');
+    assert.equal(await page.evaluate(() => window.wvr.at), 'race');
     await toGo(page);
     const hand = await fingers(page);
     await until(page, 'me.speed > 24');
@@ -140,7 +140,7 @@ describe('racing page', { concurrency: 4 }, () => {
     await hand.lift(2);
     await hand.lift(1);
     await until(page, 'Math.abs(me.steer) < 0.2');
-    await page.evaluate(() => { window.pkr.hooks.state.race.cars[0].nitro = 1; });
+    await page.evaluate(() => { window.wvr.hooks.state.race.cars[0].nitro = 1; });
     await until(page, '!me.crashed && !me.drift');
     await hand.press(3, '#nitro');
     await until(page, 'me.burst === 1');
@@ -156,18 +156,18 @@ describe('racing page', { concurrency: 4 }, () => {
     await driver(page, null);
     await page.tap('#cards .main');
     await at(page, 'race');
-    assert.equal(await page.evaluate(() => window.pkr.hooks.state.raceIndex), 1);
+    assert.equal(await page.evaluate(() => window.wvr.hooks.state.raceIndex), 1);
     await page.reload();
-    await page.waitForFunction(() => window.pkr?.ready);
+    await page.waitForFunction(() => window.wvr?.ready);
     await page.tap('#start');
     await at(page, 'menu');
     assert.match(await page.textContent('#total'), new RegExp(`★ ${stars} / 24`));
-    assert.equal(await page.evaluate(() => window.pkr.result().saves), 'kept');
+    assert.equal(await page.evaluate(() => window.wvr.result().saves), 'kept');
   });
 
   test('steers by buttons, drag, tilt and keys', async (t) => {
     const page = await open(t);
-    const turnsTo = (value) => page.waitForFunction((v) => Math.abs(window.pkr.hooks.input.now.steer - v) < 0.05, value, { timeout: 5000 });
+    const turnsTo = (value) => page.waitForFunction((v) => Math.abs(window.wvr.hooks.input.now.steer - v) < 0.05, value, { timeout: 5000 });
     const choose = async (name) => {
       await page.tap('#openSettings');
       await page.tap(`.pick button:text-is("${name}")`);
@@ -197,7 +197,7 @@ describe('racing page', { concurrency: 4 }, () => {
     await lean(0, 0);
     await turnsTo(0);
     await hand.press(1, '#steer');
-    assert.equal(await page.evaluate(() => window.pkr.hooks.input.now.brake), true, 'the free thumb drifts');
+    assert.equal(await page.evaluate(() => window.wvr.hooks.input.now.brake), true, 'the free thumb drifts');
     await hand.lift(1);
     await page.keyboard.down('ArrowLeft');
     await turnsTo(-1);
@@ -209,15 +209,15 @@ describe('racing page', { concurrency: 4 }, () => {
     const page = await open(t);
     await page.tap('#openSettings');
     await page.tap('.pick button:text-is("Tilt")');
-    await page.waitForFunction(() => window.pkr.hooks.input.mode === 'buttons', null, { timeout: 3000 });
+    await page.waitForFunction(() => window.wvr.hooks.input.mode === 'buttons', null, { timeout: 3000 });
     assert.match(await page.textContent('.card'), /can't feel tilting/);
     assert.equal(await page.getAttribute('.pick button:text-is("Buttons")', 'aria-checked'), 'true');
-    assert.equal(await page.evaluate(() => window.pkr.hooks.progress.settings.steering), 'buttons');
+    assert.equal(await page.evaluate(() => window.wvr.hooks.progress.settings.steering), 'buttons');
     // Chosen, and off to a race before anyone knows.
     await page.tap('.pick button:text-is("Tilt")');
     await page.tap('#cards .main');
     await race(page);
-    await page.waitForFunction(() => window.pkr.hooks.input.mode === 'buttons', null, { timeout: 3000 });
+    await page.waitForFunction(() => window.wvr.hooks.input.mode === 'buttons', null, { timeout: 3000 });
     assert.ok(await page.isVisible('#left'));
     assert.match(await page.textContent('#hint'), /can't feel tilting/);
   });
@@ -265,16 +265,16 @@ describe('racing page', { concurrency: 4 }, () => {
       document.dispatchEvent(new Event('visibilitychange'));
     }, hidden);
     await hide(true);
-    const steps = await page.evaluate(() => window.pkr.hooks.state.race.steps);
-    await page.waitForFunction(() => window.pkr.hooks.sound.state === 'suspended');
+    const steps = await page.evaluate(() => window.wvr.hooks.state.race.steps);
+    await page.waitForFunction(() => window.wvr.hooks.sound.state === 'suspended');
     await hide(false);
     await page.waitForTimeout(400);
-    assert.equal(await page.evaluate(() => window.pkr.at), 'paused');
-    assert.equal(await page.evaluate(() => window.pkr.hooks.state.race.steps), steps);
+    assert.equal(await page.evaluate(() => window.wvr.at), 'paused');
+    assert.equal(await page.evaluate(() => window.wvr.hooks.state.race.steps), steps);
     await layout(page, 'pause card');
     await page.tap('#cards .main');
     await until(page, `race.steps > ${steps + 5}`);
-    await page.waitForFunction(() => window.pkr.hooks.sound.state === 'running');
+    await page.waitForFunction(() => window.wvr.hooks.sound.state === 'running');
   });
 
   test('moves progress by a line, and refuses a wrong one', async (t) => {
@@ -288,7 +288,7 @@ describe('racing page', { concurrency: 4 }, () => {
     const total = await page.textContent('#total');
     const lineOf = async (p) => { await p.tap('#openSettings'); await p.tap('.card button:text-is("Move progress")'); return p.inputValue('.line >> nth=0'); };
     const line = await lineOf(page);
-    assert.match(line, /^PKR-[0-9a-z._-]+$/);
+    assert.match(line, /^WVR-[0-9a-z._-]+$/);
     const other = await open(t, { name: 'saves' });
     assert.match(await other.textContent('#total'), /★ 0/);
     await lineOf(other);
@@ -304,32 +304,32 @@ describe('racing page', { concurrency: 4 }, () => {
 
   test('plays on where nothing can be kept, and with a spoiled save', async (t) => {
     const shut = await open(t, { name: 'shut', init: () => { Object.defineProperty(window, 'localStorage', { get() { throw new Error('shut'); } }); } });
-    assert.equal(await shut.evaluate(() => window.pkr.result().saves), 'blocked');
+    assert.equal(await shut.evaluate(() => window.wvr.result().saves), 'blocked');
     assert.match(await shut.textContent('#notice'), /won't be kept/, 'said in the garage');
     assert.ok(await shut.isVisible('#notice'));
     await layout(shut, 'garage with a notice');
     await shut.tap('#openSettings');
     assert.match(await shut.textContent('.card'), /won't be kept/);
-    const spoiled = await open(t, { name: 'spoiled', init: () => { localStorage.setItem('pkr.spoiled', '{"car":99,"races":{"x":3},"settings":{"steering":"feet","sound":7}}'); } });
+    const spoiled = await open(t, { name: 'spoiled', init: () => { localStorage.setItem('wvr.spoiled', '{"car":99,"races":{"x":3},"settings":{"steering":"feet","sound":7}}'); } });
     assert.equal(await spoiled.textContent('#carName'), 'Comet');
-    assert.equal(await spoiled.evaluate(() => window.pkr.hooks.progress.settings.steering), 'buttons');
+    assert.equal(await spoiled.evaluate(() => window.wvr.hooks.progress.settings.steering), 'buttons');
   });
 
   test('draws again after the phone takes the picture away', async (t) => {
     const page = await open(t);
     await race(page);
     await toGo(page);
-    await page.evaluate(() => { window.cut = window.pkr.hooks.stage.gl.getExtension('WEBGL_lose_context'); window.cut.loseContext(); });
-    await page.waitForFunction(() => window.pkr.hooks.state.lost);
-    assert.equal(await page.evaluate(() => window.pkr.at), 'paused');
+    await page.evaluate(() => { window.cut = window.wvr.hooks.stage.gl.getExtension('WEBGL_lose_context'); window.cut.loseContext(); });
+    await page.waitForFunction(() => window.wvr.hooks.state.lost);
+    assert.equal(await page.evaluate(() => window.wvr.at), 'paused');
     await page.evaluate(() => window.cut.restoreContext());
-    await page.waitForFunction(() => window.pkr.hooks.stage.ready && !window.pkr.hooks.state.lost, null, { timeout: 15000 });
+    await page.waitForFunction(() => window.wvr.hooks.stage.ready && !window.wvr.hooks.state.lost, null, { timeout: 15000 });
     await page.tap('#cards .main');
     await until(page, 'me.speed > 5');
     assert.ok(await variety(page) > 40, 'the race is on screen again');
-    assert.equal(await page.evaluate(() => window.pkr.hooks.stage.gl.getError()), 0);
+    assert.equal(await page.evaluate(() => window.wvr.hooks.stage.gl.getError()), 0);
     // And says so when it never comes back.
-    await page.evaluate(() => { window.pkr.hooks.stage.gl.getExtension('WEBGL_lose_context').loseContext(); });
+    await page.evaluate(() => { window.wvr.hooks.stage.gl.getExtension('WEBGL_lose_context').loseContext(); });
     await page.waitForSelector('text=can\'t draw this game', { timeout: 15000 });
   });
 
@@ -372,10 +372,10 @@ describe('racing page', { concurrency: 4 }, () => {
   test('runs the race exactly as Node does', async (t) => {
     const page = await open(t);
     const there = await page.evaluate(() => {
-      const { hooks } = window.pkr;
+      const { hooks } = window.wvr;
       hooks.driver('average');
       return new Promise((done) => { document.getElementById('go').click(); const wait = setInterval(() => {
-        if (window.pkr.at !== 'race') return;
+        if (window.wvr.at !== 'race') return;
         clearInterval(wait);
         const { race: now } = hooks.state;
         hooks.skip(3000 - now.steps);
@@ -395,7 +395,7 @@ describe('racing page', { concurrency: 4 }, () => {
       if (i) { await page.tap('.card button:text-is("Garage")'); await page.tap('#raceNext'); }
       await race(page);
       const worst = await page.evaluate(() => {
-        const { hooks } = window.pkr;
+        const { hooks } = window.wvr;
         const { run, stage } = hooks;
         hooks.driver('average');
         const most = { calls: 0, triangles: 0 };
@@ -422,7 +422,7 @@ describe('racing page', { concurrency: 4 }, () => {
     await page.tap('.card button:text-is("Test my phone")');
     await page.waitForSelector('text=Send this line', { timeout: 40000 });
     await layout(page, 'test card');
-    assert.match(await page.inputValue('.line'), /^PKR v7 fps=\d+ p95=\d+ ready=\d+\.\ds size=\d+x\d+\/\d saves=(new|kept) gl=ok audio=ok$/);
+    assert.match(await page.inputValue('.line'), /^WVR v7 fps=\d+ p95=\d+ ready=\d+\.\ds size=\d+x\d+\/\d saves=(new|kept) gl=ok audio=ok$/);
     await page.tap('#cards .main');
     await at(page, 'menu');
     assert.match(await page.textContent('#total'), /★ 0/, 'a test wins no stars');
@@ -440,7 +440,7 @@ describe('racing page', { concurrency: 4 }, () => {
         }
       }),
       'a lost picture': () => page.evaluate(() => {
-        const cut = window.pkr.hooks.stage.gl.getExtension('WEBGL_lose_context');
+        const cut = window.wvr.hooks.stage.gl.getExtension('WEBGL_lose_context');
         cut.loseContext();
         setTimeout(() => cut.restoreContext(), 300);
       }),
@@ -452,10 +452,10 @@ describe('racing page', { concurrency: 4 }, () => {
       await toGo(page);
       await stop();
       await page.waitForSelector('text=Test stopped', { timeout: 3000 }).catch(() => assert.fail(`nothing said after ${name}`));
-      await page.waitForFunction(() => !window.pkr.hooks.state.lost && window.pkr.hooks.stage.ready);
+      await page.waitForFunction(() => !window.wvr.hooks.state.lost && window.wvr.hooks.stage.ready);
       await page.tap('#cards .main');
       await at(page, 'menu');
-      assert.equal(await page.evaluate(() => window.pkr.hooks.run.driver), null, name);
+      assert.equal(await page.evaluate(() => window.wvr.hooks.run.driver), null, name);
     }
     await race(page);
     await toGo(page);
@@ -468,7 +468,7 @@ describe('racing page', { concurrency: 4 }, () => {
     await page.tap('.card button:text-is("Test my phone")');
     await page.waitForSelector('text=Send this line', { timeout: 40000 });
     const heard = await page.evaluate(async () => {
-      const { run, sound } = window.pkr.hooks;
+      const { run, sound } = window.wvr.hooks;
       const before = run.race.steps;
       const drive = sound.drive.bind(sound);
       let loud = 0;
@@ -479,8 +479,8 @@ describe('racing page', { concurrency: 4 }, () => {
     });
     assert.deepEqual(heard, [0, 0], 'steps and engine sounds after the test');
     // Even a race that ran on to its end would leave nothing behind.
-    await page.evaluate(() => { const { run } = window.pkr.hooks; for (let i = 0; i < 40000 && run.race.phase !== 'finished'; i++) { run.driver = 'careful'; run.step(); } });
-    assert.deepEqual(await page.evaluate(() => window.pkr.hooks.progress.races), {});
+    await page.evaluate(() => { const { run } = window.wvr.hooks; for (let i = 0; i < 40000 && run.race.phase !== 'finished'; i++) { run.driver = 'careful'; run.step(); } });
+    assert.deepEqual(await page.evaluate(() => window.wvr.hooks.progress.races), {});
   });
 
   /** Makes every frame seem `ms` long, however fast this computer is. */
@@ -503,9 +503,9 @@ describe('racing page', { concurrency: 4 }, () => {
 
   test('a change of drawing size never shows an empty picture', async (t) => {
     const page = await open(t);
-    await page.waitForFunction(() => !window.pkr.hooks.state.making);
+    await page.waitForFunction(() => !window.wvr.hooks.state.making);
     const light = await page.evaluate(async () => {
-      const { stage, quality } = window.pkr.hooks;
+      const { stage, quality } = window.wvr.hooks;
       const { gl } = stage;
       const real = window.requestAnimationFrame.bind(window);
       const seen = [];
@@ -530,22 +530,22 @@ describe('racing page', { concurrency: 4 }, () => {
       const real = OfflineAudioContext.prototype.startRendering;
       OfflineAudioContext.prototype.startRendering = async function held() { await new Promise((done) => { window.release = done; }); return real.call(this); };
     } });
-    const now = () => page.evaluate(() => [window.pkr.hooks.quality.scale, window.pkr.hooks.quality.level]);
+    const now = () => page.evaluate(() => [window.wvr.hooks.quality.scale, window.wvr.hooks.quality.level]);
     await page.waitForFunction(() => window.release, null, { timeout: 15000 });
-    await page.evaluate(() => window.pkr.hooks.quality.hold(0.9, 0));
-    await page.evaluate(() => { window.pkr.hooks.quality.held = false; });
+    await page.evaluate(() => window.wvr.hooks.quality.hold(0.9, 0));
+    await page.evaluate(() => { window.wvr.hooks.quality.held = false; });
     await frames(page, 40);
     await page.waitForTimeout(1500);
     assert.deepEqual(await now(), [0.9, 0], 'while the music is being made');
     await page.evaluate(() => window.release());
-    await page.waitForFunction(() => window.pkr.hooks.quality.scale < 0.9, null, { timeout: 15000 }); // and then it counts
+    await page.waitForFunction(() => window.wvr.hooks.quality.scale < 0.9, null, { timeout: 15000 }); // and then it counts
   });
 
   test('smoke that cannot be seen is not drawn', async (t) => {
     const page = await open(t);
     /** Whether a puff so far before the eye reaches a single point of the picture. */
     const drawn = (far, dark) => page.evaluate(async ([ahead, hides]) => {
-      const { stage, state, run } = window.pkr.hooks;
+      const { stage, state, run } = window.wvr.hooks;
       const { gl, effects } = stage;
       state.busy = true; // the page draws nothing meanwhile
       const { camera } = run;
@@ -572,7 +572,7 @@ describe('racing page', { concurrency: 4 }, () => {
     await race(page);
     await toGo(page);
     const words = await page.evaluate(() => {
-      const { run, state } = window.pkr.hooks;
+      const { run, state } = window.wvr.hooks;
       const me = state.race.cars[0];
       state.busy = true;
       const now = [];
@@ -591,7 +591,7 @@ describe('racing page', { concurrency: 4 }, () => {
     test(`the whole car is in the picture in the garage and at the start, ${way}`, async (t) => {
       const page = await open(t, { size });
       await page.evaluate(([wide, long]) => {
-        const { stage, state } = window.pkr.hooks;
+        const { stage, state } = window.wvr.hooks;
         const draw = stage.draw.bind(stage);
         window.edges = {};
         stage.draw = (scene, level) => {
@@ -627,8 +627,8 @@ describe('racing page', { concurrency: 4 }, () => {
       await driver(page, 'careful');
       await toGo(page);
       const sum = await page.evaluate(() => {
-        const { run } = window.pkr.hooks;
-        window.pkr.hooks.state.paused = true;
+        const { run } = window.wvr.hooks;
+        window.wvr.hooks.state.paused = true;
         run.race.cars[0].nitro = 1;
         run.camera.jolt(1);
         let moved = 0;
@@ -636,7 +636,7 @@ describe('racing page', { concurrency: 4 }, () => {
           run.advance(1 / 60);
           if (i > 20) moved = Math.max(moved, run.camera.wide);
         }
-        window.pkr.hooks.state.paused = false;
+        window.wvr.hooks.state.paused = false;
         return [moved, run.camera.shake];
       });
       await driver(page, null);

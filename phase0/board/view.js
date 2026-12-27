@@ -1,6 +1,6 @@
 // Everything the player sees and touches: drawing, dragging, sound, saves and
 // the phone test. The rules, textures and sounds come from board.wasm.
-/* global BOARD_WASM, PlaykilnShell */
+/* global BOARD_WASM, WildvoltShell */
 
 const scriptBegan = performance.now();
 const { gameId, version } = JSON.parse(document.getElementById('game').textContent);
@@ -49,7 +49,7 @@ function resultLine() {
 // ---- Progress: one line of text, used for both saves and copying ----
 
 const SAVE_KEY = `pk0.${gameId}`;
-const shell = typeof PlaykilnShell === 'undefined' ? null : PlaykilnShell;
+const shell = typeof WildvoltShell === 'undefined' ? null : WildvoltShell;
 let opens = 1;
 
 function checksum(text) {

@@ -1,4 +1,4 @@
-// What every Playkiln kit shares: reading the command line, naming itself, keeping the log and the project file up to
+// What every Wildvolt kit shares: reading the command line, naming itself, keeping the log and the project file up to
 // date, and the commands that do not depend on the kind of game.
 import { execFileSync } from 'node:child_process';
 import { randomBytes, randomInt, scryptSync, timingSafeEqual } from 'node:crypto';
@@ -17,7 +17,7 @@ const CHANGING = ['new', 'write', 'remove', 'undo', 'ship', 'open'];
  * keep the uploaded file in a folder of its own, so then the whole path is given.
  */
 export function howToRun(script) {
-  if (!script.endsWith('.mjs') || script.includes('node_modules')) return 'playkiln';
+  if (!script.endsWith('.mjs') || script.includes('node_modules')) return 'wildvolt';
   // Windows paths cannot hold `"`, so double quotes do for every shell there, unless the path holds
   // `$` or a backtick: outside cmd, only single quotes keep those as they are.
   const quoted = (text) => {
@@ -37,7 +37,7 @@ export function howToRun(script) {
   return `node ${/^[\w.-]+$/.test(name) ? name : quoted(name)}`;
 }
 
-export const hasProject = (dir) => existsSync(join(dir, 'kiln.json'));
+export const hasProject = (dir) => existsSync(join(dir, 'volt.json'));
 
 /** Where a program is on PATH, or undefined. */
 function onPath(names) {
@@ -208,7 +208,7 @@ export function makeShell(self, newExample = 'new "Name"') {
 
     report({ dir, say }) {
       project(dir);
-      if (version) say(`Playkiln ${version}`);
+      if (version) say(`Wildvolt ${version}`);
       const sum = report(dir, [...Object.keys(commands()), 'welcome', 'other']);
       say(`Calls: ${sum.calls}. Sessions: ${sum.sessions}. Minutes inside sessions: ${sum.minutes}.`);
       say(`Sent by the AI: about ${sum.inTokens} tokens. Printed by the kit: about ${sum.outTokens} tokens.`);
@@ -241,9 +241,9 @@ export function makeShell(self, newExample = 'new "Name"') {
     try {
       say(`SHIPPED version ${version} of "${title}" (${about})`);
       say(`Web file: ${web}`);
-      say(`Project file: ${join(dir, `${slugFor(current.name)}.kiln.zip`)}`);
+      say(`Project file: ${join(dir, `${slugFor(current.name)}.volt.zip`)}`);
       say('Give the person both files. The web file plays in a browser; the project file continues this work in a new chat.');
-      // Saves the project file and only then raises the version, so a failure leaves kiln.json alone.
+      // Saves the project file and only then raises the version, so a failure leaves volt.json alone.
       finish({ ...current, version, finished: true });
     } catch (error) {
       // Each step on its own: one that fails must not stop the next.
@@ -290,7 +290,7 @@ export function makeShell(self, newExample = 'new "Name"') {
         say: (text) => { out += `${text}\n`; },
         stream,
         sent: (count) => { inChars += count; },
-        // For a command that changes kiln.json only once the project file is safely saved: log the call,
+        // For a command that changes volt.json only once the project file is safely saved: log the call,
         // save the file holding `next`, then write `next`.
         finish: (next) => {
           record(command, dir, thisCall(), true, next);

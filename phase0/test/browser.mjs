@@ -526,7 +526,7 @@ test('the phone app link is used for saves and vibration when present', async (t
     init: () => {
       window.kept = {};
       window.buzzes = [];
-      window.PlaykilnShell = {
+      window.WildvoltShell = {
         load: (key) => window.kept[key] ?? '',
         save: (key, value) => { window.kept[key] = value; },
         vibrate: (ms) => window.buzzes.push(ms),

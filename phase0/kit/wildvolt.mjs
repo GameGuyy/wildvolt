@@ -17,9 +17,9 @@ import {
 const SELF = howToRun(process.argv[1] ?? '');
 const { project, need, common, ship, run } = makeShell(SELF);
 // The guide is written for a kit in the current folder.
-const guideText = () => guide.replaceAll('node playkiln.mjs', () => SELF);
+const guideText = () => guide.replaceAll('node wildvolt.mjs', () => SELF);
 
-const WELCOME = `Playkiln test kit: not the finished engine.
+const WELCOME = `Wildvolt test kit: not the finished engine.
 It measures whether an AI in a chat app can make a small puzzle game with a tool like this.
 Its playtest replies are simulated, and the file it makes is always the same demo board.
 Tell the person this.
@@ -85,11 +85,11 @@ const COMMANDS = {
   new({ args, dir, say }) {
     const made = newProject(dir, need(args.length ? args.join(' ') : undefined, 'new "Lighthouse"'));
     say(`Started "${made.name}" in ${dir}`);
-    say(`Next: save your first source file as a .kl file, then: ${SELF} write <file>`);
+    say(`Next: save your first source file as a .wv file, then: ${SELF} write <file>`);
   },
 
   write({ args, dir, say, sent }) {
-    need(args[0], 'write levels.kl');
+    need(args[0], 'write levels.wv');
     if (args.length > 1) throw new Error('Write one file at a time, and put quotes round a path that has spaces.');
     const current = project(dir);
     const file = readSource(dir, args[0]);
@@ -139,7 +139,7 @@ const COMMANDS = {
   },
 
   open({ args, dir, say }) {
-    const file = need(args[0], 'open lighthouse.kiln.zip');
+    const file = need(args[0], 'open lighthouse.volt.zip');
     if (!existsSync(file)) throw new Error(`There is no file at ${resolve(file)}. Give the path of the project file.`);
     const opened = openProject(file, dir);
     say(`Opened "${opened.name}" into ${dir}.`);

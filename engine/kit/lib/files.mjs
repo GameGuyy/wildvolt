@@ -9,14 +9,14 @@ const MAX_FILE = 200_000;
 const MAX_ALL = 600_000;
 
 /** Names that are safe to print and to write everywhere. */
-export const isPlainName = (name) => /^[A-Za-z0-9_][\w.-]{0,59}\.kl$/i.test(name);
+export const isPlainName = (name) => /^[A-Za-z0-9_][\w.-]{0,59}\.wv$/i.test(name);
 
 /** Why these files, a map from name to size, cannot be taken, or null. */
 export function whyNot(sizes) {
   if (sizes.size > MAX_FILES) return `it has more than ${MAX_FILES} source files`;
   let all = 0;
   for (const [name, size] of sizes) {
-    if (!isPlainName(name)) return `${JSON.stringify(name.slice(0, 80))} is not a plain name for a source file. Use letters, numbers, - and _, as in tracks.kl`;
+    if (!isPlainName(name)) return `${JSON.stringify(name.slice(0, 80))} is not a plain name for a source file. Use letters, numbers, - and _, as in tracks.wv`;
     if (size > MAX_FILE) return `${JSON.stringify(name)} is larger than ${MAX_FILE / 1000} KB`;
     all += size;
   }

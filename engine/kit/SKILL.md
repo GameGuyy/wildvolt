@@ -1,25 +1,25 @@
 ---
-name: playkiln
-description: Makes, changes and continues small 3D games that play in a phone's browser as one web file. Use it whenever someone asks to make, build, design, change, fix, test or continue a game, or attaches a file ending in .kiln.zip or a game web file made with Playkiln. Racing games (cars, tracks, drifts, jumps, nitro) are ready; shooter, puzzle, arcade, horror and sports are planned and not ready yet. It writes the game as short text files, really races it with test drivers, draws pictures of it to look at, and gives back the finished game. Needs Node 18 or later; no install and no internet.
+name: wildvolt
+description: Makes, changes and continues small 3D games that play in a phone's browser as one web file. Use it whenever someone asks to make, build, design, change, fix, test or continue a game, or attaches a file ending in .volt.zip or a game web file made with Wildvolt. Racing games (cars, tracks, drifts, jumps, nitro) are ready; shooter, puzzle, arcade, horror and sports are planned and not ready yet. It writes the game as short text files, really races it with test drivers, draws pictures of it to look at, and gives back the finished game. Needs Node 18 or later; no install and no internet.
 ---
 
-# Playkiln
+# Wildvolt
 
-You write a game in short text files. The program `playkiln.mjs`, in the same folder as this file, checks them, plays the game with test players, draws pictures and builds one web file.
+You write a game in short text files. The program `wildvolt.mjs`, in the same folder as this file, checks them, plays the game with test players, draws pictures and builds one web file.
 
 ## How to run it
 
 Work in the person's working folder, not in this skill's folder, which may be read-only. Give the whole path of the program, in quotes:
 
 ```
-node "<folder of this file>/playkiln.mjs" doctor
+node "<folder of this file>/wildvolt.mjs" doctor
 ```
 
-Where a guide says `node playkiln.mjs`, use that whole path. The program's own replies already show the right command. The game is kept in `./game` of the folder you run it from, so run every command from the same folder.
+Where a guide says `node wildvolt.mjs`, use that whole path. The program's own replies already show the right command. The game is kept in `./game` of the folder you run it from, so run every command from the same folder.
 
 ## Steps
 
-1. **Continuing a game?** If a `.kiln.zip` file or a Playkiln web file is attached, run `open <file>`, then read the guide of its section, then `play`. If the person speaks of an older game and attached nothing, say plainly that a new chat has no memory of files, and ask for the project file (`.kiln.zip`) or the web file.
+1. **Continuing a game?** If a `.volt.zip` file or a Wildvolt web file is attached, run `open <file>`, then read the guide of its section, then `play`. If the person speaks of an older game and attached nothing, say plainly that a new chat has no memory of files, and ask for the project file (`.volt.zip`) or the web file.
 2. **Choose the section.** Ready: racing. Not ready yet: shooter, puzzle, arcade, horror, sports. If the person wants one of those, say that it is not ready and offer a racing game. Never pass a racing game off as something else.
 3. **Vague idea?** Ask at most one question, then decide the rest yourself.
 4. **Read the section's guide, all of it, and only that one:** [guides/racing.md](guides/racing.md), or `guide racing`.

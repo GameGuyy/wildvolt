@@ -36,7 +36,7 @@ const input = new Input();
 const hud = new Hud();
 
 const measured = { gl: false, saves: 'new', ready: 0, fps: 0, p95: 0, opens: progress.opens };
-const state = { at: 'boot', paused: false, hidden: document.hidden, lost: false, ready: false, busy: false, race: null, raceIndex: 0, test: null, making: false, resized: false, guarded: Boolean(history.state?.pkr), backed: false };
+const state = { at: 'boot', paused: false, hidden: document.hidden, lost: false, ready: false, busy: false, race: null, raceIndex: 0, test: null, making: false, resized: false, guarded: Boolean(history.state?.wvr), backed: false };
 
 const app = {
   game, gameId, progress, store, sound,
@@ -280,7 +280,7 @@ function resume() {
 /** Gives the phone's Back something to take away, so that it pauses the race before it leaves the game. */
 function guard() {
   if (state.guarded) return;
-  try { history.pushState({ pkr: true }, ''); state.guarded = true; } catch { /* a page inside an app may not */ }
+  try { history.pushState({ wvr: true }, ''); state.guarded = true; } catch { /* a page inside an app may not */ }
 }
 addEventListener('popstate', () => {
   if (!state.guarded) return;
@@ -428,11 +428,11 @@ function result() {
 function resultLine() {
   const r = result();
   const ok = (v) => (v ? 'ok' : 'no');
-  return `PKR v${version} fps=${Math.round(r.fps)} p95=${Math.round(r.p95)} ready=${(r.ready / 1000).toFixed(1)}s size=${r.size}/${r.level} saves=${r.saves} gl=${ok(r.gl)} audio=${ok(r.audio)}`;
+  return `WVR v${version} fps=${Math.round(r.fps)} p95=${Math.round(r.p95)} ready=${(r.ready / 1000).toFixed(1)}s size=${r.size}/${r.level} saves=${r.saves} gl=${ok(r.gl)} audio=${ok(r.audio)}`;
 }
 
 // Read by our own tests, in a computer's browser and on a phone.
-window.pkr = {
+window.wvr = {
   get ready() { return state.ready; },
   get at() { return state.paused ? 'paused' : state.at; },
   result, resultLine,

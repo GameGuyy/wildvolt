@@ -15,7 +15,7 @@ track "Ring" {
 }
 race "One" { track: "Ring", laps: 2, rivals: 3, level: 0.3 }`;
 
-const compileOne = (text) => compile([{ name: 'game.kl', text }]);
+const compileOne = (text) => compile([{ name: 'game.wv', text }]);
 const errorsOf = (text) => compileOne(text).problems.filter((p) => p.level === 'error');
 
 /** Swaps one part of the small game and gives the one mistake that follows. */
@@ -91,7 +91,7 @@ test('each kind of mistake names its line and the way out', () => {
     const found = mistake(from, to);
     assert.match(found.text, text);
     assert.equal(found.line, line, found.text);
-    assert.equal(found.file, 'game.kl');
+    assert.equal(found.file, 'game.wv');
   }
 });
 
@@ -139,15 +139,15 @@ test('a name without a letter is refused', () => {
 });
 
 test('mistakes in several files name the right file', () => {
-  const broken = files.map((f) => (f.name === 'cars.kl' ? { ...f, text: f.text.replace('body: rally', 'body: raly') } : f));
+  const broken = files.map((f) => (f.name === 'cars.wv' ? { ...f, text: f.text.replace('body: rally', 'body: raly') } : f));
   const found = compile(broken);
   assert.equal(found.game, null);
-  assert.deepEqual(found.problems.map((p) => p.file), ['cars.kl']);
+  assert.deepEqual(found.problems.map((p) => p.file), ['cars.wv']);
   assert.match(found.problems[0].text, /Did you mean rally\?/);
 });
 
 test('names used twice and things never used are told', () => {
-  assert.match(errorsOf(`${SMALL}\ncar "comet" { speed: 310 }`)[0].text, /already used by the car in game\.kl on line 3/);
+  assert.match(errorsOf(`${SMALL}\ncar "comet" { speed: 310 }`)[0].text, /already used by the car in game\.wv on line 3/);
   const { game: fine, problems: remarks } = compileOne(`${SMALL}\nlook spare { time: night }`);
   assert.ok(fine);
   assert.deepEqual(remarks.map((p) => [p.level, p.line]), [['warn', 12]]);
@@ -185,9 +185,9 @@ test('hostile text is refused quickly', () => {
     assert.ok(ms < 1000, `${what} took ${ms} ms`);
   }
   assert.equal({}.wedge, undefined);
-  assert.equal(compile([{ name: 'x.kl' }]).game, null);
+  assert.equal(compile([{ name: 'x.wv' }]).game, null);
   assert.equal(compile([]).game, null);
-  assert.equal(compile(Array.from({ length: 500 }, () => ({ name: 'x.kl', text: SMALL }))).game, null);
+  assert.equal(compile(Array.from({ length: 500 }, () => ({ name: 'x.wv', text: SMALL }))).game, null);
 });
 
 test('no mistake repeats a long piece of the source or a long file name', () => {
@@ -201,22 +201,22 @@ test('no mistake repeats a long piece of the source or a long file name', () => 
     'one name twice': `${SMALL}\ncar "comet" { speed: 310 }`,
   };
   for (const [what, text] of Object.entries(cases)) {
-    const { game: made, problems: found } = compile([{ name: `${'n'.repeat(long)}.kl`, text }]);
+    const { game: made, problems: found } = compile([{ name: `${'n'.repeat(long)}.wv`, text }]);
     assert.equal(made, null, what);
     for (const { text: said, file } of found) {
       assert.ok(said.length <= 500, `${what}: ${said.length} letters`);
-      assert.ok(file.length <= 80 && file.endsWith('.kl'), `${what}: a file name of ${file.length}`);
+      assert.ok(file.length <= 80 && file.endsWith('.wv'), `${what}: a file name of ${file.length}`);
     }
   }
 });
 
 test('input that is not a list of files is a problem, not a crash', () => {
-  for (const files of [[null], [undefined], [7], ['x'], [{}], [{ name: 7, text: 7 }], [null, { name: 'game.kl', text: SMALL }], null, undefined, 'x', {}]) {
+  for (const files of [[null], [undefined], [7], ['x'], [{}], [{ name: 7, text: 7 }], [null, { name: 'game.wv', text: SMALL }], null, undefined, 'x', {}]) {
     const { game: made, problems: found } = compile(files);
     assert.equal(made, null);
     assert.ok(found.length > 0 && found.every((p) => typeof p.file === 'string' && typeof p.text === 'string' && p.line >= 1));
   }
-  const { problems: found } = compile([{ name: 'game.kl', text: SMALL }, null]);
+  const { problems: found } = compile([{ name: 'game.wv', text: SMALL }, null]);
   assert.deepEqual(found, [{ file: 'file 2', line: 1, level: 'error', text: 'This file has no text.' }]);
 });
 

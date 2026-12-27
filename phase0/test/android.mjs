@@ -18,14 +18,14 @@ import { buildWebFile } from '../kit/lib/pack.mjs';
 const AVD = 'Medium_Phone_API_36.0';
 const CHROME = 'com.android.chrome';
 // Every file the test puts on the phone starts like this, followed by a code made new each run.
-const STEM = 'playkiln-android-test';
+const STEM = 'wildvolt-android-test';
 const DOWNLOAD = '/sdcard/Download/';
 // Shortened, and pictures sent elsewhere, only by the dry run in android-dry.mjs.
-const BOARD_WAIT_MS = Number(process.env.PLAYKILN_BOARD_WAIT_MS) || 45_000;
+const BOARD_WAIT_MS = Number(process.env.WILDVOLT_BOARD_WAIT_MS) || 45_000;
 const LINE = /^PK0 v1 fps=\d+ p95=\d+ art=\d+\.\ds sound=\d+\.\ds saves=(kept|new|blocked) opens=\d+ gl=(ok|no) wasm=(ok|no) audio=(ok|no)$/;
 const dist = new URL('../dist/', import.meta.url);
 const inDist = (name) => fileURLToPath(new URL(name, dist));
-const inPictures = (name) => (process.env.PLAYKILN_PICTURES ? join(process.env.PLAYKILN_PICTURES, name) : inDist(name));
+const inPictures = (name) => (process.env.WILDVOLT_PICTURES ? join(process.env.WILDVOLT_PICTURES, name) : inDist(name));
 const run = promisify(execFile);
 
 // ---- Ctrl+C: stop what is being done, then clean up as usual ----
@@ -428,7 +428,7 @@ test('the web file plays in Chrome on Android', async (t) => {
   note(`Chrome: ${(await adb(['shell', 'dumpsys', 'package', CHROME])).match(/versionName=(\S+)/)?.[1] ?? 'not found'}`);
 
   const mark = Math.random().toString(36).slice(2, 8);
-  const title = `Playkiln check ${mark}`;
+  const title = `Wildvolt check ${mark}`;
   const gameId = `test-android-${mark}`;
   Object.assign(device, { file: `${STEM}-${mark}.html`, addresses: new Set() });
   await mkdir(new URL('android/', dist), { recursive: true });

@@ -13,7 +13,7 @@ import { chromium } from 'playwright-core';
 
 const SCRIPT = fileURLToPath(new URL('android.mjs', import.meta.url));
 const FAKE = fileURLToPath(new URL('fake-adb.cjs', import.meta.url));
-const OLD = 'playkiln-android-test-old.html';
+const OLD = 'wildvolt-android-test-old.html';
 
 let root;
 let port;
@@ -31,7 +31,7 @@ const tabs = async () => (await (await fetch(`http://127.0.0.1:${port}/json/list
   .filter((tab) => tab.type === 'page').map((tab) => tab.url).sort();
 
 before(async () => {
-  root = await mkdtemp(join(tmpdir(), 'playkiln android '));
+  root = await mkdtemp(join(tmpdir(), 'wildvolt android '));
   await mkdir(join(root, 'bin'));
   await copyFile(process.execPath, join(root, 'bin', process.platform === 'win32' ? 'adb.exe' : 'adb'));
   port = await freePort();
@@ -60,8 +60,8 @@ async function dryRun(t, mode, meanwhile) {
     FAKE_PHONE: folder,
     FAKE_PORT: String(port),
     FAKE_MODE: mode,
-    PLAYKILN_BOARD_WAIT_MS: '8000',
-    PLAYKILN_PICTURES: join(folder, 'pictures'),
+    WILDVOLT_BOARD_WAIT_MS: '8000',
+    WILDVOLT_PICTURES: join(folder, 'pictures'),
   };
   const pathName = Object.keys(env).find((name) => name.toUpperCase() === 'PATH');
   env[pathName] = `${join(root, 'bin')}${delimiter}${env[pathName]}`;

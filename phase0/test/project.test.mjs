@@ -14,11 +14,11 @@ import {
 } from '../kit/lib/project.mjs';
 
 const B = (text) => Buffer.from(text);
-const tmp = mkdtempSync(join(tmpdir(), 'playkiln-'));
+const tmp = mkdtempSync(join(tmpdir(), 'wildvolt-'));
 test.after(() => rmSync(tmp, { recursive: true, force: true }));
 
 const fresh = () => mkdtempSync(join(tmp, 'd-'));
-const refused = /not a Playkiln project/;
+const refused = /not a Wildvolt project/;
 
 let files = 0;
 const fileOf = (bytes) => {
@@ -26,11 +26,11 @@ const fileOf = (bytes) => {
   writeFileSync(path, bytes);
   return path;
 };
-const kiln = { name: 'Lighthouse', gameId: 'a0123456789b', version: 0, secret: 'apple', finished: false, notes: [] };
-const kilnEntry = (change = {}) => ({ name: 'kiln.json', data: B(JSON.stringify({ ...kiln, ...change })) });
+const volt = { name: 'Lighthouse', gameId: 'a0123456789b', version: 0, secret: 'apple', finished: false, notes: [] };
+const voltEntry = (change = {}) => ({ name: 'volt.json', data: B(JSON.stringify({ ...volt, ...change })) });
 const entry = (name, data = 'x') => ({ name, data: B(data) });
 const zipOf = (...entries) => fileOf(writeZip(entries));
-const zipWith = (name) => zipOf(kilnEntry(), entry(name));
+const zipWith = (name) => zipOf(voltEntry(), entry(name));
 
 /** Every file under a folder, as sorted `a/b` paths. */
 const tree = (dir, under = '') => readdirSync(join(dir, under), { withFileTypes: true })
@@ -41,9 +41,9 @@ const tree = (dir, under = '') => readdirSync(join(dir, under), { withFileTypes:
 function project(name = 'Lighthouse') {
   const dir = fresh();
   newProject(dir, name);
-  writeFileSync(join(dir, 'src', 'main.kl'), 'game {}\n'.repeat(100));
+  writeFileSync(join(dir, 'src', 'main.wv'), 'game {}\n'.repeat(100));
   mkdirSync(join(dir, 'undo', 'src'), { recursive: true });
-  writeFileSync(join(dir, 'undo', 'src', 'main.kl'), 'game {}\n');
+  writeFileSync(join(dir, 'undo', 'src', 'main.wv'), 'game {}\n');
   logCall(dir, { cmd: 'new', ms: 5, inChars: 40, outChars: 80 });
   writeFileSync(join(dir, 'picture.png'), 'png');
   writeFileSync(join(dir, 'lighthouse-v1.html'), 'html');
@@ -100,18 +100,18 @@ test('zip round trip keeps bytes and names', () => {
 });
 
 test('the same content gives the same bytes, with a standard checksum and UTF-8 names', () => {
-  const make = () => writeZip([entry('src/दीया.kl', '123456789')]);
+  const make = () => writeZip([entry('src/दीया.wv', '123456789')]);
   const zip = make();
   assert.deepEqual(make(), zip);
   assert.equal(zip.readUInt32LE(14), 0xcbf43926);
   assert.equal(zip.readUInt16LE(6) & 0x0800, 0x0800);
-  assert.deepEqual([...readZip(zip).keys()], ['src/दीया.kl']);
+  assert.deepEqual([...readZip(zip).keys()], ['src/दीया.wv']);
 });
 
 test('another unzip program opens the file', (t) => {
   const zip = join(fresh(), 'game.zip');
   const long = 'light the lamp\n'.repeat(200);
-  writeFileSync(zip, writeZip([kilnEntry(), entry('src/main.kl', long), entry('src/empty.kl', '')]));
+  writeFileSync(zip, writeZip([voltEntry(), entry('src/main.wv', long), entry('src/empty.wv', '')]));
 
   const run = (command, args, env) => spawnSync(command, args, { encoding: 'utf8', env: { ...process.env, ...env } });
   const has = (command, args, says = '') => {
@@ -135,8 +135,8 @@ test('another unzip program opens the file', (t) => {
     const out = fresh();
     const r = extract(out);
     assert.equal(r.status, 0, `${tool}: ${r.stderr}`);
-    assert.equal(readFileSync(join(out, 'src', 'main.kl'), 'utf8'), long, tool);
-    assert.equal(readFileSync(join(out, 'src', 'empty.kl'), 'utf8'), '', tool);
+    assert.equal(readFileSync(join(out, 'src', 'main.wv'), 'utf8'), long, tool);
+    assert.equal(readFileSync(join(out, 'src', 'empty.wv'), 'utf8'), '', tool);
   }
   t.diagnostic(`opened with: ${tools.map(([tool]) => tool).join(', ')}`);
 });
@@ -192,9 +192,9 @@ test('a changed project is written whole, and a failed write leaves no scraps', 
   assert.throws(() => writeProject(dir, { ...changed, version: -1 }), refused);
   assert.deepEqual(loadProject(dir), changed);
   const blocked = fresh();
-  mkdirSync(join(blocked, 'kiln.json', 'in-the-way'), { recursive: true });
+  mkdirSync(join(blocked, 'volt.json', 'in-the-way'), { recursive: true });
   assert.throws(() => writeProject(blocked, changed));
-  assert.deepEqual(readdirSync(blocked), ['kiln.json']);
+  assert.deepEqual(readdirSync(blocked), ['volt.json']);
 });
 
 // --- saving ---
@@ -202,10 +202,10 @@ test('a changed project is written whole, and a failed write leaves no scraps', 
 test('saving writes two identical files holding the project and nothing else', () => {
   const dir = project();
   const [file, copy] = saveProject(dir);
-  assert.deepEqual([file, copy], [join(dir, 'lighthouse.kiln'), join(dir, 'lighthouse.kiln.zip')]);
+  assert.deepEqual([file, copy], [join(dir, 'lighthouse.volt'), join(dir, 'lighthouse.volt.zip')]);
   assert.deepEqual(readFileSync(copy), readFileSync(file));
   assert.deepEqual([...readZip(readFileSync(file)).keys()],
-    ['kiln.json', 'log.jsonl', 'src/main.kl', 'undo/src/main.kl']);
+    ['volt.json', 'log.jsonl', 'src/main.wv', 'undo/src/main.wv']);
   saveProject(dir); // the files already there are not packed into the next one
   assert.deepEqual(readFileSync(copy), readFileSync(file));
   assert.equal(readZip(readFileSync(file)).size, 4);
@@ -223,7 +223,7 @@ test('the file name is safe whatever the game is called', () => {
     ['ﬃ'.repeat(30), 'ffi'.repeat(13) + 'f'],
   ]) {
     const [file] = saveProject(project(name));
-    assert.ok(file.endsWith(`${slug}.kiln`), `${name} gave ${file}`);
+    assert.ok(file.endsWith(`${slug}.volt`), `${name} gave ${file}`);
   }
 });
 
@@ -246,7 +246,7 @@ test('a project that could not be opened again is not saved', () => {
   const many = project();
   for (let i = 0; i < 500; i++) writeFileSync(join(many, 'src', `f${i}`), '');
   assert.throws(() => saveProject(many), /500/);
-  assert.ok(!existsSync(join(many, 'lighthouse.kiln')));
+  assert.ok(!existsSync(join(many, 'lighthouse.volt')));
 });
 
 // --- opening ---
@@ -254,42 +254,42 @@ test('a project that could not be opened again is not saved', () => {
 test('a project comes back whole, whatever the file is called', () => {
   const a = project();
   const [file] = saveProject(a);
-  for (const name of ['lighthouse (1).kiln.zip', 'file', 'lighthouse.kiln.bin']) {
+  for (const name of ['lighthouse (1).volt.zip', 'file', 'lighthouse.volt.bin']) {
     copyFileSync(file, join(tmp, name));
     const dir = join(fresh(), 'game');
     assert.deepEqual(openProject(join(tmp, name), dir), loadProject(a));
-    assert.deepEqual(tree(dir), ['kiln.json', 'log.jsonl', 'src/main.kl', 'undo/src/main.kl']);
-    assert.deepEqual(readFileSync(join(dir, 'src', 'main.kl')), readFileSync(join(a, 'src', 'main.kl')));
+    assert.deepEqual(tree(dir), ['log.jsonl', 'src/main.wv', 'undo/src/main.wv', 'volt.json']);
+    assert.deepEqual(readFileSync(join(dir, 'src', 'main.wv')), readFileSync(join(a, 'src', 'main.wv')));
   }
 });
 
 test('a project with no source yet still opens with a source folder', () => {
   const dir = fresh();
-  openProject(zipOf(kilnEntry()), dir);
+  openProject(zipOf(voltEntry()), dir);
   assert.ok(existsSync(join(dir, 'src')));
 });
 
 test('entries with data descriptors are read', () => {
-  const entries = [kilnEntry(), entry('src/main.kl', 'lamp\n'.repeat(50))];
+  const entries = [voltEntry(), entry('src/main.wv', 'lamp\n'.repeat(50))];
   const dir = fresh();
-  assert.deepEqual(openProject(fileOf(streamedZip(entries)), dir), kiln);
-  assert.deepEqual(readFileSync(join(dir, 'src', 'main.kl')), entries[1].data);
+  assert.deepEqual(openProject(fileOf(streamedZip(entries)), dir), volt);
+  assert.deepEqual(readFileSync(join(dir, 'src', 'main.wv')), entries[1].data);
 });
 
 test('a project wrapped in a folder or in another zip still opens', () => {
-  const inner = writeZip([kilnEntry(), entry('src/main.kl')]);
-  const folder = (top) => [entry(`${top}/`, ''), { ...kilnEntry(), name: `${top}/kiln.json` },
-    entry(`${top}/src/`, ''), entry(`${top}/src/main.kl`)];
+  const inner = writeZip([voltEntry(), entry('src/main.wv')]);
+  const folder = (top) => [entry(`${top}/`, ''), { ...voltEntry(), name: `${top}/volt.json` },
+    entry(`${top}/src/`, ''), entry(`${top}/src/main.wv`)];
   for (const file of [
     zipOf(...folder('lighthouse (1)')),
-    zipOf({ name: 'lighthouse.kiln', data: inner }),
-    zipOf(entry('files/', ''), { name: 'files/lighthouse (1).kiln.zip', data: inner }),
-    zipOf({ name: 'lighthouse.kiln', data: writeZip(folder('game')) }),
-    zipOf(kilnEntry(), entry('src/', ''), entry('src/main.kl'), entry('undo/', '')),
+    zipOf({ name: 'lighthouse.volt', data: inner }),
+    zipOf(entry('files/', ''), { name: 'files/lighthouse (1).volt.zip', data: inner }),
+    zipOf({ name: 'lighthouse.volt', data: writeZip(folder('game')) }),
+    zipOf(voltEntry(), entry('src/', ''), entry('src/main.wv'), entry('undo/', '')),
   ]) {
     const dir = fresh();
-    assert.deepEqual(openProject(file, dir), kiln);
-    assert.deepEqual(tree(dir), ['kiln.json', 'src/main.kl']);
+    assert.deepEqual(openProject(file, dir), volt);
+    assert.deepEqual(tree(dir), ['src/main.wv', 'volt.json']);
   }
 });
 
@@ -302,7 +302,7 @@ test('every unsafe or unknown name is refused before anything is written', () =>
   for (const name of [
     '/evil', '//host/share', 'src/../../evil', '..', 'C:/evil', 'src/c:evil', 'src\\evil', '..\\evil',
     'src/a\u0000b', 'src/a\nb', 'src/a\u007fb', 'src//a', 'src/./a', 'src/a.', 'src/a ', 'src/nul', 'undo/COM1.txt',
-    'evil.txt', 'src', 'lib/a.kl', 'kiln.json/a', '__MACOSXX/src/a', 'log.jsonl/', 'other/',
+    'evil.txt', 'src', 'lib/a.wv', 'volt.json/a', '__MACOSXX/src/a', 'log.jsonl/', 'other/',
   ]) {
     const dir = fresh();
     assert.throws(() => openProject(zipWith(name), dir), refused, JSON.stringify(name));
@@ -310,16 +310,16 @@ test('every unsafe or unknown name is refused before anything is written', () =>
   }
   // Unsafe names are refused inside a wrapper too.
   for (const file of [
-    zipOf({ ...kilnEntry(), name: 'w/kiln.json' }, entry('w/../evil')),
-    zipOf({ name: '../a.kiln', data: writeZip([kilnEntry()]) }),
-    zipOf({ name: 'a.kiln', data: writeZip([kilnEntry(), entry('../evil')]) }),
+    zipOf({ ...voltEntry(), name: 'w/volt.json' }, entry('w/../evil')),
+    zipOf({ name: '../a.volt', data: writeZip([voltEntry()]) }),
+    zipOf({ name: 'a.volt', data: writeZip([voltEntry(), entry('../evil')]) }),
   ]) assert.throws(() => openProject(file, fresh()), refused);
 });
 
 test('two entries that would land on one file are refused', () => {
   for (const names of [['src/a', 'src/a'], ['src/a', 'src/A'], ['src/a', 'src/a/b'], ['src/a/b', 'src/a']]) {
     const dir = fresh();
-    assert.throws(() => openProject(zipOf(kilnEntry(), ...names.map((n) => entry(n))), dir), refused, `${names}`);
+    assert.throws(() => openProject(zipOf(voltEntry(), ...names.map((n) => entry(n))), dir), refused, `${names}`);
     assert.deepEqual(readdirSync(dir), []);
   }
 });
@@ -333,19 +333,19 @@ test('a wrong file gives a plain reason', () => {
     zipOf(),
     zipOf(entry('readme.txt')),
     zipOf(entry('src/a')),
-    zipOf(entry('kiln.json', 'not json')),
-    zipOf(entry('kiln.json', 'null')),
-    zipOf(kilnEntry({ gameId: '<script>' })),
-    zipOf(kilnEntry({ version: '1' })),
-    zipOf(kilnEntry({ notes: undefined })),
-    zipOf(kilnEntry({ finished: undefined })),
-    zipOf({ name: 'a.kiln', data: B('not a zip') }),
-    zipOf({ name: 'a.kiln', data: writeZip([{ name: 'b.kiln', data: writeZip([kilnEntry()]) }]) }),
+    zipOf(entry('volt.json', 'not json')),
+    zipOf(entry('volt.json', 'null')),
+    zipOf(voltEntry({ gameId: '<script>' })),
+    zipOf(voltEntry({ version: '1' })),
+    zipOf(voltEntry({ notes: undefined })),
+    zipOf(voltEntry({ finished: undefined })),
+    zipOf({ name: 'a.volt', data: B('not a zip') }),
+    zipOf({ name: 'a.volt', data: writeZip([{ name: 'b.volt', data: writeZip([voltEntry()]) }]) }),
   ]) assert.throws(() => openProject(file, fresh()), refused, file);
 });
 
 test('a damaged or cut-short zip is refused', () => {
-  const good = writeZip([kilnEntry(), entry('src/a', 'abcdef')]);
+  const good = writeZip([voltEntry(), entry('src/a', 'abcdef')]);
   const flipped = Buffer.from(good);
   flipped[good.indexOf('abcdef')] ^= 1;
   const cuts = [good.subarray(0, good.length - 1), good.subarray(0, 60), good.subarray(40)];
@@ -358,11 +358,11 @@ test('a damaged or cut-short zip is refused', () => {
 
 test('too many entries or too many bytes are refused', () => {
   const many = Array.from({ length: 500 }, (_, i) => entry(`src/${i}`, ''));
-  assert.throws(() => openProject(zipOf(kilnEntry(), ...many), fresh()), refused);
-  openProject(zipOf(kilnEntry(), ...many.slice(1)), fresh()); // 500 entries are allowed
+  assert.throws(() => openProject(zipOf(voltEntry(), ...many), fresh()), refused);
+  openProject(zipOf(voltEntry(), ...many.slice(1)), fresh()); // 500 entries are allowed
 
   const half = { data: Buffer.alloc(11 * 1024 * 1024) };
-  assert.throws(() => openProject(zipOf(kilnEntry(), { name: 'src/a', ...half }, { name: 'src/b', ...half }), fresh()),
+  assert.throws(() => openProject(zipOf(voltEntry(), { name: 'src/a', ...half }, { name: 'src/b', ...half }), fresh()),
     refused);
 
   // A zip that claims to be small is stopped while it is being unpacked.
@@ -382,8 +382,8 @@ test('another project in the folder is left alone', () => {
 });
 
 test('a folder with files but no readable project is left alone', () => {
-  const file = zipOf(kilnEntry(), entry('src/main.kl'));
-  for (const [path, text] of [['src/mine.js', 'keep me'], ['log.jsonl', 'keep me'], ['kiln.json', 'keep me']]) {
+  const file = zipOf(voltEntry(), entry('src/main.wv'));
+  for (const [path, text] of [['src/mine.js', 'keep me'], ['log.jsonl', 'keep me'], ['volt.json', 'keep me']]) {
     const dir = fresh();
     mkdirSync(join(dir, 'src'));
     writeFileSync(join(dir, path), text);
@@ -397,15 +397,15 @@ test('the same project in the folder is replaced completely', () => {
   const [file] = saveProject(a);
   const dir = fresh();
   openProject(file, dir);
-  writeFileSync(join(dir, 'src', 'later.kl'), 'later');
+  writeFileSync(join(dir, 'src', 'later.wv'), 'later');
   writeFileSync(join(dir, 'picture.png'), 'png');
   writeProject(dir, { ...loadProject(dir), version: 9 });
   assert.deepEqual(openProject(file, dir), loadProject(a));
-  assert.deepEqual(tree(dir), ['kiln.json', 'log.jsonl', 'picture.png', 'src/main.kl', 'undo/src/main.kl']);
+  assert.deepEqual(tree(dir), ['log.jsonl', 'picture.png', 'src/main.wv', 'undo/src/main.wv', 'volt.json']);
   assert.deepEqual(loadProject(dir), loadProject(a));
 
-  openProject(zipOf({ name: 'kiln.json', data: readFileSync(join(a, 'kiln.json')) }), dir);
-  assert.deepEqual(tree(dir), ['kiln.json', 'picture.png']);
+  openProject(zipOf({ name: 'volt.json', data: readFileSync(join(a, 'volt.json')) }), dir);
+  assert.deepEqual(tree(dir), ['picture.png', 'volt.json']);
 });
 
 // --- hostile and untidy files, and a failing file system ---
@@ -418,8 +418,8 @@ test('very long or very deep names are refused at once', () => {
   for (const name of [deep(11), `src/${'a'.repeat(197)}`, deep(1002), `src/${'a/'.repeat(32000)}f`]) {
     for (const file of [
       zipWith(name),
-      zipOf({ name: 'a.kiln', data: writeZip([kilnEntry(), entry(name)]) }),
-      zipOf({ ...kilnEntry(), name: 'w/kiln.json' }, entry(`w/${name}`)),
+      zipOf({ name: 'a.volt', data: writeZip([voltEntry(), entry(name)]) }),
+      zipOf({ ...voltEntry(), name: 'w/volt.json' }, entry(`w/${name}`)),
     ]) {
       const dir = fresh();
       const started = Date.now();
@@ -437,16 +437,16 @@ test('very long or very deep names are refused at once', () => {
 test('names Windows cannot write are refused, opening and saving', (t) => {
   for (const mark of '<>"|?*') {
     const name = `src/a${mark}b`;
-    assert.throws(() => openProject(zipWith(name), fresh()), /not a Playkiln project: .*unsafe file name/, name);
+    assert.throws(() => openProject(zipWith(name), fresh()), /not a Wildvolt project: .*unsafe file name/, name);
     // Windows cannot make such a file, so the save side is shown the name by a stand-in listing.
     const dir = project();
     const real = fs.readdirSync, realStat = fs.lstatSync;
     t.mock.method(fs, 'readdirSync', (path, ...rest) =>
       (path === join(dir, 'src') ? [`a${mark}b`] : real(path, ...rest)));
     t.mock.method(fs, 'lstatSync', (path, ...rest) =>
-      realStat(path.endsWith(`a${mark}b`) ? join(dir, 'kiln.json') : path, ...rest));
+      realStat(path.endsWith(`a${mark}b`) ? join(dir, 'volt.json') : path, ...rest));
     t.mock.method(fs, 'readFileSync', ((read) => (path, ...rest) =>
-      read(String(path).endsWith(`a${mark}b`) ? join(dir, 'kiln.json') : path, ...rest))(fs.readFileSync));
+      read(String(path).endsWith(`a${mark}b`) ? join(dir, 'volt.json') : path, ...rest))(fs.readFileSync));
     syncBuiltinESMExports();
     try {
       assert.throws(() => saveProject(dir), /cannot be saved: it holds an unsafe file name/, name);
@@ -462,19 +462,19 @@ test('a replacement stopped partway leaves the old project whole', () => {
   const [file] = saveProject(a);
   const dir = fresh();
   openProject(file, dir);
-  writeFileSync(join(dir, 'src', 'main.kl'), 'newer work');
-  writeFileSync(join(dir, 'undo', 'src', 'main.kl'), 'newer undo');
+  writeFileSync(join(dir, 'src', 'main.wv'), 'newer work');
+  writeFileSync(join(dir, 'undo', 'src', 'main.wv'), 'newer undo');
   writeProject(dir, { ...loadProject(dir), version: 7 });
   logCall(dir, { cmd: 'write', ms: 1, inChars: 1, outChars: 1 });
   const snapshot = () => tree(dir).map((name) => [name, readFileSync(join(dir, name), 'utf8')]);
   const before = snapshot();
-  for (const failAt of ['kiln.json', 'src', 'undo', 'log.jsonl']) {
+  for (const failAt of ['volt.json', 'src', 'undo', 'log.jsonl']) {
     assert.throws(() => openProject(file, dir, { failAt }), /stopped at/);
     assert.deepEqual(snapshot(), before, failAt);
-    assert.deepEqual(readdirSync(dir).sort(), ['kiln.json', 'log.jsonl', 'src', 'undo']);
+    assert.deepEqual(readdirSync(dir).sort(), ['log.jsonl', 'src', 'undo', 'volt.json']);
   }
   assert.deepEqual(openProject(file, dir), loadProject(a));
-  assert.deepEqual(readdirSync(dir).sort(), ['kiln.json', 'log.jsonl', 'src', 'undo']);
+  assert.deepEqual(readdirSync(dir).sort(), ['log.jsonl', 'src', 'undo', 'volt.json']);
 
   const empty = fresh();
   assert.throws(() => openProject(file, empty, { failAt: 'log.jsonl' }));
@@ -537,7 +537,7 @@ test('a file where the folder should be is named plainly', () => {
   assert.throws(() => openProject(file, dir), plain(/is a file, not a folder\. Choose/));
   assert.throws(() => newProject(dir, 'x'), plain(/is a file, not a folder/));
   assert.throws(() => openProject(file, join(dir, 'game')), plain(/Could not open the project into/));
-  assert.throws(() => saveProject(dir), plain(/no kiln\.json/));
+  assert.throws(() => saveProject(dir), plain(/no volt\.json/));
   assert.equal(readFileSync(dir, 'utf8'), 'keep me');
 });
 
@@ -545,24 +545,24 @@ test('a file over 25 MB is refused without being read', (t) => {
   const huge = fileOf(B(''));
   truncateSync(huge, 25 * 1024 * 1024 + 1);
   failing(t, 'readFileSync', 'EBUSY', () =>
-    assert.throws(() => openProject(huge, fresh()), /not a Playkiln project: it is larger than 25 MB/));
+    assert.throws(() => openProject(huge, fresh()), /not a Wildvolt project: it is larger than 25 MB/));
 });
 
-const junk = ['__MACOSX/._kiln.json', '__MACOSX/src/._main.kl', '.DS_Store', 'src/.DS_Store', 'src/Thumbs.db',
+const junk = ['__MACOSX/._volt.json', '__MACOSX/src/._main.wv', '.DS_Store', 'src/.DS_Store', 'src/Thumbs.db',
   'undo/desktop.ini'];
 
 test('files that systems add are ignored when opening', () => {
-  const inner = writeZip([kilnEntry(), entry('src/main.kl')]);
+  const inner = writeZip([voltEntry(), entry('src/main.wv')]);
   const extra = junk.map((name) => entry(name));
   for (const file of [
-    zipOf(kilnEntry(), entry('src/main.kl'), entry('__MACOSX/', ''), ...extra),
-    zipOf({ ...kilnEntry(), name: 'game/kiln.json' }, entry('game/src/main.kl'), entry('game/.DS_Store'),
+    zipOf(voltEntry(), entry('src/main.wv'), entry('__MACOSX/', ''), ...extra),
+    zipOf({ ...voltEntry(), name: 'game/volt.json' }, entry('game/src/main.wv'), entry('game/.DS_Store'),
       entry('game/__MACOSX/a'), ...extra),
-    zipOf({ name: 'lighthouse.kiln', data: inner }, ...extra),
+    zipOf({ name: 'lighthouse.volt', data: inner }, ...extra),
   ]) {
     const dir = fresh();
-    assert.deepEqual(openProject(file, dir), kiln);
-    assert.deepEqual(tree(dir), ['kiln.json', 'src/main.kl']);
+    assert.deepEqual(openProject(file, dir), volt);
+    assert.deepEqual(tree(dir), ['src/main.wv', 'volt.json']);
   }
 });
 
@@ -573,7 +573,7 @@ test('files that systems add are not saved and do not block opening', () => {
   writeFileSync(join(dir, 'src', '__MACOSX', 'a'), 'x');
   const [file] = saveProject(dir);
   assert.deepEqual([...readZip(readFileSync(file)).keys()],
-    ['kiln.json', 'log.jsonl', 'src/main.kl', 'undo/src/main.kl']);
+    ['volt.json', 'log.jsonl', 'src/main.wv', 'undo/src/main.wv']);
   const target = fresh();
   mkdirSync(join(target, 'src'));
   writeFileSync(join(target, 'src', '.DS_Store'), 'x');
@@ -582,9 +582,9 @@ test('files that systems add are not saved and do not block opening', () => {
 
 test('files that systems add still count and must still be safe', () => {
   const many = Array.from({ length: 500 }, () => 0).map((_, i) => entry(`__MACOSX/${i}`, ''));
-  assert.throws(() => openProject(zipOf(kilnEntry(), ...many), fresh()), /500/);
+  assert.throws(() => openProject(zipOf(voltEntry(), ...many), fresh()), /500/);
   const big = { name: '.DS_Store', data: Buffer.alloc(21 * 1024 * 1024) };
-  assert.throws(() => openProject(zipOf(kilnEntry(), big), fresh()), /20 MB/);
+  assert.throws(() => openProject(zipOf(voltEntry(), big), fresh()), /20 MB/);
   for (const name of ['__MACOSX/../evil', '../.DS_Store']) {
     assert.throws(() => openProject(zipWith(name), fresh()), /unsafe file name/);
   }
@@ -595,14 +595,14 @@ test('files that systems add still count and must still be safe', () => {
 
 test('a title from someone else is cleaned, and the other fields are checked', () => {
   const dir = fresh();
-  const opened = openProject(zipOf(kilnEntry({ name: `\u202e Light\u0000house${'!'.repeat(60)}` })), dir);
+  const opened = openProject(zipOf(voltEntry({ name: `\u202e Light\u0000house${'!'.repeat(60)}` })), dir);
   assert.equal(opened.name, `Lighthouse${'!'.repeat(20)}`);
   assert.deepEqual(loadProject(dir), opened);
   for (const change of [
     { name: 'x'.repeat(1001) }, { name: 7 }, { version: 1.5 }, { version: 2_000_000 }, { secret: 'a\nb' },
     { secret: 'a'.repeat(21) }, { secret: 7 }, { finished: 'yes' }, { notes: 'x' }, { notes: [7] },
     { notes: ['x'.repeat(2001)] }, { notes: Array(201).fill('') },
-  ]) assert.throws(() => openProject(zipOf(kilnEntry(change)), fresh()), refused, JSON.stringify(change));
+  ]) assert.throws(() => openProject(zipOf(voltEntry(change)), fresh()), refused, JSON.stringify(change));
 
   for (const name of [`a${'\u0301'.repeat(2000)}`, `ab${'\u0301'.repeat(600)}`, ' \u0301 x', '👨‍👩‍👧'.repeat(40)]) {
     const made = join(fresh(), 'game');
