@@ -53,7 +53,7 @@ export function startScreen({ style, tall, h, unit, arrange = 'poster' }, { titl
     '[start:sign': 0,
     sign() {
       return { shade: shade.all(0.12), parts: [
-        { name: 'title', place: 'top', make: () => col([{ ...col([words({ w: tall ? 270 : 430, align: 'center' })], { skin: 'panel', pad: [20, 24, 18, 24], align: 'center' }), tilt: tiltOf(style, -2.5) }], { pad: [tall ? 60 : 20, 0, 0, 0] }) },
+        { name: 'title', place: 'top', make: () => col([{ ...col([words({ w: tall ? 270 : 430, align: 'center' })], { skin: 'panel', pad: tall ? [20, 24, 18, 24] : [12, 24, 10, 24], align: 'center' }), tilt: tiltOf(style, -2.5) }], { pad: [tall ? 60 : 4, 0, 0, 0] }) },
         { name: 'start', place: 'bottom', make: () => ({ dir: 'over', pad: [0, 0, tall ? 70 : 14, 0], kids: [wait, go({ ...button('start', touch, { id: 'start', skin: 'main', h: 58, pad: [0, 28] }), tilt: tiltOf(style, 1.6) })] }) },
       ] };
     },

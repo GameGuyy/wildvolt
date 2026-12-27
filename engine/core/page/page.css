@@ -30,7 +30,7 @@ button:disabled { cursor: default; }
 /* The start takes a touch anywhere. */
 #start::before { content: ''; position: fixed; inset: -100vmax; }
 #start { animation: breathe 1.9s ease-in-out infinite; }
-@keyframes breathe { 50% { opacity: .62; } }
+@keyframes breathe { 50% { opacity: .86; } }
 .lit, .on > .idle { visibility: hidden; }
 .on > .lit { visibility: visible; }
 .pop .won { animation: pop .5s cubic-bezier(.2,1.7,.4,1) both; }
