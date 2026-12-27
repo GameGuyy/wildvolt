@@ -1,12 +1,12 @@
 // Puts screens on the page: takes the parts of a screen, lets the shared solver place them, and keeps the elements in
 // step. Text is always set as text, so a game's names can never become part of the page.
 
-import { isTall, Layout, openMiddle, placeParts, reachOf, unitFor } from '../ui/layout.mjs';
+import { isTall, Layout, openMiddle, placeParts, reachOf, TOUCH, unitFor } from '../ui/layout.mjs';
 import { dialMiddle, iconOf, inkOf, needleAngle, shapesOf } from '../ui/paint.mjs';
 import { startScreen } from '../ui/parts.mjs';
 import { marks, poly } from '../ui/lines.mjs';
 import { paletteOf, PLAIN } from '../ui/style.mjs';
-import { comeIn } from './motion.js';
+import { answer, comeIn } from './motion.js';
 
 const $ = (id) => document.getElementById(id);
 const SYSTEM = 'Bahnschrift, "DIN Condensed", "Roboto Condensed", "Arial Narrow", sans-serif';
@@ -57,6 +57,7 @@ export class Screens {
     this.p = paletteOf(style, this.glow);
     Object.assign(document.body.dataset, { motion: style.motion, surface: style.surface });
     addEventListener('resize', () => this.again());
+    this.answers();
     // The letters are in the file, but the browser takes a moment to read them.
     this.lettered = style.letters === 'none' ? Promise.resolve() : Promise.all(['wv-display', 'wv-text'].map((name) => document.fonts.load(`20px ${name}`))).catch(() => {}).then(() => { widths = new Map(); this.again(); });
   }
@@ -115,18 +116,37 @@ export class Screens {
     if (!quiet && !el.hidden) this.comeIn(into);
   }
 
-  /** A button that is still sliding in may be gone from under the finger before it is lifted. It was pressed all the same. */
-  touched(e) {
-    const button = e.target.closest('[data-press]');
-    this.sliding = button?.closest('.part')?.getAnimations?.().length ? button : null;
+  /** Every button of the page answers a finger as the style moves, also those that a section wrote by hand. */
+  answers() {
+    document.addEventListener('pointerdown', ({ target, pointerId }) => {
+      const button = target.closest?.('button');
+      if (!button || button.disabled) return;
+      const now = this.answer = answer(button, this.style.motion);
+      const ways = ['pointerup', 'pointercancel'];
+      const up = (e) => { if (e.pointerId !== pointerId) return; ways.forEach((way) => removeEventListener(way, up, true)); now.up(); };
+      ways.forEach((way) => addEventListener(way, up, true));
+    }, true);
+  }
+
+  /** A button that is still sliding in may be gone from under the finger before it is lifted. It was pressed all the same, unless the finger was pulled away. */
+  touched({ target, clientX, clientY }) {
+    const button = target.closest('[data-press]');
+    this.sliding = button?.closest('.part')?.getAnimations?.().length ? { button, x: clientX, y: clientY } : null;
+  }
+
+  /** The button of a click: the one under it, or the one that slid away from it. */
+  buttonOf({ target, clientX, clientY }) {
+    const { button, x, y } = this.sliding ?? {};
+    return target.closest('[data-press]') ?? (Math.hypot(clientX - x, clientY - y) < TOUCH / 2 ? button : null);
   }
 
   pressed(into, e) {
-    const button = e.target.closest('[data-press]') ?? this.sliding;
+    const button = this.buttonOf(e);
     this.sliding = null;
     if (!button || button.disabled) return;
     const [name, ...more] = button.dataset.press.split(':');
     this.shown.get(into)?.press[name]?.(...more);
+    this.answer?.keep();
   }
 
   drop(into) { const one = this.shown.get(into); if (one) { one.el.replaceChildren(); one.kept = new Map(); this.shown.delete(into); } }

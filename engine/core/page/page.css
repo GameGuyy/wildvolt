@@ -49,12 +49,6 @@ button:disabled { cursor: default; }
 [inert] > .part, [inert] > .zone { opacity: .18; }
 [inert] > .hint { visibility: hidden; }
 
-/* ---- What a button does under a finger, in each kind of motion ---- */
-.press svg, .press .text { transition: transform .08s, filter .08s; }
-.press:active > * { filter: brightness(1.22); transform: scale(.96); }
-[data-motion=slide] .press:active > * { filter: brightness(.86); transform: translateY(2px); }
-[data-motion=bounce] .press > * { transition: transform .28s cubic-bezier(.3,2.4,.5,1); }
-[data-motion=bounce] .press:active > * { filter: none; transform: translate(2px,4px) rotate(-1.5deg); }
-[data-motion=fade] .press:active > * { filter: none; opacity: .55; transform: none; }
-[data-motion=none] .press:active > * { transform: none; }
+/* What is left of a button whose screen has gone: see answer() in motion.js. */
+.ghost { position: fixed; }
 @media (prefers-reduced-motion: reduce) { *, *::before { animation: none !important; transition: none !important; } }

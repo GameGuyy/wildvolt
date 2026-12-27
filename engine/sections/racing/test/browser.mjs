@@ -279,6 +279,63 @@ describe('racing page', { concurrency: 4 }, () => {
     assert.ok(tried.length, 'in some style the button moved from under the finger');
   });
 
+  test('a button answers a real touch at once and to the end, also a quick one and one that closes its card', async (t) => {
+    for (const base of Object.keys(STYLES)) {
+      const page = await open(t, { name: 'answer', of: compile([...files, { name: 'style.wv', text: `style { base: ${base} }` }]).game });
+      const hand = await fingers(page);
+      await page.evaluate(() => { window.wvr.hooks.state.hidden = true; }); // drawing the garage here takes longer than the answer
+      await page.waitForTimeout(700); // until everything has come in
+      /** How a button looks in every frame: [ms, how far from its rest]. */
+      const watch = (selector) => page.evaluate((s) => {
+        const find = () => [...document.querySelectorAll(s)].at(-1);
+        const look = (el) => { const kid = el?.children[0]; if (!kid) return ''; const { transform, filter, opacity } = getComputedStyle(kid); return `${transform} ${filter} ${opacity}`; };
+        const rest = look(find());
+        window.seen = [];
+        const began = performance.now();
+        const step = () => { const now = look(find()); window.seen.push([performance.now() - began, now !== rest && now !== '']); if (performance.now() - began < 900) requestAnimationFrame(step); };
+        step();
+      }, selector);
+      const lasted = async () => { await page.waitForTimeout(1000); const on = (await page.evaluate(() => window.seen)).filter(([, answering]) => answering); return on.length ? on.at(-1)[0] - on[0][0] : 0; };
+      await watch('#raceNext');
+      await hand.press(1, '#raceNext');
+      await hand.lift(1);
+      assert.ok(await lasted() > 160, `${base}: a quick tap shows the whole answer`);
+      await watch('#raceNext');
+      await hand.press(1, '#raceNext');
+      await page.waitForTimeout(400);
+      await hand.lift(1);
+      assert.ok(await lasted() > 420, `${base}: a finger that stays is answered as long as it stays`);
+      await page.tap('#openSettings');
+      await page.waitForSelector('#cards .main');
+      await page.waitForTimeout(700);
+      const ghost = '.ghost button, #cards .main';
+      await watch(ghost);
+      await hand.press(1, '#cards .main');
+      await hand.lift(1);
+      assert.ok(await lasted() > 160, `${base}: the answer outlasts the card`);
+      assert.equal(await page.locator('.ghost').count(), 0);
+    }
+  });
+
+  test('a press that is taken back does not count, also while the button slides in', async (t) => {
+    const page = await open(t);
+    const session = await page.context().newCDPSession(page);
+    const touch = (type, ...points) => session.send('Input.dispatchTouchEvent', { type, touchPoints: points.map(([x, y]) => ({ x, y })) });
+    await page.evaluate(() => { const go = document.getElementById('go'); go.closest('.part').animate([{ opacity: 1 }, { opacity: 1 }], { duration: 5000 }); });
+    const box = await page.locator('#go').boundingBox();
+    const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+    await touch('touchStart', [x, y]);
+    await touch('touchMove', [x - 60, y - 60]);
+    await touch('touchMove', [x - 200, y - 150]);
+    await touch('touchEnd');
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x - 200, y - 150, { steps: 3 });
+    await page.mouse.up();
+    await page.waitForTimeout(400);
+    assert.equal(await page.evaluate(() => window.wvr.at), 'menu');
+  });
+
   test('controls stay clear of the edges where a swipe means Back', async (t) => {
     for (const size of [LAND, { width: 360, height: 640 }]) {
       const page = await open(t, { size });
