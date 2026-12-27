@@ -22,7 +22,14 @@ import {
  */
 function howToRun(script) {
   if (!script.endsWith('.mjs') || script.includes('node_modules')) return 'playkiln';
-  const quoted = (text) => `"${process.platform === 'win32' ? text : text.replace(/[\\"$`]/g, '\\$&')}"`;
+  // Windows paths cannot hold `"`, so double quotes do for every shell there, unless the path holds
+  // `$` or a backtick: outside cmd, only single quotes keep those as they are.
+  const quoted = (text) => {
+    if (process.platform !== 'win32') return `"${text.replace(/[\\"$`]/g, '\\$&')}"`;
+    if (!/[$`]/.test(text)) return `"${text}"`;
+    // An apostrophe is written as Git Bash wants it: no single-quoted form suits both shells.
+    return `'${text.replaceAll("'", "'\\''")}'`;
+  };
   let here = false;
   try {
     here = fs.realpathSync.native(dirname(script)) === fs.realpathSync.native(process.cwd());
@@ -251,7 +258,7 @@ const COMMANDS = {
     say(`${progress(dir)}.`);
   },
 
-  ship({ dir, say, save }) {
+  ship({ dir, say, finish }) {
     const current = project(dir);
     checkStored(dir, 'shipped');
     if (isShort(dir)) throw new Error(`Not shipped: ${progress(dir)}. Write them all, then ship.`);
@@ -259,9 +266,12 @@ const COMMANDS = {
     if (open) {
       throw new Error(`Not shipped: ${open} problem${open > 1 ? 's' : ''} still open. Run ${SELF} play and fix what it reports.`);
     }
-    const version = current.version + 1;
     const slug = slugFor(current.name);
-    const web = join(dir, `${slug}-v${version}.html`);
+    const webFile = (version) => join(dir, `${slug}-v${version}.html`);
+    // An older project file may be open in a folder that already holds later builds: leave those be.
+    let version = current.version + 1;
+    while (fs.lstatSync(webFile(version), { throwIfNoEntry: false })) version++;
+    const web = webFile(version);
     const page = buildWebFile({ title: current.name, gameId: current.gameId, version });
     // The page first: if it cannot be written, nothing else is touched.
     try {
@@ -269,26 +279,29 @@ const COMMANDS = {
     } catch {
       throw new Error(`Not shipped: the web file could not be written at ${web}. Free that name or some space and try again.`);
     }
-    // Every step or none: the version only stays raised if the project file that holds it is saved.
     const undoLog = keepLog(dir);
-    const before = readFileSync(join(dir, 'kiln.json'));
     try {
-      writeProject(dir, { ...current, version, finished: true });
       say(`SHIPPED version ${version} of "${current.name}" (the demo board, not your source)`);
       say(`Web file: ${web}`);
       say(`Project file: ${join(dir, `${slug}.kiln.zip`)}`);
       say('Give the person both files. The web file plays in a browser; the project file continues this work in a new chat.');
-      save();
+      // Saves the project file and only then raises the version, so a failure leaves kiln.json alone.
+      finish({ ...current, version, finished: true });
     } catch (error) {
-      replaceFiles([join(dir, 'kiln.json')], before);
-      fs.rmSync(web, { force: true });
+      // Each step on its own: one that fails must not stop the next.
+      const left = [];
+      try {
+        fs.rmSync(web, { force: true });
+      } catch {
+        left.push(`Delete ${web}: it is not a finished build.`);
+      }
       undoLog();
       try {
-        saveProject(dir); // one of the two copies may already hold the new version
+        saveProject(dir); // a copy may already hold the new version
       } catch {
-        // Whatever stopped the save is reported below.
+        left.push(`The project file in ${dir} may be out of date: do not hand it over until a later ship succeeds.`);
       }
-      throw new Error(`Not shipped, and the version is unchanged. ${oneLine(error)}`);
+      throw new Error([`Not shipped, and the version is unchanged. ${oneLine(error)}`, ...left].join(' '));
     }
   },
 
@@ -343,7 +356,7 @@ function keepLog(dir) {
 }
 
 /** Logs the call and saves the project file. Neither may stop a command, except a save it depends on. */
-function record(command, dir, call, ok) {
+function record(command, dir, call, ok, next) {
   let joined = false;
   if (ok && (command === 'new' || command === 'open')) {
     try {
@@ -361,7 +374,7 @@ function record(command, dir, call, ok) {
   }
   if (!ok || !there) return;
   try {
-    saveProject(dir);
+    saveProject(dir, { project: next });
   } catch (error) {
     if (['new', 'write', 'undo', 'ship', 'open'].includes(command)) throw error;
   }
@@ -393,9 +406,11 @@ async function main(argv) {
       say: (text) => { out += `${text}\n`; },
       stream,
       sent: (count) => { inChars += count; },
-      // For a command that has to know the project file was saved: log it and save now.
-      save: () => {
-        record(command, dir, thisCall(), true);
+      // For a command that changes kiln.json only once the project file is safely saved: log the call,
+      // save the file holding `next`, then write `next`.
+      finish: (next) => {
+        record(command, dir, thisCall(), true, next);
+        writeProject(dir, next);
         recorded = true;
       },
     });

@@ -139,10 +139,16 @@ export function replaceFiles(paths, data, { failBeforeRename } = {}) {
   }
 }
 
-/** Use this for every change to kiln.json. */
-export function writeProject(dir, project) {
+/** kiln.json as text, refused if it could not be read back. */
+function projectText(project) {
   const text = `${JSON.stringify(project, null, 2)}\n`;
   parseProject(text);
+  return text;
+}
+
+/** Use this for every change to kiln.json. */
+export function writeProject(dir, project) {
+  const text = projectText(project);
   plainly(`save the project in ${dir}`, () => replaceFiles([join(dir, PROJECT_FILE)], text));
 }
 
@@ -225,13 +231,17 @@ function projectFiles(dir) {
 /**
  * Writes `<slug>.kiln` and an identical `<slug>.kiln.zip` in the project folder.
  * @param {string} dir
- * @param {{ failBeforeRename?: boolean }} [options] for the test of a stopped save
+ * @param {{ project?: Project, failBeforeRename?: boolean }} [options] `project` is packed in place of
+ *   kiln.json, for a change that is only written there once it is safely in the project file;
+ *   `failBeforeRename` is for the test of a stopped save
  * @returns {string[]} both paths
  */
 export function saveProject(dir, options) {
-  const project = loadProject(dir);
+  const project = options?.project ?? loadProject(dir);
   return plainly(`save the project in ${dir}`, () => {
-    const all = projectFiles(dir).map((name) => ({ name, data: readFileSync(join(dir, name)) }));
+    const next = options?.project && Buffer.from(projectText(options.project));
+    const all = projectFiles(dir)
+      .map((name) => ({ name, data: next && name === PROJECT_FILE ? next : readFileSync(join(dir, name)) }));
     const entries = all.filter(({ name }) => !JUNK.test(name));
     // Never write a file that openProject would refuse.
     try {

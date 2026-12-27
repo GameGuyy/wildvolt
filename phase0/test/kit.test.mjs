@@ -39,6 +39,17 @@ function kit(cwd, args, { preload = [], env } = {}) {
 
 const runner = (cwd) => (...args) => kit(cwd, args);
 
+/** A preload that breaks some file work. `body` patches `fs` and may call `fail(code, syscall)`. */
+function broken(name, body) {
+  const path = join(tmp, `broken-${name}.mjs`);
+  writeFileSync(path, `import fs from 'node:fs';
+import { syncBuiltinESMExports } from 'node:module';
+const fail = (code, syscall) => { throw Object.assign(new Error(code), { code, syscall }); };
+${body}
+syncBuiltinESMExports();\n`);
+  return pathToFileURL(path).href;
+}
+
 /** Writes a source file in the workspace and gives it to `write`. */
 function give(cwd, name, source, ...more) {
   writeFileSync(join(cwd, name), source);
@@ -135,8 +146,10 @@ test('shipping twice raises the version, and the file, the page and the project 
 
 test('a web file that cannot be written leaves the version alone', () => {
   const cwd = started();
-  mkdirSync(join(cwd, 'game', 'lighthouse-v1.html'));
-  oneLine(kit(cwd, ['ship']), /web file could not be written/);
+  const preload = [broken('html', `
+const real = fs.writeFileSync;
+fs.writeFileSync = (path, ...rest) => (String(path).includes('.html') ? fail('ENOSPC', 'open') : real(path, ...rest));`)];
+  oneLine(kit(cwd, ['ship'], { preload }), /web file could not be written/);
   assert.equal(kiln(cwd).version, 0);
 });
 
@@ -628,4 +641,93 @@ test('doctor prints each line as it is known, and a failed npm install is a plai
 test('the guide says at once what to do if it is cut short', () => {
   const second = GUIDE.split('\n\n')[1];
   assert.match(second, /cut short.*save it to a file.*read it in parts/);
+});
+
+/** The files of a game folder that a `ship` could leave behind. */
+const leftovers = (cwd) => readdirSync(join(cwd, 'game')).filter((name) => /\.(html|tmp)$/.test(name));
+const savedVersion = (cwd, file) => JSON.parse(readZip(readFileSync(join(cwd, 'game', file))).get('kiln.json')).version;
+
+test('a ship on a disk that fills up removes the web file and says it did not ship', () => {
+  const cwd = started();
+  const before = readFileSync(join(cwd, 'game', 'kiln.json'), 'utf8');
+  // Every write fails from the first write of the project file onwards.
+  const full = broken('full', `
+let filled = false;
+for (const name of ['writeFileSync', 'appendFileSync']) {
+  const real = fs[name];
+  fs[name] = (path, ...rest) => {
+    filled ||= String(path).includes('.kiln');
+    return filled ? fail('ENOSPC', 'write') : real(path, ...rest);
+  };
+}`);
+  oneLine(kit(cwd, ['ship'], { preload: [full] }), /^Not shipped.*disk is full.*project file/);
+  assert.equal(readFileSync(join(cwd, 'game', 'kiln.json'), 'utf8'), before);
+  assert.deepEqual(leftovers(cwd), []);
+});
+
+test('a ship that cannot replace kiln.json removes the web file and says it did not ship', () => {
+  const cwd = started();
+  const before = readFileSync(join(cwd, 'game', 'kiln.json'), 'utf8');
+  const stuck = broken('stuck', `
+const real = fs.renameSync;
+fs.renameSync = (from, to) => (String(to).endsWith('kiln.json') ? fail('EPERM', 'rename') : real(from, to));`);
+  oneLine(kit(cwd, ['ship'], { preload: [stuck] }), /^Not shipped, and the version is unchanged/);
+  assert.equal(readFileSync(join(cwd, 'game', 'kiln.json'), 'utf8'), before);
+  assert.deepEqual(leftovers(cwd), []);
+  for (const file of ['lighthouse.kiln', 'lighthouse.kiln.zip']) assert.equal(savedVersion(cwd, file), 0, file);
+  assert.doesNotMatch(readFileSync(join(cwd, 'game', 'log.jsonl'), 'utf8'), /"ship"[^\n]*"ok":true/);
+});
+
+test('ship never writes over a web file that is already there', () => {
+  const cwd = started();
+  const game = join(cwd, 'game');
+  for (const n of [1, 2]) writeFileSync(join(game, `lighthouse-v${n}.html`), `earlier ${n}`);
+  const kept = () => [1, 2].map((n) => readFileSync(join(game, `lighthouse-v${n}.html`), 'utf8'));
+
+  rmSync(join(game, 'lighthouse.kiln.zip'));
+  mkdirSync(join(game, 'lighthouse.kiln.zip'));
+  oneLine(kit(cwd, ['ship']), /^Not shipped/);
+  assert.deepEqual(kept(), ['earlier 1', 'earlier 2']);
+  assert.deepEqual(leftovers(cwd), ['lighthouse-v1.html', 'lighthouse-v2.html']);
+
+  rmSync(join(game, 'lighthouse.kiln.zip'), { recursive: true });
+  const shipped = kit(cwd, ['ship']);
+  assert.ok(shipped.file.endsWith('lighthouse-v3.html'), shipped.out);
+  assert.match(shipped.out, /^SHIPPED version 3 /);
+  assert.ok(readFileSync(shipped.file, 'utf8').includes('"version":3}'));
+  assert.equal(kiln(cwd).version, 3);
+  assert.equal(savedVersion(cwd, 'lighthouse.kiln.zip'), 3);
+  assert.deepEqual(kept(), ['earlier 1', 'earlier 2']);
+});
+
+/** The shells a person on this system might paste a command into. */
+function shells() {
+  if (process.platform !== 'win32') return { sh: ['/bin/sh', '-c'] };
+  // Git's own bash: the one on PATH may belong to something else.
+  const bash = join(execSync('git --exec-path', { encoding: 'utf8' }).trim(), '..', '..', '..', 'bin', 'bash.exe');
+  return { powershell: ['powershell.exe', '-NoProfile', '-Command'], bash: [bash, '-c'] };
+}
+
+test('a kit folder with shell characters in its name is quoted so the command still runs', () => {
+  const run = (folder, names) => {
+    const upload = mkdtempSync(join(tmp, folder));
+    const script = join(upload, 'playkiln.mjs');
+    copyFileSync(BUILT, script);
+    const cwd = workspace();
+    const welcome = spawnSync(process.execPath, [script], { cwd, encoding: 'utf8' }).stdout;
+    const command = welcome.match(/^ {2}(node .*) guide$/m)[1];
+    for (const name of names) {
+      const [shell, ...flags] = shells()[name];
+      const r = spawnSync(shell, [...flags, `${command} inspect values`], { cwd, encoding: 'utf8' });
+      assert.match(r.stdout ?? '', /^values \(help/, `${name}: ${command}\n${r.stderr}`);
+    }
+  };
+  run('up $HOME `x` ', Object.keys(shells()));
+  // No one quoting suits both shells for this pair; chat workspaces use the first of these.
+  run("up $HOME it's ", Object.keys(shells()).filter((name) => name !== 'powershell'));
+});
+
+test('an ordinary kit path stays in plain double quotes', () => {
+  const { script, run } = apart();
+  assert.ok(run().includes(`\n  node "${script}" guide\n`));
 });
