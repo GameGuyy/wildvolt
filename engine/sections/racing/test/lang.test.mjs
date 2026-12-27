@@ -318,3 +318,11 @@ test('goals and paint of a race are those of the author, and what does not fit i
   assert.match(alone.text, /goal does nothing in a game without rewards\. Add this line to a file: rewards \{ on: yes, coins: normal \}/);
   assert.deepEqual(race('goal: time', 'rewards { on: no }').problems, []);
 });
+
+test('a file with rewards and rivals can be checked before the others are there', () => {
+  const alone = (text) => compile([{ name: 'races.wv', text }], { alone: true }).problems;
+  const race = 'race "One" { track: "Ring", goal: time, paint: gold }';
+  for (const text of ['rewards { on: yes }', `${race}\nrewards { on: yes }\nrival "Rex" { car: "Comet" }`, `car "A" { stars: 0 }\n${race}\nrewards { on: yes }`,
+    `${SMALL}\nrewards { on: yes }\nrival "Rex" { car: "Other" }`]) assert.deepEqual(alone(text), [], text);
+  assert.equal(alone('rewards { pay: 7 }').length, 1);
+});

@@ -313,7 +313,11 @@ function assemble(blocks, reportIn, fine) {
       for (const { piece, level, text, ...more } of roadFor(value).faults) reportIn(block.file, block.pieces[piece].line, text, level, more);
     }
   }
-  if (!fine()) return game;
+  // One file alone may name cars and tracks that are in another; what they need waits for the whole game.
+  const known = (list, wanted) => list.some((each) => each.name === wanted);
+  const whole = startCar && game.races.length && game.races.every((race) => known(game.tracks, race.track))
+    && made.rival.every(({ value }) => !value.car || known(cars, value.car));
+  if (!fine() || !whole) return game;
   if (made.rival.length || money.on) game.rivals = castOf(game, made.rival.map(({ value }) => value));
   if (money.on) {
     game.races = made.race.map(({ value }) => ({ ...value }));
