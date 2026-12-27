@@ -47,7 +47,7 @@ const app = {
     const found = fromLine(line, gameId, game);
     if (!found) return false;
     Object.assign(progress.settings, found.settings);
-    Object.assign(progress, better(progress, found));
+    Object.assign(progress, better(progress, found, game));
     app.settingsChanged();
     show(found.car);
     menu.car = found.car;

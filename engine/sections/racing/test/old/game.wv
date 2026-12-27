@@ -1,0 +1,3 @@
+// Monsoon Rush: one city, one wet evening, from sunset to deep night.
+game "Monsoon Rush" { kind: racing, start_car: "Puddle Jumper" }
+music { mood: driving, tempo: 132, key: e_minor }

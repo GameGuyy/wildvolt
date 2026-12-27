@@ -1,0 +1,8 @@
+race "First Drops"     { track: "Palm Causeway",   laps: 2, rivals: 5, level: 0.12 }
+race "Dockside Dash"   { track: "Crane Harbour",   laps: 2, rivals: 5, level: 0.38 }
+race "Lights On"       { track: "Neon Bazaar",     laps: 2, rivals: 5, level: 0.42 }
+race "Over the City"   { track: "Skyline Flyover", laps: 1, rivals: 6, level: 0.62 }
+race "High Tide"       { track: "Palm Causeway",   laps: 2, rivals: 7, level: 0.62 }
+race "Iron and Rain"   { track: "Crane Harbour",   laps: 3, rivals: 7, level: 0.76 }
+race "Eye of the Storm" { track: "Skyline Flyover", laps: 1, rivals: 7, level: 0.9 }
+race "Midnight Market" { track: "Neon Bazaar",     laps: 3, rivals: 7, level: 0.95 }

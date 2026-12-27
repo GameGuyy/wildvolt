@@ -1,0 +1,1381 @@
+{
+ "game": {
+  "title": "Monsoon Rush",
+  "startCar": "Puddle Jumper",
+  "looks": {
+   "amber_rain": {
+    "name": "amber_rain",
+    "time": "dusk",
+    "weather": "rain",
+    "sky": "#4a2c66",
+    "horizon": "#ff8a4c",
+    "sun": "#ffd9a0",
+    "ground": "#4b5a48",
+    "road": "#30313c",
+    "line": "#ffe9c2",
+    "glow": "#ffc21f",
+    "fog": 0.2
+   },
+   "rust_harbour": {
+    "name": "rust_harbour",
+    "time": "dusk",
+    "weather": "rain",
+    "sky": "#232a66",
+    "horizon": "#8d9ad6",
+    "sun": "#ffb27a",
+    "ground": "#3d5c62",
+    "road": "#272c3a",
+    "line": "#f2f5ff",
+    "glow": "#ff6a2b",
+    "fog": 0.22
+   },
+   "bazaar_neon": {
+    "name": "bazaar_neon",
+    "time": "night",
+    "weather": "rain",
+    "sky": "#140f3a",
+    "horizon": "#7a2f9c",
+    "sun": "#d9c8ff",
+    "ground": "#353050",
+    "road": "#262736",
+    "line": "#ffd6f2",
+    "glow": "#ff2e9a",
+    "fog": 0.22
+   },
+   "storm_flyover": {
+    "name": "storm_flyover",
+    "time": "night",
+    "weather": "rain",
+    "sky": "#0b2740",
+    "horizon": "#2b8aa0",
+    "sun": "#e8f4ff",
+    "ground": "#35545a",
+    "road": "#2b3440",
+    "line": "#e6fbff",
+    "glow": "#7dff3a",
+    "fog": 0.18
+   }
+  },
+  "cars": [
+   {
+    "name": "Puddle Jumper",
+    "body": "coupe",
+    "paint": "#ffb81c",
+    "trim": "#17181d",
+    "spoiler": "none",
+    "stripe": "#1b1c22",
+    "height": "normal",
+    "speed": 290,
+    "pull": 0.55,
+    "grip": 0.6,
+    "drift": 0.55,
+    "nitro": 0.5,
+    "stars": 0
+   },
+   {
+    "name": "Kingfisher",
+    "body": "rally",
+    "paint": "#0fa3b8",
+    "trim": "#10222c",
+    "spoiler": "wing",
+    "stripe": "#ff7a2f",
+    "height": "high",
+    "speed": 300,
+    "pull": 0.82,
+    "grip": 0.82,
+    "drift": 0.62,
+    "nitro": 0.45,
+    "stars": 3
+   },
+   {
+    "name": "Thunderhead",
+    "body": "muscle",
+    "paint": "#d8283a",
+    "trim": "#17181d",
+    "spoiler": "lip",
+    "stripe": "#f7f0e0",
+    "height": "normal",
+    "speed": 318,
+    "pull": 0.7,
+    "grip": 0.42,
+    "drift": 0.96,
+    "nitro": 0.62,
+    "stars": 7
+   },
+   {
+    "name": "Night Heron",
+    "body": "wedge",
+    "paint": "#6a35d9",
+    "trim": "#120f20",
+    "spoiler": "tall",
+    "stripe": "#38f0d0",
+    "height": "low",
+    "speed": 324,
+    "pull": 0.92,
+    "grip": 0.64,
+    "drift": 0.7,
+    "nitro": 0.85,
+    "stars": 11
+   },
+   {
+    "name": "Cloudburst",
+    "body": "hyper",
+    "paint": "#e9eef5",
+    "trim": "#0e1016",
+    "spoiler": "wing",
+    "stripe": "#ff2e88",
+    "height": "low",
+    "speed": 352,
+    "pull": 0.86,
+    "grip": 0.8,
+    "drift": 0.66,
+    "nitro": 0.9,
+    "stars": 15
+   }
+  ],
+  "tracks": [
+   {
+    "name": "Palm Causeway",
+    "look": "amber_rain",
+    "width": 17,
+    "loop": true,
+    "pieces": [
+     {
+      "kind": "straight",
+      "length": 290,
+      "side": "",
+      "degrees": 0,
+      "radius": 0,
+      "climb": 0,
+      "bank": 0,
+      "height": 0,
+      "spin": "none",
+      "width": 17,
+      "boosts": [
+       180
+      ],
+      "scenery": "stands"
+     },
+     {
+      "kind": "turn",
+      "length": 235.62,
+      "side": "right",
+      "degrees": 90,
+      "radius": 150,
+      "climb": 0,
+      "bank": 6,
+      "height": 0,
+      "spin": "none",
+      "width": 17,
+      "boosts": [],
+      "scenery": "palms"
+     },
+     {
+      "kind": "straight",
+      "length": 150,
+      "side": "",
+      "degrees": 0,
+      "radius": 0,
+      "climb": 0,
+      "bank": 0,
+      "height": 0,
+      "spin": "none",
+      "width": 17,
+      "boosts": [
+       40
+      ],
+      "scenery": "palms"
+     },
+     {
+      "kind": "ramp",
+      "length": 18,
+      "side": "",
+      "degrees": 0,
+      "radius": 0,
+      "climb": 0,
+      "bank": 0,
+      "height": 2.6,
+      "spin": "flat",
+      "width": 17,
+      "boosts": [],
+      "scenery": "palms"
+     },
+     {
+      "kind": "straight",
+      "length": 230,
+      "side": "",
+      "degrees": 0,
+      "radius": 0,
+      "climb": 0,
+      "bank": 0,
+      "height": 0,
+      "spin": "none",
+      "width": 17,
+      "boosts": [],
+      "scenery": "fields"
+     },
+     {
+      "kind": "turn",
+      "length": 149.23,
+      "side": "right",
+      "degrees": 90,
+      "radius": 95,
+      "climb": 0,
+      "bank": 8,
+      "height": 0,
+      "spin": "none",
+      "width": 17,
+      "boosts": [],
+      "scenery": "palms"
+     },
+     {
+      "kind": "straight",
+      "length": 90,
+      "side": "",
+      "degrees": 0,
+      "radius": 0,
+      "climb": 0,
+      "bank": 0,
+      "height": 0,
+      "spin": "none",
+      "width": 17,
+      "boosts": [],
+      "scenery": "palms"
+     },
+     {
+      "kind": "turn",
+      "length": 102.1,
+      "side": "left",
+      "degrees": 45,
+      "radius": 130,
+      "climb": 0,
+      "bank": 0,
+      "height": 0,
+      "spin": "none",
+      "width": 17,
+      "boosts": [],
+      "scenery": "towers"
+     },
+     {
+      "kind": "turn",
+      "length": 172.79,
+      "side": "right",
+      "degrees": 90,
+      "radius": 110,
+      "climb": 0,
+      "bank": 7,
+      "height": 0,
+      "spin": "none",
+      "width": 17,
+      "boosts": [],
+      "scenery": "towers"
+     },
+     {
+      "kind": "turn",
+      "length": 102.1,
+      "side": "left",
+      "degrees": 45,
+      "radius": 130,
+      "climb": 0,
+      "bank": 0,
+      "height": 0,
+      "spin": "none",
+      "width": 17,
+      "boosts": [],
+      "scenery": "towers"
+     },
+     {
+      "kind": "fork",
+      "length": 220,
+      "side": "left",
+      "degrees": 0,
+      "radius": 0,
+      "climb": 0,
+      "bank": 0,
+      "height": 0,
+      "spin": "none",
+      "width": 7,
+      "boosts": [
+       90
+      ],
+      "scenery": "towers"
+     },
+     {
+      "kind": "turn",
+      "length": 141.37,
+      "side": "right",
+      "degrees": 90,
+      "radius": 90,
+      "climb": 0,
+      "bank": 9,
+      "height": 0,
+      "spin": "none",
+      "width": 17,
+      "boosts": [],
+      "scenery": "palms"
+     },
+     {
+      "kind": "straight",
+      "length": 260,
+      "side": "",
+      "degrees": 0,
+      "radius": 0,
+      "climb": 0,
+      "bank": 0,
+      "height": 0,
+      "spin": "none",
+      "width": 17,
+      "boosts": [
+       80
+      ],
+      "scenery": "arches"
+     },
+     {
+      "kind": "straight",
+      "length": 160,
+      "side": "",
+      "degrees": 0,
+      "radius": 0,
+      "climb": 0,
+      "bank": 0,
+      "height": 0,
+      "spin": "none",
+      "width": 17,
+      "boosts": [],
+      "scenery": "palms"
+     },
+     {
+      "kind": "turn",
+      "length": 188.5,
+      "side": "right",
+      "degrees": 90,
+      "radius": 120,
+      "climb": 0,
+      "bank": 6,
+      "height": 0,
+      "spin": "none",
+      "width": 17,
+      "boosts": [],
+      "scenery": "stands"
+     }
+    ]
+   },
+   {
+    "name": "Crane Harbour",
+    "look": "rust_harbour",
+    "width": 16,
+    "loop": true,
+    "pieces": [
+     {
+      "kind": "straight",
+      "length": 300,
+      "side": "",
+      "degrees": 0,
+      "radius": 0,
+      "climb": 0,
+      "bank": 0,
+      "height": 0,
+      "spin": "none",
+      "width": 16,
+      "boosts": [
+       190
+      ],
+      "scenery": "cranes"
+     },
+     {
+      "kind": "turn",
+      "length": 167.55,
+      "side": "right",
+      "degrees": 120,
+      "radius": 80,
+      "climb": 0,
+      "bank": 11,
+      "height": 0,
+      "spin": "none",
+      "width": 16,
+      "boosts": [],
+      "scenery": "cranes"
+     },
+     {
+      "kind": "straight",
+      "length": 130,
+      "side": "",
+      "degrees": 0,
+      "radius": 0,
+      "climb": 0,
+      "bank": 0,
+      "height": 0,
+      "spin": "none",
+      "width": 16,
+      "boosts": [
+       30
+      ],
+      "scenery": "cranes"
+     },
+     {
+      "kind": "turn",
+      "length": 125.66,
+      "side": "left",
+      "degrees": 80,
+      "radius": 90,
+      "climb": 0,
+      "bank": 8,
+      "height": 0,
+      "spin": "none",
+      "width": 16,
+      "boosts": [],
+      "scenery": "stands"
+     },
+     {
+      "kind": "straight",
+      "length": 150,
+      "side": "",
+      "degrees": 0,
+      "radius": 0,
+      "climb": 0,
+      "bank": 0,
+      "height": 0,
+      "spin": "none",
+      "width": 16,
+      "boosts": [
+       40
+      ],
+      "scenery": "cranes"
+     },
+     {
+      "kind": "ramp",
+      "length": 20,
+      "side": "",
+      "degrees": 0,
+      "radius": 0,
+      "climb": 0,
+      "bank": 0,
+      "height": 3.4,
+      "spin": "roll",
+      "width": 16,
+      "boosts": [],
+      "scenery": "cranes"
+     },
+     {
+      "kind": "straight",
+      "length": 210,
+      "side": "",
+      "degrees": 0,
+      "radius": 0,
+      "climb": 0,
+      "bank": 0,
+      "height": 0,
+      "spin": "none",
+      "width": 16,
+      "boosts": [],
+      "scenery": "palms"
+     },
+     {
+      "kind": "turn",
+      "length": 207.69,
+      "side": "right",
+      "degrees": 140,
+      "radius": 85,
+      "climb": 9,
+      "bank": 11,
+      "height": 0,
+      "spin": "none",
+      "width": 16,
+      "boosts": [],
+      "scenery": "cranes"
+     },
+     {
+      "kind": "straight",
+      "length": 320,
+      "side": "",
+      "degrees": 0,
+      "radius": 0,
+      "climb": 0,
+      "bank": 0,
+      "height": 0,
+      "spin": "none",
+      "width": 16,
+      "boosts": [
+       70,
+       210
+      ],
+      "scenery": "bridge"
+     },
+     {
+      "kind": "turn",
+      "length": 157.08,
+      "side": "right",
+      "degrees": 60,
+      "radius": 150,
+      "climb": -9,
+      "bank": 0,
+      "height": 0,
+      "spin": "none",
+      "width": 16,
+      "boosts": [],
+      "scenery": "cranes"
+     },
+     {
+      "kind": "fork",
+      "length": 300,
+      "side": "right",
+      "degrees": 0,
+      "radius": 0,
+      "climb": 0,
+      "bank": 0,
+      "height": 0,
+      "spin": "none",
+      "width": 7,
+      "boosts": [
+       120
+      ],
+      "scenery": "cranes"
+     },
+     {
+      "kind": "turn",
+      "length": 95.99,
+      "side": "left",
+      "degrees": 50,
+      "radius": 110,
+      "climb": 0,
+      "bank": 0,
+      "height": 0,
+      "spin": "none",
+      "width": 16,
+      "boosts": [],
+      "scenery": "palms"
+     },
+     {
+      "kind": "turn",
+      "length": 111.26,
+      "side": "right",
+      "degrees": 85,
+      "radius": 75,
+      "climb": 0,
+      "bank": 10,
+      "height": 0,
+      "spin": "none",
+      "width": 16,
+      "boosts": [],
+      "scenery": "palms"
+     },
+     {
+      "kind": "straight",
+      "length": 180,
+      "side": "",
+      "degrees": 0,
+      "radius": 0,
+      "climb": 0,
+      "bank": 0,
+      "height": 0,
+      "spin": "none",
+      "width": 16,
+      "boosts": [
+       50
+      ],
+      "scenery": "tunnel"
+     },
+     {
+      "kind": "turn",
+      "length": 148.35,
+      "side": "right",
+      "degrees": 85,
+      "radius": 100,
+      "climb": 0,
+      "bank": 8,
+      "height": 0,
+      "spin": "none",
+      "width": 16,
+      "boosts": [],
+      "scenery": "stands"
+     }
+    ]
+   },
+   {
+    "name": "Neon Bazaar",
+    "look": "bazaar_neon",
+    "width": 15,
+    "loop": true,
+    "pieces": [
+     {
+      "kind": "straight",
+      "length": 240,
+      "side": "",
+      "degrees": 0,
+      "radius": 0,
+      "climb": 0,
+      "bank": 0,
+      "height": 0,
+      "spin": "none",
+      "width": 15,
+      "boosts": [
+       140
+      ],
+      "scenery": "neon"
+     },
+     {
+      "kind": "turn",
+      "length": 102.1,
+      "side": "right",
+      "degrees": 90,
+      "radius": 65,
+      "climb": 0,
+      "bank": 10,
+      "height": 0,
+      "spin": "none",
+      "width": 15,
+      "boosts": [],
+      "scenery": "neon"
+     },
+     {
+      "kind": "straight",
+      "length": 110,
+      "side": "",
+      "degrees": 0,
+      "radius": 0,
+      "climb": 0,
+      "bank": 0,
+      "height": 0,
+      "spin": "none",
+      "width": 15,
+      "boosts": [
+       25
+      ],
+      "scenery": "neon"
+     },
+     {
+      "kind": "turn",
+      "length": 109.96,
+      "side": "left",
+      "degrees": 90,
+      "radius": 70,
+      "climb": 0,
+      "bank": 9,
+      "height": 0,
+      "spin": "none",
+      "width": 15,
+      "boosts": [],
+      "scenery": "towers"
+     },
+     {
+      "kind": "straight",
+      "length": 160,
+      "side": "",
+      "degrees": 0,
+      "radius": 0,
+      "climb": 0,
+      "bank": 0,
+      "height": 0,
+      "spin": "none",
+      "width": 15,
+      "boosts": [
+       40
+      ],
+      "scenery": "arches"
+     },
+     {
+      "kind": "turn",
+      "length": 143.99,
+      "side": "right",
+      "degrees": 110,
+      "radius": 75,
+      "climb": 0,
+      "bank": 10,
+      "height": 0,
+      "spin": "none",
+      "width": 15,
+      "boosts": [],
+      "scenery": "neon"
+     },
+     {
+      "kind": "straight",
+      "length": 140,
+      "side": "",
+      "degrees": 0,
+      "radius": 0,
+      "climb": 0,
+      "bank": 0,
+      "height": 0,
+      "spin": "none",
+      "width": 15,
+      "boosts": [
+       25
+      ],
+      "scenery": "neon"
+     },
+     {
+      "kind": "ramp",
+      "length": 18,
+      "side": "",
+      "degrees": 0,
+      "radius": 0,
+      "climb": 0,
+      "bank": 0,
+      "height": 3,
+      "spin": "flip",
+      "width": 15,
+      "boosts": [],
+      "scenery": "neon"
+     },
+     {
+      "kind": "straight",
+      "length": 230,
+      "side": "",
+      "degrees": 0,
+      "radius": 0,
+      "climb": 0,
+      "bank": 0,
+      "height": 0,
+      "spin": "none",
+      "width": 15,
+      "boosts": [],
+      "scenery": "stands"
+     },
+     {
+      "kind": "turn",
+      "length": 97.74,
+      "side": "right",
+      "degrees": 70,
+      "radius": 80,
+      "climb": 0,
+      "bank": 9,
+      "height": 0,
+      "spin": "none",
+      "width": 15,
+      "boosts": [],
+      "scenery": "neon"
+     },
+     {
+      "kind": "fork",
+      "length": 200,
+      "side": "left",
+      "degrees": 0,
+      "radius": 0,
+      "climb": 0,
+      "bank": 0,
+      "height": 0,
+      "spin": "none",
+      "width": 7,
+      "boosts": [
+       80
+      ],
+      "scenery": "neon"
+     },
+     {
+      "kind": "turn",
+      "length": 122.17,
+      "side": "right",
+      "degrees": 100,
+      "radius": 70,
+      "climb": 0,
+      "bank": 10,
+      "height": 0,
+      "spin": "none",
+      "width": 15,
+      "boosts": [],
+      "scenery": "towers"
+     },
+     {
+      "kind": "turn",
+      "length": 89.01,
+      "side": "left",
+      "degrees": 60,
+      "radius": 85,
+      "climb": 0,
+      "bank": 7,
+      "height": 0,
+      "spin": "none",
+      "width": 15,
+      "boosts": [],
+      "scenery": "towers"
+     },
+     {
+      "kind": "straight",
+      "length": 170,
+      "side": "",
+      "degrees": 0,
+      "radius": 0,
+      "climb": 0,
+      "bank": 0,
+      "height": 0,
+      "spin": "none",
+      "width": 15,
+      "boosts": [
+       60
+      ],
+      "scenery": "tunnel"
+     },
+     {
+      "kind": "turn",
+      "length": 87.27,
+      "side": "right",
+      "degrees": 50,
+      "radius": 100,
+      "climb": 0,
+      "bank": 6,
+      "height": 0,
+      "spin": "none",
+      "width": 15,
+      "boosts": [],
+      "scenery": "neon"
+     },
+     {
+      "kind": "straight",
+      "length": 320,
+      "side": "",
+      "degrees": 0,
+      "radius": 0,
+      "climb": 0,
+      "bank": 0,
+      "height": 0,
+      "spin": "none",
+      "width": 15,
+      "boosts": [
+       60,
+       200
+      ],
+      "scenery": "stands"
+     },
+     {
+      "kind": "turn",
+      "length": 102.1,
+      "side": "right",
+      "degrees": 90,
+      "radius": 65,
+      "climb": 0,
+      "bank": 10,
+      "height": 0,
+      "spin": "none",
+      "width": 15,
+      "boosts": [],
+      "scenery": "neon"
+     }
+    ]
+   },
+   {
+    "name": "Skyline Flyover",
+    "look": "storm_flyover",
+    "width": 15,
+    "loop": false,
+    "pieces": [
+     {
+      "kind": "straight",
+      "length": 280,
+      "side": "",
+      "degrees": 0,
+      "radius": 0,
+      "climb": 0,
+      "bank": 0,
+      "height": 0,
+      "spin": "none",
+      "width": 15,
+      "boosts": [
+       180
+      ],
+      "scenery": "stands"
+     },
+     {
+      "kind": "turn",
+      "length": 167.55,
+      "side": "left",
+      "degrees": 60,
+      "radius": 160,
+      "climb": 8,
+      "bank": 6,
+      "height": 0,
+      "spin": "none",
+      "width": 15,
+      "boosts": [],
+      "scenery": "towers"
+     },
+     {
+      "kind": "turn",
+      "length": 139.63,
+      "side": "right",
+      "degrees": 100,
+      "radius": 80,
+      "climb": 8,
+      "bank": 11,
+      "height": 0,
+      "spin": "none",
+      "width": 15,
+      "boosts": [],
+      "scenery": "towers"
+     },
+     {
+      "kind": "straight",
+      "length": 240,
+      "side": "",
+      "degrees": 0,
+      "radius": 0,
+      "climb": 0,
+      "bank": 0,
+      "height": 0,
+      "spin": "none",
+      "width": 15,
+      "boosts": [
+       80
+      ],
+      "scenery": "bridge"
+     },
+     {
+      "kind": "turn",
+      "length": 170.17,
+      "side": "left",
+      "degrees": 75,
+      "radius": 130,
+      "climb": 0,
+      "bank": 0,
+      "height": 0,
+      "spin": "none",
+      "width": 15,
+      "boosts": [],
+      "scenery": "neon"
+     },
+     {
+      "kind": "straight",
+      "length": 160,
+      "side": "",
+      "degrees": 0,
+      "radius": 0,
+      "climb": 0,
+      "bank": 0,
+      "height": 0,
+      "spin": "none",
+      "width": 15,
+      "boosts": [
+       50
+      ],
+      "scenery": "neon"
+     },
+     {
+      "kind": "ramp",
+      "length": 22,
+      "side": "",
+      "degrees": 0,
+      "radius": 0,
+      "climb": 0,
+      "bank": 0,
+      "height": 4,
+      "spin": "roll",
+      "width": 15,
+      "boosts": [],
+      "scenery": "neon"
+     },
+     {
+      "kind": "straight",
+      "length": 270,
+      "side": "",
+      "degrees": 0,
+      "radius": 0,
+      "climb": 0,
+      "bank": 0,
+      "height": 0,
+      "spin": "none",
+      "width": 15,
+      "boosts": [],
+      "scenery": "towers"
+     },
+     {
+      "kind": "turn",
+      "length": 172.79,
+      "side": "right",
+      "degrees": 110,
+      "radius": 90,
+      "climb": -10,
+      "bank": 10,
+      "height": 0,
+      "spin": "none",
+      "width": 15,
+      "boosts": [],
+      "scenery": "towers"
+     },
+     {
+      "kind": "fork",
+      "length": 260,
+      "side": "right",
+      "degrees": 0,
+      "radius": 0,
+      "climb": 0,
+      "bank": 0,
+      "height": 0,
+      "spin": "none",
+      "width": 7,
+      "boosts": [
+       100
+      ],
+      "scenery": "cranes"
+     },
+     {
+      "kind": "turn",
+      "length": 124.35,
+      "side": "left",
+      "degrees": 95,
+      "radius": 75,
+      "climb": 0,
+      "bank": 11,
+      "height": 0,
+      "spin": "none",
+      "width": 15,
+      "boosts": [],
+      "scenery": "cranes"
+     },
+     {
+      "kind": "turn",
+      "length": 146.61,
+      "side": "right",
+      "degrees": 60,
+      "radius": 140,
+      "climb": 0,
+      "bank": 0,
+      "height": 0,
+      "spin": "none",
+      "width": 15,
+      "boosts": [],
+      "scenery": "cranes"
+     },
+     {
+      "kind": "straight",
+      "length": 220,
+      "side": "",
+      "degrees": 0,
+      "radius": 0,
+      "climb": 0,
+      "bank": 0,
+      "height": 0,
+      "spin": "none",
+      "width": 15,
+      "boosts": [
+       70
+      ],
+      "scenery": "tunnel"
+     },
+     {
+      "kind": "turn",
+      "length": 178.02,
+      "side": "left",
+      "degrees": 120,
+      "radius": 85,
+      "climb": 10,
+      "bank": 11,
+      "height": 0,
+      "spin": "none",
+      "width": 15,
+      "boosts": [],
+      "scenery": "neon"
+     },
+     {
+      "kind": "straight",
+      "length": 210,
+      "side": "",
+      "degrees": 0,
+      "radius": 0,
+      "climb": 0,
+      "bank": 0,
+      "height": 0,
+      "spin": "none",
+      "width": 15,
+      "boosts": [
+       60
+      ],
+      "scenery": "arches"
+     },
+     {
+      "kind": "turn",
+      "length": 207.69,
+      "side": "right",
+      "degrees": 70,
+      "radius": 170,
+      "climb": 6,
+      "bank": 0,
+      "height": 0,
+      "spin": "none",
+      "width": 15,
+      "boosts": [],
+      "scenery": "towers"
+     },
+     {
+      "kind": "straight",
+      "length": 150,
+      "side": "",
+      "degrees": 0,
+      "radius": 0,
+      "climb": 0,
+      "bank": 0,
+      "height": 0,
+      "spin": "none",
+      "width": 15,
+      "boosts": [
+       40
+      ],
+      "scenery": "towers"
+     },
+     {
+      "kind": "ramp",
+      "length": 20,
+      "side": "",
+      "degrees": 0,
+      "radius": 0,
+      "climb": 0,
+      "bank": 0,
+      "height": 3.6,
+      "spin": "flip",
+      "width": 15,
+      "boosts": [],
+      "scenery": "towers"
+     },
+     {
+      "kind": "straight",
+      "length": 260,
+      "side": "",
+      "degrees": 0,
+      "radius": 0,
+      "climb": 0,
+      "bank": 0,
+      "height": 0,
+      "spin": "none",
+      "width": 15,
+      "boosts": [],
+      "scenery": "neon"
+     },
+     {
+      "kind": "turn",
+      "length": 111.26,
+      "side": "left",
+      "degrees": 85,
+      "radius": 75,
+      "climb": -8,
+      "bank": 11,
+      "height": 0,
+      "spin": "none",
+      "width": 15,
+      "boosts": [],
+      "scenery": "neon"
+     },
+     {
+      "kind": "turn",
+      "length": 157.52,
+      "side": "right",
+      "degrees": 95,
+      "radius": 95,
+      "climb": -8,
+      "bank": 9,
+      "height": 0,
+      "spin": "none",
+      "width": 15,
+      "boosts": [],
+      "scenery": "cranes"
+     },
+     {
+      "kind": "straight",
+      "length": 180,
+      "side": "",
+      "degrees": 0,
+      "radius": 0,
+      "climb": 0,
+      "bank": 0,
+      "height": 0,
+      "spin": "none",
+      "width": 15,
+      "boosts": [
+       60
+      ],
+      "scenery": "bridge"
+     },
+     {
+      "kind": "turn",
+      "length": 125.66,
+      "side": "left",
+      "degrees": 40,
+      "radius": 180,
+      "climb": 0,
+      "bank": 0,
+      "height": 0,
+      "spin": "none",
+      "width": 15,
+      "boosts": [],
+      "scenery": "towers"
+     },
+     {
+      "kind": "straight",
+      "length": 330,
+      "side": "",
+      "degrees": 0,
+      "radius": 0,
+      "climb": 0,
+      "bank": 0,
+      "height": 0,
+      "spin": "none",
+      "width": 15,
+      "boosts": [
+       130
+      ],
+      "scenery": "stands"
+     }
+    ]
+   }
+  ],
+  "races": [
+   {
+    "name": "First Drops",
+    "track": "Palm Causeway",
+    "laps": 2,
+    "rivals": 5,
+    "level": 0.12
+   },
+   {
+    "name": "Dockside Dash",
+    "track": "Crane Harbour",
+    "laps": 2,
+    "rivals": 5,
+    "level": 0.38
+   },
+   {
+    "name": "Lights On",
+    "track": "Neon Bazaar",
+    "laps": 2,
+    "rivals": 5,
+    "level": 0.42
+   },
+   {
+    "name": "Over the City",
+    "track": "Skyline Flyover",
+    "laps": 1,
+    "rivals": 6,
+    "level": 0.62
+   },
+   {
+    "name": "High Tide",
+    "track": "Palm Causeway",
+    "laps": 2,
+    "rivals": 7,
+    "level": 0.62
+   },
+   {
+    "name": "Iron and Rain",
+    "track": "Crane Harbour",
+    "laps": 3,
+    "rivals": 7,
+    "level": 0.76
+   },
+   {
+    "name": "Eye of the Storm",
+    "track": "Skyline Flyover",
+    "laps": 1,
+    "rivals": 7,
+    "level": 0.9
+   },
+   {
+    "name": "Midnight Market",
+    "track": "Neon Bazaar",
+    "laps": 3,
+    "rivals": 7,
+    "level": 0.95
+   }
+  ],
+  "music": {
+   "mood": "driving",
+   "tempo": 132,
+   "key": "e_minor"
+  }
+ },
+ "problems": [],
+ "about": "5 cars, 4 tracks, 4 looks, 8 races",
+ "told": [
+  "Really raced: 96 races with the rules and physics of the finished game. 8 races, each 4 times by 3 test drivers:",
+  "careful stands for a good player, average for most people, hurried for a beginner who goes too fast.",
+  "  1 \"First Drops\" on \"Palm Causeway\", car \"Puddle Jumper\": 111 s. Wins: careful 4/4, average 3/4, hurried 1/4. In one race: 9.6 drifts, 6.9 nitro, 0.9 knockouts, 7.4 place changes, 0.3 crashes",
+  "  2 \"Dockside Dash\" on \"Crane Harbour\", car \"Kingfisher\": 102 s. Wins: careful 4/4, average 2/4, hurried 0/4. In one race: 9.9 drifts, 6.5 nitro, 1.1 knockouts, 11.9 place changes, 0.4 crashes",
+  "  3 \"Lights On\" on \"Neon Bazaar\", car \"Kingfisher\": 91 s. Wins: careful 4/4, average 3/4, hurried 0/4. In one race: 12.4 drifts, 7 nitro, 1.1 knockouts, 7 place changes, 0 crashes",
+  "  4 \"Over the City\" on \"Skyline Flyover\", car \"Thunderhead\": 75 s. Wins: careful 4/4, average 2/4, hurried 0/4. In one race: 6.8 drifts, 4.6 nitro, 2.3 knockouts, 8.4 place changes, 0.4 crashes",
+  "  5 \"High Tide\" on \"Palm Causeway\", car \"Thunderhead\": 102 s. Wins: careful 4/4, average 2/4, hurried 1/4. In one race: 9.3 drifts, 6.1 nitro, 2 knockouts, 12.8 place changes, 0.5 crashes",
+  "  6 \"Iron and Rain\" on \"Crane Harbour\", car \"Night Heron\": 136 s. Wins: careful 4/4, average 2/4, hurried 0/4. In one race: 18.1 drifts, 12.8 nitro, 2.3 knockouts, 14.3 place changes, 0 crashes",
+  "  7 \"Eye of the Storm\" on \"Skyline Flyover\", car \"Night Heron\": 72 s. Wins: careful 4/4, average 1/4, hurried 0/4. In one race: 6.5 drifts, 4.9 nitro, 1.8 knockouts, 10.8 place changes, 0 crashes",
+  "  8 \"Midnight Market\" on \"Neon Bazaar\", car \"Cloudburst\": 114 s. Wins: careful 4/4, average 2/4, hurried 0/4. In one race: 21.5 drifts, 13 nitro, 1.8 knockouts, 12.6 place changes, 0.3 crashes",
+  "The average driver ends with about 18 of 24 stars.",
+  "Race 1 by the careful driver in each car: \"Puddle Jumper\" 107.6 s, \"Kingfisher\" 103.5 s, \"Thunderhead\" 97.5 s, \"Night Heron\" 94.3 s, \"Cloudburst\" 87.3 s."
+ ],
+ "judged": [],
+ "races": [
+  [
+   [
+    4027262176,
+    935134852
+   ],
+   [
+    1465273254,
+    1750017454
+   ]
+  ],
+  [
+   [
+    3196005500,
+    2624567292
+   ],
+   [
+    2805105216,
+    2736074725
+   ]
+  ],
+  [
+   [
+    1189816979,
+    1429319741
+   ],
+   [
+    2109744700,
+    427749757
+   ]
+  ],
+  [
+   [
+    1599953312,
+    2719822095
+   ],
+   [
+    1732655970,
+    864193590
+   ]
+  ],
+  [
+   [
+    2484346930,
+    168356028
+   ],
+   [
+    259581585,
+    3142157040
+   ]
+  ],
+  [
+   [
+    791137847,
+    3989238226
+   ],
+   [
+    3022037147,
+    1576266482
+   ]
+  ],
+  [
+   [
+    885979632,
+    2798398185
+   ],
+   [
+    3561669640,
+    158974634
+   ]
+  ],
+  [
+   [
+    2217513035,
+    3726700936
+   ],
+   [
+    1891264057,
+    4075504589
+   ]
+  ]
+ ]
+}

@@ -5,7 +5,8 @@ import { OWN } from '../../../core/ui/words.mjs';
 import { blocksIn, compile } from '../rules/lang.mjs';
 import { findClosing } from './closing.mjs';
 
-const BLOCKS = ['game', 'look', 'car', 'track', 'race', 'music', 'screen', 'place', 'style', ...OWN];
+const BLOCKS = ['game', 'look', 'car', 'track', 'race', 'music', 'rival', 'rewards', 'screen', 'place', 'style', ...OWN];
+const NAMELESS = ['music', 'rewards', 'style', ...OWN];
 const PIECES = ['straight', 'turn', 'ramp', 'fork'];
 const WORDS = /\/\/[^\n]*|"([^"\n]*)"?|(\n)|([A-Za-z_]\w*)|[{}:]|[^\s\w"{}:/]+|\/|\d+/g;
 
@@ -28,7 +29,7 @@ function blocksOf(text) {
     const isKey = next?.text === ':' && !next.string;
     if (!now.word) continue;
     if (BLOCKS.includes(now.text) && !isKey) {
-      const named = !['music', 'style', ...OWN].includes(now.text) && (next?.word || next?.string);
+      const named = !NAMELESS.includes(now.text) && (next?.word || next?.string);
       block = { type: now.text, name: named ? next.text.trim() : '', line: now.line, lines: {}, pieces: [] };
       blocks.push(block);
       if (named) i++;
@@ -55,8 +56,8 @@ function closingOf(def, block) {
 }
 
 /** Compiles the whole game, and says how to close a loop that the engine had to finish with plain road. */
-export function compileAll(files) {
-  const { game, problems } = compile(files);
+export function compileAll(files, how) {
+  const { game, problems } = compile(files, how);
   if (!game) return { game, problems };
   let advised = 0;
   return {

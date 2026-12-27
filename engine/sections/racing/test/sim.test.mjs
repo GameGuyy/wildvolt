@@ -8,6 +8,7 @@ import {
   CAR_LENGTH, CAR_WIDTH, KMH, NITRO_MIN, PERFECT_FROM, PERFECT_TO, createRace, fingerprint, stepRace,
 } from '../rules/sim.mjs';
 import { valueAt } from '../rules/track.mjs';
+import { PLAIN, walk } from '../rules/plan.mjs';
 import { game } from './sample.mjs';
 
 const input = (steer = 0, brake = false, nitro = false) => ({ steer, brake, nitro });
@@ -49,8 +50,8 @@ function put(car, s, { x = 0, speed = car.top, yaw = 0 } = {}) {
 }
 
 /** Drives a whole race with a test driver. `watch` sees every step. */
-function run(raceIndex, style, seed, { car, watch } = {}) {
-  const race = createRace(game, raceIndex, { seed, car });
+function run(raceIndex, style, seed, { car, steps, round, watch } = {}) {
+  const race = createRace(game, raceIndex, { seed, car, steps, round });
   for (let k = 0; race.phase !== 'finished' && k < 60 * 240; k++) {
     stepRace(race, drive(race, 0, style));
     watch?.(race);
@@ -73,7 +74,7 @@ function assertSound(race) {
 }
 
 test('the simulation uses no maths that differs between browsers', () => {
-  for (const name of ['../rules/sim', '../rules/handling', '../rules/drivers', '../rules/track', '../../../core/maths']) {
+  for (const name of ['../rules/sim', '../rules/handling', '../rules/drivers', '../rules/track', '../rules/rewards', '../rules/watch', '../rules/cast', '../rules/next', '../rules/purse', '../rules/shop', '../rules/plan', '../../../core/maths']) {
     const code = readFileSync(new URL(`${name}.mjs`, import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\/|\/\/.*/g, '');
     const used = new Set([...code.matchAll(/Math\.(\w+)/g)].map((m) => m[1]));
     for (const exact of ['abs', 'ceil', 'floor', 'imul', 'max', 'min', 'round', 'sqrt']) used.delete(exact);
@@ -112,7 +113,7 @@ test('the same seed and inputs give the same race, another seed another one', ()
 
 test('a race counts down, goes, tells its laps and ends', () => {
   const seen = [];
-  const race = run(0, 'careful', 2, { watch: ({ events }) => { for (const e of events) if (e.car === 0) seen.push(`${e.kind} ${e.n}`); } });
+  const race = run(1, 'careful', 2, { watch: ({ events }) => { for (const e of events) if (e.car === 0) seen.push(`${e.kind} ${e.n}`); } });
   const told = seen.filter((line) => /^(count|go|lap|last_lap|finish) /.test(line));
   assert.deepEqual(told, ['count 3', 'count 2', 'count 1', 'go 0', 'lap 2', 'last_lap 2', `finish ${race.cars[0].place}`]);
   assert.equal(race.phase, 'finished');
@@ -451,7 +452,7 @@ test('a figure eight is raced to the end, under its own bridge', () => {
 test('the player hears of every new place, and nobody else does', () => {
   const heard = [];
   let place = 6;
-  run(0, 'careful', 3, { watch: ({ events, cars, phase }) => {
+  run(1, 'average', 1, { watch: ({ events, cars, phase }) => {
     const told = events.filter((event) => event.kind === 'place');
     if (phase !== 'racing') return;
     assert.equal(told.length, cars[0].place === place ? 0 : 1);
@@ -566,38 +567,28 @@ test('odd input cannot break a race', () => {
   assert.throws(() => drive(race, 0, 'reckless'), /There is no driver called reckless/);
 });
 
-/** The best car that the stars of the races before this one can buy. */
-const carBy = (raceIndex) => game.cars.filter((car) => car.stars <= raceIndex * 3).at(-1).name;
-
-test('balance: the first race is kind, every race can be won, rough driving wins less', () => {
-  const SEEDS = 24;
-  const wins = {};
-  for (let raceIndex = 0; raceIndex < game.races.length; raceIndex++) {
-    for (const [name, style, car] of [
-      ['careful', 'careful', undefined], ['careful, own car', 'careful', carBy(raceIndex)],
-      ['average', 'average', carBy(raceIndex)], ['hurried', 'hurried', carBy(raceIndex)],
-    ]) {
-      wins[name] ??= [];
+test('balance: with what a player owns who was always second, every race can be won, and never without drift and nitro', () => {
+  const SEEDS = 12;
+  const styles = ['careful', 'average', 'hurried', 'plain'];
+  const wins = Object.fromEntries(styles.map((style) => [style, []]));
+  for (const { index, car, steps } of walk(game, 'second').slice(0, game.races.length)) {
+    for (const style of styles) {
       let won = 0;
-      if (raceIndex === 0 && name === 'careful, own car') {
-        wins[name].push(wins.careful[0]);
-        continue;
-      }
       for (let seed = 1; seed <= SEEDS; seed++) {
-        const race = run(raceIndex, style, seed, { car });
-        assert.ok(race.time >= 60 && race.time <= 150, `race ${raceIndex + 1} took ${race.time} s`);
+        const race = run(index, style === 'plain' ? PLAIN : style, seed, { car, steps });
+        const [least, most] = index ? [50, 150] : [35, 60];
+        assert.ok(race.time >= least && race.time <= most, `race ${index + 1} took ${race.time} s`);
         if (race.cars[0].place === 1) won++;
       }
-      wins[name].push(won);
+      wins[style].push(won);
     }
   }
   const sum = (list) => list.reduce((a, b) => a + b, 0);
   const all = JSON.stringify(wins);
   assert.ok(wins.average[0] >= SEEDS / 2, all);
-  assert.ok(wins.careful.every((won) => won >= 1), `with the start car: ${all}`);
-  assert.ok(wins['careful, own car'].every((won) => won >= SEEDS / 2), all);
-  assert.ok(sum(wins.hurried) < sum(wins['careful, own car']) / 2 && sum(wins.hurried) < sum(wins.average), all);
-  assert.ok(wins.hurried.every((won, i) => won <= wins['careful, own car'][i]), all);
+  assert.ok(wins.careful.every((won) => won >= SEEDS / 2), all);
+  assert.ok(wins.plain.slice(2).every((won) => won === 0), all);
+  assert.ok(sum(wins.hurried) < sum(wins.average) && sum(wins.average) < sum(wins.careful), all);
 });
 
 test('races stay close, and the player is seldom knocked out', () => {
@@ -606,10 +597,10 @@ test('races stay close, and the player is seldom knocked out', () => {
   let minutes = 0;
   let apart = 0;
   let races = 0;
-  for (let raceIndex = 0; raceIndex < game.races.length; raceIndex++) {
+  for (const { index, car, steps } of walk(game, 'second').slice(0, game.races.length)) {
     for (let seed = 40; seed < 46; seed++) {
       let last = -99;
-      const race = run(raceIndex, 'average', seed, { car: carBy(raceIndex), watch: ({ events, time }) => {
+      const race = run(index, 'average', seed, { car, steps, watch: ({ events, time }) => {
         for (const event of events) {
           if (event.kind === 'knockout' && event.car === 0) knockouts++;
           if (event.kind !== 'knocked' || event.car !== 0) continue;

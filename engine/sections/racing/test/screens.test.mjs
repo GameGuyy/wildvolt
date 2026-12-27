@@ -10,6 +10,7 @@ import { SCREENS, STYLES } from '../ui/styles.mjs';
 import { finishScreen } from '../ui/finish.mjs';
 import { walk } from '../../../core/ui/layout.mjs';
 import { files } from './sample.mjs';
+import { files as plain } from './old/old.mjs';
 
 const withLines = (text) => [...files, { name: 'style.wv', text }];
 const made = (text) => compile(withLines(text));
@@ -188,13 +189,19 @@ test('the screens are drawn fast, and the same each time', () => {
   assert.match(late[0].about, /^start with the phone held sideways.*no time for more$/);
 });
 
-const MOST = 300_000; // bytes of a finished game
-test('a game is one file below 300 KB, with any style', () => {
+// Bytes of a finished game. Raise this only for something the player gets.
+const MOST = { 'without rewards': 300_000, 'with rewards': 325_000 };
+test('a game is one file and stays light, with any style', () => {
   for (const base of Object.keys(STYLES)) {
-    const size = Buffer.byteLength(section.page(made(`style { base: ${base} }`).game, { gameId: 'sample', version: 1 }));
-    assert.ok(size < MOST, `${base}: ${size} bytes`);
+    for (const [what, all] of [['without rewards', plain], ['with rewards', files]]) {
+      const { game } = compile([...all, { name: 'style.wv', text: `style { base: ${base} }` }]);
+      assert.equal(Boolean(game.rewards), what === 'with rewards');
+      const size = Buffer.byteLength(section.page(game, { gameId: 'sample', version: 1 }));
+      if (process.env.TELL) console.log(`${base} ${what}: ${size}`);
+      assert.ok(size < MOST[what], `${base} ${what}: ${size} bytes`);
+    }
   }
-  assert.ok(readFileSync(new URL('../../../dist/racing.html', import.meta.url)).length < MOST);
+  assert.ok(readFileSync(new URL('../../../dist/racing.html', import.meta.url)).length < MOST['with rewards']);
 });
 
 test('what is wrong with the title names the line of the game block', () => {

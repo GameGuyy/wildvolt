@@ -1,10 +1,14 @@
 // Judges a playtest: what stops the game from working (FAIL), and what would make it worse than it could be (WARN).
 // Every finding names the place in the source and a change that helps.
 import { LONGEST, middle, roadOf } from './playtest.mjs';
+import { STUCK, middleOf, sumUp } from './person.mjs';
 import { piecesOf } from './road.mjs';
 
 const SHORT = 40;
 const LONG = 200;
+/** The same two for the first race of a game with rewards: a player should have the first coins within a minute. */
+const FIRST_SHORT = 25;
+const FIRST_LONG = 60;
 /** Wall hits and crashes in one piece of road, for each lap by the careful and the average driver. */
 const TOO_ROUGH = 0.5;
 /** The same for a shortcut: squeezing into one often brushes its wall. */
@@ -42,7 +46,7 @@ const contrast = (a, b) => {
 const pairs = (list) => list.flatMap((a, i) => list.slice(i + 1).map((b) => [a, b]));
 
 function checkRaces(game, results, find, tell) {
-  results.races.forEach(({ car, long, runs }, i) => {
+  results.races.forEach(({ car, long, runs, extra }, i) => {
     const race = game.races[i];
     const title = `race ${i + 1} ${q(race.name)}`;
     const line = (key) => at(find.at('race', race.name, key));
@@ -67,8 +71,10 @@ function checkRaces(game, results, find, tell) {
     if (out.length) return;
 
     const time = middle(by(runs, 'average').map((run) => run.time));
+    const opening = i === 0 && Boolean(extra);
     if (time > LONG) tell('WARN', `${title}: takes ${Math.round(time)} s, long for a phone game`, `${shorter}; 60 to 150 s works best`);
-    if (time < SHORT) tell('WARN', `${title}: over in ${Math.round(time)} s`, `${longer}; 60 to 150 s works best`);
+    else if (opening && time > FIRST_LONG) tell('WARN', `${title}: takes ${Math.round(time)} s, long for the first race`, `${shorter}; a player should win the first coins within ${FIRST_LONG} s`);
+    if (time < (opening ? FIRST_SHORT : SHORT)) tell('WARN', `${title}: over in ${Math.round(time)} s`, `${longer}; 60 to 150 s works best`);
 
     const wins = (style) => by(runs, style).filter((run) => run.place === 1).length / by(runs, style).length;
     const top = (style) => by(runs, style).filter((run) => run.place <= 3).length / by(runs, style).length;
@@ -79,6 +85,19 @@ function checkRaces(game, results, find, tell) {
       ...(level < 0.85 ? [`raise level from ${level} to about ${Math.min(1, level + 0.25).toFixed(2)} (${line('level')})`] : []),
       ...(rivals < 7 ? [`${level < 0.85 ? '' : 'raise '}rivals from ${rivals} to ${Math.min(7, rivals + 2)} (${line('rivals')})`] : []),
     ].join(' and ') || `tighter bends in its track (${own})`;
+    if (extra) {
+      const won = (list) => list.filter(({ place }) => place === 1).length;
+      const cannot = (who, list) => list && !won(list) && tell('FAIL', `${title}: ${who} never won in ${list.length} tries by the careful driver`, `${lower}, or let a quicker car open earlier`);
+      if (wins('careful') === 0) cannot('a player who was always second before', by(runs, 'careful'));
+      else {
+        cannot('a player who won everything before', extra.first);
+        cannot('in the second round, a player who was always second', extra.again);
+      }
+      if (extra.plain && won(extra.plain) * 2 >= extra.plain.length) {
+        tell('FAIL', `${title}: too easy, a driver without drift and nitro won ${won(extra.plain)} of ${extra.plain.length} tries`, harder);
+      }
+    }
+    if (extra && wins('careful') === 0) return;
     if (top('careful') === 0) {
       tell('FAIL', `${title}: too hard, not even the careful driver came in the first three with ${q(car)}`, `${lower}, or let a quicker car open earlier`);
     } else if (wins('careful') === 0) {
@@ -92,14 +111,28 @@ function checkRaces(game, results, find, tell) {
     }
   });
 
+  const person = results.people && middleOf(results.people);
+  if (person && sumUp(person).stuck) {
+    const last = person.rows.slice(-STUCK);
+    const { index } = last[0];
+    const { name, level } = game.races[index];
+    const fix = level > 0 ? `lower level from ${level} to about ${Math.max(0, level - 0.2).toFixed(2)} (${at(find.at('race', name, 'level'))})` : `gentler bends or a wider road (${at(find.at('track', game.races[index].track))})`;
+    tell('FAIL', `race ${index + 1} ${q(name)}: a person who makes mistakes is stuck, ${STUCK} finishes one after the other without a star (places ${last.map(({ place }) => place).join(', ')})`,
+      `${fix}${game.rewards.help === false ? ', or take help: no out of the rewards' : ''}`);
+  }
+
   if (game.races.length > 2 && game.races.at(-1).level <= game.races[0].level) {
     const { name } = game.races.at(-1);
     tell('WARN', `the last race ${q(name)} has level ${game.races.at(-1).level}, no higher than the first`, `let level rise from race to race, as from 0.2 to 0.9 (${at(find.at('race', name, 'level'))})`);
   }
-  for (const [a, b] of pairs(game.races)) {
-    if (a.track === b.track && a.laps === b.laps && a.rivals === b.rivals && Math.abs(a.level - b.level) < 0.1) {
-      tell('WARN', `races ${q(a.name)} and ${q(b.name)} are the same race`, `another track, or other laps, rivals and level (${at(find.at('race', b.name))})`);
-    }
+  const told = new Set();
+  for (const a of game.races) {
+    const alike = game.races.filter((b) => !told.has(b) && a.track === b.track && a.laps === b.laps && a.rivals === b.rivals && Math.abs(a.level - b.level) < 0.1);
+    if (told.has(a) || alike.length < 2) continue;
+    for (const race of alike) told.add(race);
+    const names = alike.map(({ name }) => q(name));
+    const which = names.length > 4 ? `${names.slice(0, 3).join(', ')} and ${names.length - 3} more` : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
+    tell('WARN', `races ${which} are the same race`, `another track, or other laps, rivals and level (${at(find.at('race', alike[1].name))})`);
   }
 }
 
@@ -205,7 +238,10 @@ function checkCars(game, results, find, tell) {
       tell('WARN', `car ${q(car.name)} needs ${car.stars} stars but was slower (${results.solo[i]} s) than ${q(game.cars[better].name)} (${results.solo[better]} s) on race ${results.races.findIndex(({ long }) => !long) + 1}`,
         `more speed or grip, or fewer stars (${line(car, 'speed')})`);
     }
-    if (count > 1 && game.races.length > 1 && car.stars > 3 * (game.races.length - 1)) {
+    const inTime = 2 * (game.races.length - 1);
+    if (game.rewards && game.races.length > 1 && car.stars > inTime) {
+      tell('FAIL', `car ${q(car.name)} opens only after the last race for a player who comes in second, with ${car.stars} stars`, `at most ${inTime} stars (${line(car, 'stars')})`);
+    } else if (count > 1 && game.races.length > 1 && car.stars > 3 * (game.races.length - 1)) {
       tell('WARN', `car ${q(car.name)} opens only after every race is won`, `at most ${3 * (game.races.length - 1)} stars (${line(car, 'stars')})`);
     }
   });

@@ -378,9 +378,20 @@ const ONE_PLACE = ['tunnel', 'bridge', 'arches'];
 const pieceName = (piece) => `${piece.kind}${piece.side ? ` ${piece.side}` : ''} ${piece.kind === 'turn' ? piece.degrees : Math.round(piece.length)}`;
 
 const LOOP = { code: 'loop' };
+/** What most pieces of road have. */
+const USUAL = { side: '', degrees: 0, radius: 0, climb: 0, bank: 0, height: 0, spin: 'none', boosts: [], scenery: 'none' };
+
+/** The game with only what is not usual in each piece of road, for its file: that is half of the words. */
+export const shorter = (game) => ({
+  ...game,
+  tracks: game.tracks.map((track) => ({
+    ...track, pieces: track.pieces.map((piece) => Object.fromEntries(Object.entries(piece).filter(([key, value]) => (key === 'boosts' ? value.length : value !== { ...USUAL, width: track.width }[key])))),
+  })),
+});
 
 /** Builds the road of one track. `problems` says in words what is wrong with it; `faults` adds the piece, how bad it is, and LOOP when a better way back would mend it. */
-export function buildTrack(def) {
+export function buildTrack(given) {
+  const def = { ...given, pieces: given.pieces.map((piece) => ({ ...USUAL, width: given.width, ...piece })) };
   const faults = [];
   const fault = (piece, text, level = 'error', more = {}) => faults.push({ piece, level, text, ...more });
   const { loop, pieces } = def;

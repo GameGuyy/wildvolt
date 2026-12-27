@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { compile } from '../rules/lang.mjs';
 import { randomFrom, sin, cos, atan2 } from '../../../core/maths.mjs';
 import { KMH, createRace, stepRace } from '../rules/sim.mjs';
-import { buildTrack, frameAt, newFrame, offFork, ontoFork, rampHeight } from '../rules/track.mjs';
+import { buildTrack, frameAt, newFrame, offFork, ontoFork, rampHeight, shorter } from '../rules/track.mjs';
 import { game } from './sample.mjs';
 
 const tracks = game.tracks.map(buildTrack);
@@ -303,4 +303,12 @@ test('random tracks never give a number that is not one, and never take long', (
     if (track.faults.every((fault) => fault.level !== 'error')) good++;
   }
   assert.ok(good >= 5 && good < 20, `${good} of 20 can be driven`);
+});
+
+test('the game file leaves out what is usual in a piece of road, and the road is the same', () => {
+  const short = shorter(game);
+  assert.ok(JSON.stringify(short.tracks).length < JSON.stringify(game.tracks).length * 0.6);
+  const sent = JSON.parse(JSON.stringify(short));
+  game.tracks.forEach((track, i) => assert.deepEqual(buildTrack(sent.tracks[i]), buildTrack(track), track.name));
+  assert.deepEqual({ ...sent, tracks: 0 }, { ...JSON.parse(JSON.stringify(game)), tracks: 0 });
 });

@@ -1,0 +1,25 @@
+// Friendly all-rounder
+car "Puddle Jumper" {
+  body: coupe, paint: #ffb81c, trim: #17181d, stripe: #1b1c22, spoiler: none, height: normal
+  speed: 290, pull: 0.55, grip: 0.6, drift: 0.55, nitro: 0.5, stars: 0
+}
+// Quick launch, glued to bends, low top speed
+car "Kingfisher" {
+  body: rally, paint: #0fa3b8, trim: #10222c, stripe: #ff7a2f, spoiler: wing, height: high
+  speed: 300, pull: 0.82, grip: 0.82, drift: 0.62, nitro: 0.45, stars: 3
+}
+// Wild drifter
+car "Thunderhead" {
+  body: muscle, paint: #d8283a, trim: #17181d, stripe: #f7f0e0, spoiler: lip, height: normal
+  speed: 318, pull: 0.7, grip: 0.42, drift: 0.96, nitro: 0.62, stars: 7
+}
+// Light wedge with a huge nitro burst
+car "Night Heron" {
+  body: wedge, paint: #6a35d9, trim: #120f20, stripe: #38f0d0, spoiler: tall, height: low
+  speed: 324, pull: 0.92, grip: 0.64, drift: 0.7, nitro: 0.85, stars: 11
+}
+// The dream car
+car "Cloudburst" {
+  body: hyper, paint: #e9eef5, trim: #0e1016, stripe: #ff2e88, spoiler: wing, height: low
+  speed: 352, pull: 0.86, grip: 0.8, drift: 0.66, nitro: 0.9, stars: 15
+}

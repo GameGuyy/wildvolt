@@ -9,11 +9,15 @@ import { describeFiles, keepForUndo, lineCount, readSource, undoWrite, writeSour
 import guide from './guide.md';
 import { projectIn, withProject } from './carry.mjs';
 import { isPlainName, readFiles, whyNot } from './files.mjs';
+import { NotYet, openKept } from './keep.mjs';
 import { findBrowser, findPython, freeSpace, hasProject, howToRun, makeShell } from './shell.mjs';
 import { COMING, readyKinds, sectionFor, sections } from './sections.mjs';
 
 /** Set by the build. */
 const VERSION = process.env.WILDVOLT_VERSION;
+/** What was tested and worked out is true for this very program: its rules may change while the version stays. */
+let stamp;
+const thisKit = () => (stamp ??= createHash('sha256').update(readFileSync(new URL(import.meta.url))).digest('hex').slice(0, 16));
 const SELF = howToRun(process.argv[1] ?? '');
 const NEW_EXAMPLE = `new "${sections[0].words.name}" --kind ${readyKinds[0]}`;
 const { project, need, common, ship, run } = makeShell(SELF, NEW_EXAMPLE);
@@ -68,10 +72,31 @@ function once(problems) {
   return [...first.values()].map(({ more, ...problem }) => ({ ...problem, text: problem.text + (more ? ` (and on ${more} more line${more > 1 ? 's' : ''})` : '') }));
 }
 
-/** The project's files compiled together. */
-function compiled(dir, section) {
+/** Makes sure of the folder for results, and puts a file in it. */
+const keepIn = (dir, name, text) => plainly(`keep the test results in ${dir}`, () => {
+  mkdirSync(join(dir, 'play'), { recursive: true });
+  replaceFiles([join(dir, 'play', name)], text);
+});
+
+/**
+ * The project's files compiled together. `whole`: with all that takes a section long to work out, which is kept; without it
+ * a game may miss that. Gives only { later } when the time was not enough, with how far it is: the next command goes on from there.
+ */
+function compiled(dir, section, whole = false) {
   const files = readFiles(dir);
-  const { game, problems } = section.compile(files);
+  const kept = whole ? openKept({
+    version: thisKit(), every: KEEP_EVERY, until: TEST_UNTIL,
+    read: () => readFileSync(join(dir, 'play', 'worked-out.json'), 'utf8'), write: (text) => keepIn(dir, 'worked-out.json', text),
+  }) : null;
+  let made;
+  try {
+    made = section.compile(files, { kept });
+  } catch (error) {
+    if (error instanceof NotYet) return { later: error.message };
+    throw error;
+  }
+  kept?.close();
+  const { game, problems } = made;
   return {
     files, game,
     errors: once(problems.filter(({ level }) => level === 'error')).map((problem) => asLine('FAIL', problem)),
@@ -81,14 +106,14 @@ function compiled(dir, section) {
 }
 
 function wholeGame(dir, section, doing) {
-  const made = compiled(dir, section);
-  if (!made.game) {
+  const made = compiled(dir, section, true);
+  if (!made.game && !made.later) {
     throw several([`Not ${doing}: the files do not make a whole game yet.`, ...shorten(made.errors), `Fix this in your own copy of the file, then: ${SELF} write <file>`]);
   }
   return made;
 }
 
-const hashOf = (section, files) => createHash('sha256').update(JSON.stringify([VERSION, section.kind, files])).digest('hex');
+const hashOf = (section, files) => createHash('sha256').update(JSON.stringify([thisKit(), section.kind, files])).digest('hex');
 const resultsPath = (dir) => join(dir, 'play', 'results.json');
 
 /** What was tested before of exactly these files, or null. */
@@ -102,16 +127,14 @@ function testedBefore(dir, hash) {
 }
 
 /** Tests the game, going on from where an earlier command had to stop. `now` says whether anything was left to test. */
-function tested(dir, section, { files, game, warnings }) {
+function tested(dir, section, { files, game, warnings, later }) {
+  if (later) return { findings: null };
   const hash = hashOf(section, files);
   let results = testedBefore(dir, hash);
   const now = !results?.done;
   while (!results?.done) {
     results = section.test(game, results, Math.min(TEST_UNTIL, Date.now() + KEEP_EVERY));
-    plainly(`keep the test results in ${dir}`, () => {
-      mkdirSync(join(dir, 'play'), { recursive: true });
-      replaceFiles([resultsPath(dir)], JSON.stringify({ hash, results }));
-    });
+    keepIn(dir, 'results.json', JSON.stringify({ hash, results }));
     if (Date.now() > TEST_UNTIL) break;
   }
   if (!results.done) return { results, now, findings: null };
@@ -131,7 +154,7 @@ async function draw(dir, jobs, say) {
   }
   for (const [i, { name, key, draw: make }] of jobs.entries()) {
     const path = join(dir, 'play', `${name}.png`);
-    const hash = createHash('sha256').update(JSON.stringify([VERSION, key])).digest('hex');
+    const hash = createHash('sha256').update(JSON.stringify([thisKit(), key])).digest('hex');
     if (kept[name]?.hash === hash && existsSync(path)) {
       await say(`PICTURE ${path} (not changed: ${kept[name].about})`);
       continue;
@@ -295,6 +318,11 @@ const COMMANDS = {
     const section = sectionOf(project(dir));
     await say('Reading the game and playing it. This takes up to a minute.');
     const made = wholeGame(dir, section, 'played');
+    const goOn = `Go on with the rest by running the same command again: ${SELF} play`;
+    if (made.later) {
+      await say(`Not finished yet: the kit is still working out ${made.later}. What is done is kept.\n${goOn}`);
+      return;
+    }
     const { game, files } = made;
     const parts = section.parts(game);
     const wanted = args.join(' ');
@@ -310,7 +338,7 @@ const COMMANDS = {
     const { results, findings, notes, screens, now } = tested(dir, section, made);
     if (!findings) {
       await say(`Not finished yet: ${section.sofar(game, results)}. These results are kept.`);
-      await say(`Go on with the rest by running the same command again: ${SELF} play`);
+      await say(goOn);
       return;
     }
     if (!part) {

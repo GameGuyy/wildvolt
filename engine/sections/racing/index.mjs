@@ -5,8 +5,10 @@ import { judge } from './kit/checks.mjs';
 import guide from './guide.md';
 import looks from './looks.md';
 import { MOST_MAPS, carSheet, drivingSheet, mapSheet } from './kit/pictures.mjs';
-import { LONGEST, STYLES, middle, playtest, starsFor } from './kit/playtest.mjs';
+import { LONGEST, STYLES, middle, playtest } from './kit/playtest.mjs';
 import { judgeScreens, screenPictures } from './kit/screens.mjs';
+import { tables } from './kit/tables.mjs';
+import { starsFor } from './rules/plan.mjs';
 import { compileAll, makeFinder, mistakesIn } from './kit/source.mjs';
 import { starter } from './kit/starter.mjs';
 import { aboutStyle } from './kit/style.mjs';
@@ -21,14 +23,16 @@ function partsOf(game) {
   return [
     ...Object.values(game.looks).map(bare('look')), ...game.cars.map(bare('car')),
     ...game.tracks.map(({ name, look, ...road }) => `track ${JSON.stringify(road)}`),
-    ...game.races.map(({ name, track, ...rest }) => `race ${JSON.stringify(rest)}`),
+    // Not what the kit works out: that changes with any car.
+    ...game.races.map(({ name, track, share, pace, gear, goals, ...rest }) => `race ${JSON.stringify(rest)}`),
   ];
 }
 
 function tell(game, results) {
   const races = results.races.reduce((sum, { runs }) => sum + runs.length, 0);
+  const more = results.races.reduce((sum, { extra = {} }) => sum + Object.values(extra).reduce((all, list) => all + list.length, 0), 0);
   const lines = [
-    `Really raced: ${races} races with the rules and physics of the finished game. ${count(game.races.length, 'race')}, each ${count(results.rounds, 'time')} by 3 test drivers:`,
+    `Really raced: ${races} races with the rules and physics of the finished game. ${count(game.races.length, 'race')}, each ${count(results.rounds, 'time')} by 3 test drivers${more ? `, and ${more} more for the tables of coins below` : ''}:`,
     'careful stands for a good player, average for most people, hurried for a beginner who goes too fast.',
     ...(results.rounds === 1 ? ['This game is so large that each driver drove each race only once: a win or a loss may be luck.'] : []),
   ];
@@ -53,6 +57,7 @@ function tell(game, results) {
   lines.push(`The average driver ends with about ${stars} of ${game.races.length * starsFor(1)} stars.`);
   const raced = results.races.findIndex(({ runs }) => runs.length);
   if (raced >= 0) lines.push(`Race ${raced + 1} by the careful driver in each car: ${game.cars.map(({ name }, i) => `${q(name)} ${results.solo[i]} s`).join(', ')}.`);
+  if (game.rewards) lines.push(...tables(game, results));
   return lines;
 }
 
@@ -101,7 +106,7 @@ function pictures(game, results, files, part) {
 
 export default {
   kind: 'racing',
-  about: '3D arcade racing: cars, ramps, drifts, nitro, shortcuts, knockouts, rivals, stars and a garage',
+  about: '3D arcade racing: cars, ramps, drifts, nitro, shortcuts, knockouts, rivals, coins, upgrades, goals, stars and a garage',
   guide,
   pages: { looks },
   words: { name: 'Neon Coast', file: 'tracks.wv', topic: 'ramps', tested: 'The races are done now', part: 'one track' },
@@ -114,7 +119,7 @@ export default {
   ].join(', '),
   plain(game, title) {
     const parts = partsOf(game);
-    const old = new Set(partsOf(compile(starter(title)).game));
+    const old = new Set(partsOf(compile(starter(title), { kept: null }).game));
     return { same: parts.filter((part) => old.has(part)).length, all: parts.length };
   },
   test: playtest,

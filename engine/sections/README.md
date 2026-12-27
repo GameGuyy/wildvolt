@@ -43,7 +43,7 @@ The commands know nothing else about a kind.
 | `starter(title, wish)` | `{ name, text }[]`: a small plain game that works. `wish` is what the person said, which may choose its style |
 | `aboutStyle(wish)` | One line for the reply of `new`: which style that was, and how to change it. `''` for a section without styles |
 | `mistakes({ name, text })` | `{ line, text }[]`: what is wrong inside one file, whatever the others hold |
-| `compile(files)` | `{ game, problems }`: see The language. `game` is null when a problem is an error, and must have a `title` |
+| `compile(files, { kept })` | `{ game, problems }`: see The language. `kept` remembers what takes long to work out between commands: `get(key)` and `set(key, value)`, and `far(text)` for how far it is, see `core/kit/keep.mjs`; let what `set` throws pass. It is null for `write`, which needs a quick answer: then leave that part out. `game` is null when a problem is an error, and must have a `title` |
 | `describe(game)` | Its parts in a few words |
 | `plain(game, title)` | `{ same, all }`: how many of its parts are still the starter's |
 | `test(game, before, until)` | The playtest. Gives results that JSON can hold, with `done`. It stops soon after `until` (as `Date.now()` gives it) and goes on from `before` the next time, but always gets a step further. The same game always gives the same results |
