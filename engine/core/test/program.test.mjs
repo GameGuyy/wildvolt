@@ -130,6 +130,23 @@ describe('a section', () => {
     assert.match(kit(cwd, ['ship', '--keep-warnings']).out, /Not shipped: 2 open[\s\S]*FAIL lines must be fixed/);
   });
 
+  test('provides exactly what README.md lists, and so does every other section', async () => {
+    const readme = lf('sections/README.md');
+    const listed = (title) => [...readme.split(title)[1].split('\n\n').find((part) => part.startsWith('|')).matchAll(/^\| (`.*?) \|/gm)]
+      .flatMap(([, names]) => [...names.matchAll(/`(\w+)/g)].map(([, name]) => name)).sort();
+    const kinds = readdirSync(join(ENGINE, 'sections'), { withFileTypes: true }).filter((entry) => entry.isDirectory()).map(({ name }) => name);
+    assert.ok(kinds.includes('example'));
+    for (const kind of kinds) {
+      const { default: section } = await import(pathToFileURL(join(ENGINE, 'dist', `${kind}.section.mjs`)).href);
+      assert.equal(section.kind, kind);
+      assert.deepEqual(Object.keys(section).sort(), listed('## The object in `index.mjs`'), kind);
+      assert.deepEqual(Object.keys(section.words).sort(), ['file', 'name', 'part', 'tested', 'topic']);
+      // The parts of `play` stand in main.js two spaces in, up to the line that ends them.
+      const [play] = lf(`sections/${kind}/page/main.js`).split('sound, menu }, {\n')[1].split('\n});');
+      assert.deepEqual([...play.matchAll(/^ {2}(?:async )?(\w+)/gm)].map(([, name]) => name).sort(), listed('`play` is what the section does:'), kind);
+    }
+  });
+
   test('that is only an example is not in the real kit', () => {
     const real = readZip(readFileSync(join(ENGINE, 'dist', 'wildvolt.zip')));
     assert.deepEqual([...real.keys()].filter((name) => /example/.test(name)), []);

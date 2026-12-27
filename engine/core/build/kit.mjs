@@ -62,7 +62,7 @@ export async function buildKit({ dist = DIST, list = path('sections/index.mjs') 
   await writeFile(new URL('package.json', stage), `${JSON.stringify({
     name: 'wildvolt',
     version,
-    description: 'Write, really playtest and ship a small 3D game as one web file. Racing is ready.',
+    description: 'Write, really playtest and ship a small 3D game as one web file.',
     license: 'MIT',
     private: true,
     type: 'module',

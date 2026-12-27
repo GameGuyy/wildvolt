@@ -1,6 +1,6 @@
 // Writes the game's own music from its mood, tempo and key, and records it
-// once as loops that stay in step: the beat, the tune, and a part for nitro
-// and the last lap.
+// once as loops that stay in step: the beat, the tune, and a part for
+// the best moments.
 
 import { hashText, random } from './gl.js';
 
