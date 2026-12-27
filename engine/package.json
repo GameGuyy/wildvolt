@@ -7,7 +7,7 @@
   "scripts": {
     "build": "node build.mjs",
     "kit": "node build.mjs --kit",
-    "test": "npm run kit && node --test test/*.test.mjs core/test/*.test.mjs sections/*/test/*.test.mjs",
+    "test": "npm run kit && node --test core/test/*.test.mjs sections/*/test/*.test.mjs",
     "test:browser": "npm run build && node --test sections/*/test/browser.mjs"
   },
   "devDependencies": {

@@ -499,6 +499,16 @@ describe('the program', () => {
     assert.equal(r.out, 'Wildvolt needs Node 18 or later; this is Node 16.20.0.\n');
   });
 
+  test('SKILL.md can be installed: name, description and length', () => {
+    const [, head, body] = lf('core/kit/SKILL.md').match(/^---\n([\s\S]*?)\n---\n([\s\S]*)$/);
+    assert.match(head, /^name: wildvolt$/m);
+    const description = head.match(/^description: (.*)$/m)[1];
+    assert.ok(description.length < 1024, `${description.length}`);
+    assert.doesNotMatch(description, /[<>]|: /); // plain YAML text without quotes
+    assert.ok(body.split('\n').length < 200);
+    assert.match(body, /new chat has no memory/);
+  });
+
   test('all installs run the same program', () => {
     const program = readFileSync(BUILT);
     assert.ok(program.toString('utf8', 0, 20).startsWith('#!/usr/bin/env node\n'));

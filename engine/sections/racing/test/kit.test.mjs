@@ -7,19 +7,18 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSyn
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { readZip, writeZip } from '../core/kit/zip.mjs';
-import { projectIn } from '../core/kit/carry.mjs';
-import { judge } from '../sections/racing/kit/checks.mjs';
-import { playtest } from '../sections/racing/kit/playtest.mjs';
-import { piecesOf } from '../sections/racing/kit/road.mjs';
-import { compileAll, makeFinder, mistakesIn } from '../sections/racing/kit/source.mjs';
-import { starter } from '../sections/racing/kit/starter.mjs';
+import { readZip, writeZip } from '../../../core/kit/zip.mjs';
+import { projectIn } from '../../../core/kit/carry.mjs';
+import { judge } from '../kit/checks.mjs';
+import { playtest } from '../kit/playtest.mjs';
+import { piecesOf } from '../kit/road.mjs';
+import { compileAll, makeFinder, mistakesIn } from '../kit/source.mjs';
+import { starter } from '../kit/starter.mjs';
 
-const ROOT = fileURLToPath(new URL('../', import.meta.url));
-const OFFLINE = new URL('../core/test/offline.mjs', import.meta.url).href;
+const ROOT = fileURLToPath(new URL('../../../', import.meta.url));
+const OFFLINE = new URL('../../../core/test/offline.mjs', import.meta.url).href;
 const lf = (path) => readFileSync(join(ROOT, path), 'utf8').replace(/\r\n/g, '\n');
 const GUIDE = lf('sections/racing/guide.md');
-const SKILL = lf('core/kit/SKILL.md');
 /** No command may come near the limit of a chat app. */
 const SLOWEST = 45_000;
 
@@ -131,16 +130,6 @@ describe('texts', () => {
     for (const word of ['wedge', 'coupe', 'muscle', 'rally', 'hyper', 'buggy', 'palms', 'pines', 'towers', 'neon', 'rocks', 'stands', 'cranes', 'arches', 'tunnel', 'bridge', 'fields', 'driving', 'fierce', 'dust', 'fork', 'ramp', 'bank', 'climb', 'spoiler', 'stripe', 'tempo', 'start_car']) {
       assert.match(GUIDE, new RegExp(`\\b${word}\\b`));
     }
-  });
-
-  test('SKILL.md can be installed: name, description and length', () => {
-    const [, head, body] = SKILL.match(/^---\n([\s\S]*?)\n---\n([\s\S]*)$/);
-    assert.match(head, /^name: wildvolt$/m);
-    const description = head.match(/^description: (.*)$/m)[1];
-    assert.ok(description.length < 1024, `${description.length}`);
-    assert.doesNotMatch(description, /[<>]|: /); // plain YAML text without quotes
-    assert.ok(body.split('\n').length < 200);
-    assert.match(body, /new chat has no memory/);
   });
 
   test('the zip holds one folder with the skill, the program and the guide', () => {

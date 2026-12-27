@@ -2,4 +2,3 @@ node_modules/
 dist/
 *.volt
 *.volt.zip
-board.generated.mjs
