@@ -14,7 +14,9 @@ export class Sound {
   constructor(game, settings, noises = {}) {
     this.game = game;
     this.settings = settings;
-    this.loud = game.music?.volume || 1; // at 0 it starts turned off, and a player who turns it on hears it as usual
+    // At 0 it starts turned off, and a player who turns it on hears it as usual.
+    this.loud = game.music?.volume || 1;
+    this.heard = game.sound?.volume || 1;
     this.make = { ...NOISES, ...TAPS[game.style?.taps], ...noises };
     this.audio = null;
     this.noises = {}; // name: plain numbers until there is something to play them on
@@ -57,7 +59,7 @@ export class Sound {
       last.ratio.value = 5;
       last.connect(audio.destination);
       this.effects = audio.createGain();
-      this.effects.gain.value = this.settings.sound ? 1 : 0;
+      this.effects.gain.value = this.settings.sound ? this.heard : 0;
       this.effects.connect(last);
       this.tunes = audio.createGain();
       this.tunes.gain.value = 0;
@@ -175,7 +177,7 @@ export class Sound {
   /** After the player changed a setting. */
   apply() {
     if (!this.audio) return;
-    this.effects.gain.setTargetAtTime(this.settings.sound ? 1 : 0, this.audio.currentTime, 0.03);
+    this.effects.gain.setTargetAtTime(this.settings.sound ? this.heard : 0, this.audio.currentTime, 0.03);
     this.setMusic(this.mode);
   }
 }

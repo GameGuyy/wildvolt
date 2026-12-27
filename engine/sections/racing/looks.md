@@ -48,6 +48,7 @@ Do what is asked, only that, and at once. Say in one short line what you changed
 | speed in mph | `words { speed_unit: "mph" }`: the numbers change with it |
 | made by Raj on the start | `words { made_by: "Made by Raj" }` |
 | music off for everyone | `volume: 0` in the `music` block of `game.wv`; quieter is 0.4 |
+| engine sound too loud | `sound { volume: 0.4 }`: the engines and all other sounds. At 0 they start off, until a player turns them on |
 | put it in spanish | every word of the list below in a `words` block, such as `words { race: "Correr", settings: "Ajustes" }` |
 | no map | `screen playing { map: off }` |
 | speed at the top | `screen playing { speed: top }` |

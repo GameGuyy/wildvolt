@@ -51,6 +51,8 @@ export const MUSIC = {
   key: word(NOTES.flatMap((n) => [`${n}_major`, `${n}_minor`]), 'd_minor'),
   volume: dial(0, 1, 1),
 };
+/** How loud the short sounds and loops of a game are: all but its music. */
+export const SOUND = { volume: dial(0, 1, 1) };
 
 // ---- Words ----
 

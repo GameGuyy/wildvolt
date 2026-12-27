@@ -182,25 +182,51 @@ test('the line to another phone carries the Tune card, and old lines and saves s
   const progress = emptyProgress(sample);
   const back = (tune) => fromLine(toLine({ ...progress, settings: { ...progress.settings, tune } }, 'g'), 'g', sample).settings;
   for (const tune of [{}, { steer: 'buttons' }, { steer: 'tilt', size: 'S' }, { see: 4, distance: 4, shake: 4, accent: ACCENTS.length, size: 'L', left: true, steer: 'drag', turn: 4 }]) assert.deepEqual(back(tune).tune, tune);
+  const most = { ...progress.settings, calm: true, chosen: { sound: true, music: true }, tune: back({ accent: ACCENTS.length, turn: 4, shake: 4, distance: 4, see: 4, left: true, size: 'L', steer: 'tilt' }).tune };
+  assert.deepEqual(fromLine(toLine({ ...progress, settings: most }, 'g'), 'g', sample).settings, most, 'five signs are enough');
   // What was chosen before there was a card: 7 + 16 is dragging with sound, music and vibration.
   assert.deepEqual(fromLine(sealLine(['1', '0', (23).toString(36), '0'], 'g'), 'g', sample).settings.tune, { steer: 'drag' });
   assert.deepEqual(clean({ settings: { steering: 'tilt' } }, sample).settings.tune, { steer: 'tilt' });
   assert.deepEqual(clean({ settings: { steering: 'buttons' } }, sample).settings.tune, {}, 'the usual way was never chosen');
 });
 
-test('a game may start without music, until the player turns it on, and a new file with other music counts', () => {
-  const loud = (volume) => compile(files.map(({ name, text }) => ({ name, text: text.replace('music { ', `music { volume: ${volume}, `) }))).game;
-  const silent = loud(0);
-  assert.deepEqual([emptyProgress(sample).settings.music, emptyProgress(silent).settings.music], [true, false]);
-  const again = (settings, game) => clean(JSON.parse(JSON.stringify({ settings })), game).settings.music;
-  // Kept from when the game had music, and from before `wanted` was kept.
-  assert.equal(again(emptyProgress(sample).settings, silent), false);
-  assert.equal(again({ music: true }, silent), false);
-  assert.equal(again({ music: false }, sample), false);
-  assert.equal(again(emptyProgress(silent).settings, sample), true);
-  assert.equal(again({ ...emptyProgress(silent).settings, music: true, wanted: true }, silent), true);
-  const sound = (game) => new Sound(game, {}).loud;
-  assert.deepEqual([sound(sample), sound(silent), sound(loud(0.4))], [1, 1, 0.4]);
+/** The sample with its music and its sounds this loud. */
+const loud = (music, sound) => compile([...files.map(({ name, text }) => ({ name, text: text.replace('music { ', `music { volume: ${music}, `) })), { name: 'mine.wv', text: `sound { volume: ${sound} }` }]).game;
+
+for (const key of ['music', 'sound']) {
+  test(`a game may start without ${key}, until the player turns it on, and a new file with another volume counts`, () => {
+    const silent = key === 'music' ? loud(0, 1) : loud(1, 0);
+    const fresh = (game) => emptyProgress(game).settings;
+    assert.deepEqual([fresh(sample)[key], fresh(silent)[key], fresh(silent)[key === 'music' ? 'sound' : 'music']], [true, false, true]);
+    const chose = (game, on) => ({ ...fresh(game), [key]: on, chosen: { [key]: on } });
+    for (const again of [
+      (settings, game) => clean(JSON.parse(JSON.stringify({ settings })), game).settings[key],
+      // The line to another phone, where the game may be a later version of the file.
+      (settings, game) => fromLine(toLine({ ...emptyProgress(sample), settings }, 'g'), 'g', game).settings[key],
+    ]) {
+      assert.deepEqual([again(fresh(sample), silent), again(fresh(silent), sample)], [false, true], 'nothing was chosen');
+      assert.deepEqual([again(chose(silent, true), silent), again(chose(sample, false), sample), again(chose(silent, false), sample)], [true, false, false]);
+    }
+    // What is chosen goes on to a third phone.
+    const once = fromLine(toLine({ ...emptyProgress(silent), settings: chose(silent, true) }, 'g'), 'g', silent);
+    assert.equal(fromLine(toLine(once, 'g'), 'g', silent).settings[key], true);
+    // Kept, or sent, before the page remembered who chose.
+    assert.deepEqual([clean({ settings: { [key]: true } }, silent).settings[key], clean({ settings: { [key]: false } }, sample).settings[key]], [false, false]);
+    assert.equal(fromLine(sealLine(['1', '0', (7 - (key === 'music' ? 2 : 1)).toString(36), '0'], 'g'), 'g', sample).settings[key], false);
+  });
+}
+
+test('music and sounds are as loud as the game says, and as usual for a player who turns them on', () => {
+  const both = (game) => { const { loud: music, heard } = new Sound(game, {}); return [music, heard]; };
+  assert.deepEqual([both(sample), both(loud(0, 0)), both(loud(0.4, 0.3))], [[1, 1], [1, 1], [0.4, 0.3]]);
+  const sound = new Sound(loud(1, 0.3), { sound: true });
+  const set = [];
+  sound.audio = { currentTime: 0 };
+  sound.effects = { gain: { setTargetAtTime: (value) => set.push(value) } };
+  sound.apply();
+  sound.settings.sound = false;
+  sound.apply();
+  assert.deepEqual(set, [0.3, 0]);
 });
 
 test('each row of the card steps through what there is', () => {

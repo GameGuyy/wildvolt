@@ -47,6 +47,8 @@ export function cleanTune(data, steers = []) {
 
 /** All of it but the steering as one whole number, for the line that goes to another phone; and back. */
 const PACKED = ['size', 'left', 'see', 'distance', 'shake', 'accent', 'turn'].map((key) => [key, key === 'accent' ? CHOICES.accent.slice(1) : key === 'see' ? EACH : CHOICES[key]]);
+/** One more than the largest of these numbers. */
+export const TUNES = PACKED.reduce((all, [, list]) => all * (list.length + 1), 1);
 export const packTune = (tune) => PACKED.reduceRight((sum, [key, all]) => sum * (all.length + 1) + all.indexOf(tune[key]) + 1, 0);
 export function unpackTune(number) {
   const tune = {};

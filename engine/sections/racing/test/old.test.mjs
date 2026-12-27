@@ -10,9 +10,9 @@ const before = expected();
 const now = repliesOf(section);
 
 test('an old project compiles to the same game, and what is new in it is all as usual', () => {
-  const { style, screens, words, controls, feel, ...rest } = now.game;
+  const { style, screens, words, controls, feel, sound, ...rest } = now.game;
   const { volume, ...music } = rest.music;
-  assert.equal(volume, 1);
+  assert.deepEqual([volume, sound], [1, { volume: 1 }]);
   assert.deepEqual({ ...rest, music }, before.game);
   assert.equal(style.base, 'street');
   assert.ok(Object.values(screens).every(({ places }) => !Object.keys(places).length));

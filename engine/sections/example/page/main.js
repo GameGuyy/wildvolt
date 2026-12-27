@@ -66,7 +66,7 @@ const app = {
   line: () => sealLine([progress.opens.toString(36), packSettings(progress.settings).toString(36), progress.won.join('_') || '0'], gameId),
   /** Takes progress from another phone. False when the line is wrong. */
   takeLine(line) {
-    const parts = openLine(line, gameId, '([0-9a-z]{1,6})-([0-9a-z]{1,4})-([0-9a-z_]{1,2000})');
+    const parts = openLine(line, gameId, '([0-9a-z]{1,6})-([0-9a-z]{1,5})-([0-9a-z_]{1,2000})');
     if (!parts) return false;
     const found = clean({ opens: 0, won: parts[2].split('_'), settings: unpackSettings(parseInt(parts[1], 36)) }, game);
     progress.won = [...new Set([...progress.won, ...found.won])];

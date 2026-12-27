@@ -49,7 +49,7 @@ export function buildersOf(game, longest, have = { stars: Math.min(7, game.races
       ? { place: 5, seconds: 108.95, stars: 0, race: game.races[race].name, news: [words.new_best], hasNext: true, podium: [...[1, 2, 3].map((place) => ({ place, name: game.cars[car].name })), { place: 5, me: true }] }
       : { place: 1, seconds: 78.95, stars: 3, race: game.races[race].name, news: [words.new_best], hasNext: true, podium: [{ me: true, place: 1 }, { name: rival, place: 2 }, { place: 3, name: game.cars[Math.min(1, game.cars.length - 1)].name }] }),
     settings: (about) => settingsScreen(about, { rows: [
-      { key: 'sound', text: words.sound, on: true }, { key: 'music', text: words.music, on: true }, { key: 'vibration', text: words.vibration, on: true }, { key: 'calm', text: words.less_movement, on: false },
+      { key: 'sound', text: words.sound, on: game.sound.volume > 0 }, { key: 'music', text: words.music, on: game.music.volume > 0 }, { key: 'vibration', text: words.vibration, on: true }, { key: 'calm', text: words.less_movement, on: false },
     ] }),
   };
 }

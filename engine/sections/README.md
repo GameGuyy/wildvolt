@@ -65,7 +65,7 @@ A section lists its blocks as `{ type: { key: rule } }`, with the rules `number`
 ready rules for what the core's sky and composer read. `compileWith(files, Reader, language, assemble, how)` reads the files, reports what is
 wrong with every line, and calls `assemble(blocks, reportIn, fine)` to make the game; `namedBlocks`, `onlyBlock`, `named` and `fill` do most of that.
 
-- Every section also has the blocks `words`, `feel` and, when parts are held while playing, `controls`: spread `ownFields(OURS)` into its fields and
+- Every section also has the blocks `words`, `feel`, `sound` (the volume of all but the music) and, when parts are held while playing, `controls`: spread `ownFields(OURS)` into its fields and
   `ownOf(blocks, OURS, reportIn)` into its game, and put `OWN` among the nameless blocks (`core/ui/words.mjs`). `OURS` is `{ texts, feels, steers }`:
   every word that a player reads as `key: ['Usual', most letters]`, beside those in `core/ui/texts.mjs`; the words of `feel` that the game obeys; and the ways
   to steer, the usual one first. The page then takes every word from `game.words`. Longest words are tried on every screen by the tests.

@@ -1,6 +1,6 @@
-// The blocks of the game language that make a game somebody's own: `words`, `controls` and `feel` for every section,
+// The blocks of the game language that make a game somebody's own: `words`, `controls`, `feel` and `sound` for every section,
 // `style` and `screen playing` for those that have styles.
-import { dial, fillOrUsual, onlyBlock, place, quote, suggest, text, word, yesNo } from '../lang.mjs';
+import { SOUND, dial, fillOrUsual, onlyBlock, place, quote, suggest, text, word, yesNo } from '../lang.mjs';
 import { styleFields, styleNotes, wholeStyle } from './style.mjs';
 import { TEXTS } from './texts.mjs';
 import { MIDDLE, usualFeel } from './tune.mjs';
@@ -18,6 +18,7 @@ const controlFields = (steers) => ({
 export const ownFields = ({ texts, feels, steers }) => ({
   ...(steers ? { controls: controlFields(steers) } : {}),
   feel: Object.fromEntries(feels.map((key) => [key, dial(0, 1, usualFeel(key))])),
+  sound: SOUND,
   words: wordFields({ ...TEXTS, ...texts }),
 });
 /** What is put in while the game runs is needed; the name of another word, as in {nitro}, is not. */
@@ -26,13 +27,13 @@ const wordFields = (all) => Object.fromEntries(Object.entries(all).map(([key, of
   return [key, { ...rule, needs: rule.holes.filter((hole) => !Object.hasOwn(all, hole.slice(1, -1))) }];
 }));
 /** Their names: a game has one of each, and it needs no name of its own. */
-export const OWN = ['words', 'controls', 'feel'];
+export const OWN = ['words', 'controls', 'feel', 'sound'];
 
-/** { words, controls, feel } of a game, with every value filled in. */
+/** { words, controls, feel, sound } of a game, with every value filled in. */
 export function ownOf(blocks, own, reportIn) {
   const fields = ownFields(own);
   const read = (type) => { const block = onlyBlock(blocks, type, reportIn); return fillOrUsual(block, fields[type], () => {}); };
-  return { words: joined(read('words')), feel: read('feel'), ...(own.steers ? { controls: buttonsIn(read('controls')) } : {}) };
+  return { words: joined(read('words')), feel: read('feel'), sound: read('sound'), ...(own.steers ? { controls: buttonsIn(read('controls')) } : {}) };
 }
 
 const buttonsIn = (read) => ({ ...read, buttons: BUTTONS[read.buttons] });
