@@ -42,10 +42,11 @@ export function atan2(y, x) {
 
 /** A source of random numbers from 0 to 1. The same seed always gives the same ones. */
 export function randomFrom(seed) {
-  let state = (seed ^ 0x9e3779b9) >>> 0;
+  // A typed cell, so that counting on makes no new number objects in the middle of a race.
+  const state = Uint32Array.of(seed ^ 0x9e3779b9);
   return () => {
-    state = (state + 0x6d2b79f5) >>> 0;
-    let t = Math.imul(state ^ (state >>> 15), state | 1);
+    state[0] += 0x6d2b79f5;
+    let t = Math.imul(state[0] ^ (state[0] >>> 15), state[0] | 1);
     t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };

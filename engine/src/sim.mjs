@@ -1,0 +1,747 @@
+// The race itself, in fixed steps of 1/60 s. The phone and the test drivers in the chat run this same file.
+//
+// A car lives on the road, not in the world: `s` metres along it, `x` metres right of its middle, and `yaw`, the angle
+// between where it is going and where the road goes. So a car can never leave the road, and help from the
+// road is one line. A step makes no new objects, because slow phones stutter when they clean up.
+import { drive, newMind } from './drivers.mjs';
+import { DT, FOLLOW, STEER_SPEED, turn } from './handling.mjs';
+import { TURN, clamp, cos, ease, randomFrom, sin, towards } from './maths.mjs';
+import {
+  BOOST_LENGTH, BOOST_WIDTH, buildTrack, frameAt, newFrame, offFork, ontoFork, rampAt, rampHeight, rampSlope, valueAt,
+} from './track.mjs';
+
+/** The dial shows metres a second times this. An arcade scale: 310 on the dial is 56 real metres each second. */
+export const KMH = 5.5;
+export const CAR_WIDTH = 2;
+export const CAR_LENGTH = 4.4;
+/** Metres from the ground to the middle of a car. */
+const MIDDLE = 0.6;
+
+const COUNTDOWN = 180;
+const LAST_EVENTS = 64;
+
+// Speed
+const BRAKE = 27;
+const CREEP = 7; // the brake never quite stops the car
+const HILL = 6;
+
+// Drift
+const DRIFT_FROM = 17;
+const DRIFT_TOP = 0.93;
+const DRIFT_REST = 0.16; // seconds without brake and steering that end it
+
+// Nitro
+export const NITRO_MIN = 0.12;
+export const PERFECT_FROM = 0.5;
+export const PERFECT_TO = 0.85;
+const BURST_TOP = [0, 0.13, 0.2, 0.3];
+const BURST_PULL = [0, 9, 15, 24];
+const BURST_COST = [0, 0.17, 0.27, 0.23];
+const PAD_TIME = 1.1;
+const PAD_TOP = 0.17;
+
+// Air
+const GRAVITY = 24;
+const TRICK_AIR = 0.75;
+
+// Walls, hits and crashes
+const HEAD_ON = 0.64; // the sine of the angle at which a wall is hit head on
+const CRASH_FROM = 24;
+const WALL_HELP = 9;
+const WALL_GAP = 0.8;
+const CRASH_TIME = 1.4;
+const SAFE_TIME = 2;
+/** The least time between two knockouts of the player, in seconds. */
+const MERCY = 30;
+
+const makeEvent = () => ({ kind: '', car: 0, power: 0, other: -1, n: 0 });
+
+/** Tells what happened in this step. The objects are used again in the next one. */
+function tell(race, kind, car, power, other = -1, n = 0) {
+  if (race.events.length === LAST_EVENTS) return;
+  const event = race.spare[race.events.length];
+  event.kind = kind;
+  event.car = car.index;
+  event.power = clamp(power, 0, 1);
+  event.other = other;
+  event.n = n;
+  race.events.push(event);
+}
+
+function makeCar(car, index, top, start) {
+  return {
+    index, car,
+    // where it is
+    s: start.s, x: start.x, fork: -1, along: 0, dist: start.s, lap: 1, yaw: 0, slide: 0, speed: 0,
+    // what it is doing
+    steer: 0, braking: false, drift: 0, driftTime: 0, driftRest: 0, driftMix: 0, air: null, nitro: 0, burst: 0, burstTime: 0, pad: 0,
+    crashed: 0, place: index + 1, finishedAt: 0,
+    // what the screen needs
+    pos: [0, 0, 0], forward: [0, 0, -1], up: [0, 1, 0],
+    // what it can do
+    top, pull: 10 + 12 * car.pull, hold: 32 + 15 * car.grip, driftHold: (32 + 15 * car.grip) * (1.22 + 0.36 * car.drift),
+    pace: 1,
+    // what it remembers
+    nitroHeld: false, brakeSpent: false, ramp: -1, lean: 0, slope: 0, safe: 0, wallRest: 0, hitRest: 0, nearRest: 0, tumble: 0, tumbleTo: 1, knockedAt: -MERCY,
+    flight: { height: 0, flip: 0, spin: 0, roll: 0 }, rise: 0, airTime: 0, airWhole: 0, trick: 'none', turns: 0, trickSide: 1,
+  };
+}
+
+/** The line that wins time: wide before a bend, close to its inside, wide after it. */
+function racingLine(road) {
+  const { count, loop, curve } = road;
+  const mean = (i, from, to) => {
+    let sum = 0;
+    for (let d = from; d <= to; d++) sum += curve[loop ? (i + d + count) % count : clamp(i + d, 0, count - 1)];
+    return sum / (to - from + 1);
+  };
+  return Float32Array.from({ length: count }, (_, i) => (
+    clamp(95 * mean(i, -8, 8) - 45 * mean(i, -45, 45), -0.8, 0.8) * (road.width[i] / 2 - CAR_WIDTH / 2 - 0.4)
+  ));
+}
+
+const carFor = (game, wanted) => (
+  game.cars[wanted] ?? game.cars.find((car) => car.name === (wanted ?? game.startCar)) ?? game.cars[0]
+);
+
+/** The rivals' usual top speed: mostly the race's own level, partly what the player drives. */
+function rivalTop(game, level, player) {
+  const speeds = game.cars.map((car) => car.speed);
+  const field = Math.min(...speeds) + (Math.max(...speeds) - Math.min(...speeds)) * level * 0.6;
+  return (0.28 * field + 0.72 * player.speed) * (0.955 + 0.025 * level) / KMH;
+}
+
+/** A road takes a moment to build and never changes, so racing it again uses the same one. */
+const roads = new WeakMap();
+function roadFor(def) {
+  if (!roads.has(def)) roads.set(def, buildTrack(def));
+  return roads.get(def);
+}
+
+export function createRace(game, raceIndex, { seed = 1, car: wanted } = {}) {
+  const def = game.races[raceIndex];
+  const track = roadFor(game.tracks.find((t) => t.name === def.track));
+  const random = randomFrom(seed * 7919 + raceIndex);
+  const player = carFor(game, wanted);
+  const total = def.rivals + 1;
+  const top = rivalTop(game, def.level, player);
+
+  const cars = [];
+  for (let i = 0; i < total; i++) {
+    // The player starts at the back; the grid is two cars wide.
+    const row = Math.floor((i === 0 ? total - 1 : i - 1) / 2);
+    const side = (i === 0 ? total - 1 : i - 1) % 2 ? 1 : -1;
+    const start = { s: 8 + (Math.floor((total - 1) / 2) - row) * 9 + (side < 0 ? 3 : 0), x: side * track.width[8] * 0.2 };
+    if (i === 0) cars.push(makeCar(player, 0, player.speed / KMH, start));
+    else {
+      const model = game.cars[(i + Math.floor(random() * game.cars.length)) % game.cars.length];
+      cars.push(makeCar(model, i, top * (0.985 + 0.03 * random()), start));
+    }
+  }
+  const race = {
+    phase: 'countdown', time: 0, track, laps: track.loop ? def.laps : 1, cars, events: [], order: cars.map((_, i) => i),
+    seed, level: def.level, steps: 0,
+    spare: Array.from({ length: LAST_EVENTS }, makeEvent),
+    line: racingLine(track),
+    minds: cars.map((_, i) => newMind(randomFrom(seed * 104729 + raceIndex * 131 + i), def.level)),
+    gaps: new Float32Array(total * total),
+  };
+  sortPlaces(race, true);
+  for (const car of cars) pose(race, car);
+  return race;
+}
+
+const roadOf = (race, car) => (car.fork < 0 ? race.track : race.track.forks[car.fork].path);
+const alongOf = (car) => (car.fork < 0 ? car.s : car.along);
+
+const STILL = { steer: 0, brake: false, nitro: false };
+
+/** One step of 1/60 s. `input` is the player's: { steer: -1..1, brake, nitro }. */
+export function stepRace(race, input = STILL) {
+  race.events.length = 0;
+  const { cars } = race;
+  if (race.phase === 'countdown') {
+    if (race.steps % 60 === 0 && race.steps < COUNTDOWN) tell(race, 'count', cars[0], 1 - race.steps / COUNTDOWN, -1, 3 - race.steps / 60);
+    if (race.steps === COUNTDOWN) {
+      race.phase = 'racing';
+      tell(race, 'go', cars[0], 1);
+    }
+    cars[0].steer += (clamp(input.steer, -1, 1) - cars[0].steer) * STEER_SPEED * DT;
+    race.steps++;
+    if (race.phase === 'countdown') return;
+  }
+  race.time += DT;
+  race.steps++;
+  for (let i = 0; i < cars.length; i++) {
+    const car = cars[i];
+    if (i > 0) balance(race, car);
+    moveCar(race, car, i === 0 && !car.finishedAt ? input : drive(race, i, 'rival'));
+  }
+  for (let a = 0; a < cars.length; a++) {
+    for (let b = a + 1; b < cars.length; b++) meet(race, cars[a], cars[b], a * cars.length + b);
+  }
+  for (let i = 0; i < cars.length; i++) {
+    progress(race, cars[i]);
+    pose(race, cars[i]);
+  }
+  sortPlaces(race, false);
+}
+
+/** Keeps the race close: a rival far ahead of its own spot near the player eases off, one far behind hurries a little. */
+function balance(race, car) {
+  const player = race.cars[0];
+  let pace = 1;
+  if (!player.finishedAt) {
+    const ahead = car.dist - player.dist - race.minds[car.index].spot;
+    pace = ahead > 0 ? 1 - Math.min(ahead / 170, 1) * (0.12 - 0.04 * race.level) : 1 + Math.min(-ahead / 160, 1) * 0.065;
+  }
+  car.pace = towards(car.pace, pace, 0.04 * DT);
+}
+
+function moveCar(race, car, input) {
+  car.wallRest -= DT;
+  car.hitRest -= DT;
+  car.nearRest -= DT;
+  car.safe -= DT;
+  car.pad = Math.max(0, car.pad - DT);
+  if (car.crashed > 0) {
+    tumble(race, car);
+    return;
+  }
+  const road = roadOf(race, car);
+  const curve = valueAt(road, road.curve, alongOf(car));
+  const wanted = clamp(input.steer, -1, 1) || 0;
+  car.steer += (wanted - car.steer) * STEER_SPEED * DT;
+
+  // A brake still held from before a nitro tap counts again only after it is let go.
+  if (!input.brake) car.brakeSpent = false;
+  nitro(race, car, input);
+  const brake = Boolean(input.brake) && !car.brakeSpent;
+  drift(race, car, brake, wanted);
+  const parted = partedFork(race.track, car);
+  const strain = parted ? turn(car, curve, 0, parted.path.heading[0] - valueAt(race.track, race.track.heading, car.s)) : turn(car, curve, curve, 0);
+  speedUp(race, car, brake, strain);
+
+  const yawSin = sin(car.yaw);
+  travel(race, car, car.speed * cos(car.yaw) * DT / Math.max(0.4, 1 - curve * car.x), car.speed * yawSin * DT);
+  walls(race, car, curve);
+  pads(race, car);
+  fly(race, car);
+}
+
+function nitro(race, car, input) {
+  const pressed = input.nitro && !car.nitroHeld;
+  car.nitroHeld = Boolean(input.nitro);
+  if (pressed && car.nitro >= NITRO_MIN) car.brakeSpent = Boolean(input.brake);
+  if (pressed && car.burst === 0 && car.nitro >= NITRO_MIN) {
+    car.burst = 1;
+    car.burstTime = 0;
+    endDrift(race, car, true);
+    tell(race, 'nitro', car, 0.33);
+  } else if (pressed && car.burst === 1 && car.burstTime > 0.12) {
+    if (car.burstTime >= PERFECT_FROM && car.burstTime <= PERFECT_TO) {
+      car.burst = 3;
+      tell(race, 'perfect', car, 1);
+    } else {
+      car.burst = 2;
+      tell(race, 'nitro', car, 0.66);
+    }
+  }
+  if (car.burst === 0) return;
+  car.burstTime += DT;
+  car.nitro -= BURST_COST[car.burst] * DT;
+  if (car.nitro <= 0 || (input.brake && !car.brakeSpent)) {
+    car.nitro = Math.max(0, car.nitro);
+    car.burst = 0;
+  }
+}
+
+function drift(race, car, brake, wanted) {
+  if (car.drift === 0) {
+    car.driftMix = Math.max(0, car.driftMix - 5 * DT);
+    if (brake && Math.abs(wanted) > 0.3 && car.speed > DRIFT_FROM && !car.air) {
+      car.drift = wanted > 0 ? 1 : -1;
+      car.driftTime = 0;
+      car.driftRest = 0;
+      tell(race, 'drift', car, car.speed / car.top);
+    }
+    return;
+  }
+  car.driftMix = Math.min(1, car.driftMix + 6 * DT);
+  car.driftTime += DT;
+  // The thumb may let go of the brake: steering into the drift holds it as well.
+  const held = brake || wanted * car.drift > 0.25;
+  car.driftRest = held ? 0 : car.driftRest + DT;
+  if (car.driftRest > DRIFT_REST || car.speed < DRIFT_FROM * 0.8) endDrift(race, car, true);
+  else if (!car.air && car.wallRest <= 0) car.nitro = Math.min(1, car.nitro + (0.12 + 0.1 * car.car.drift) * Math.min(1, 0.4 + car.driftTime) * DT);
+}
+
+/** Ends a drift. A clean end pushes the car forward, more after a long one. */
+function endDrift(race, car, clean) {
+  if (car.drift === 0) return;
+  const worth = Math.min(1, car.driftTime / 1.8);
+  if (clean && car.driftTime > 0.4) car.speed += worth * (3 + 3 * car.car.drift);
+  car.drift = 0;
+  tell(race, 'drift_end', car, clean ? worth : 0);
+}
+
+/** The shortcut whose part of the road the car is on already, or again still, while it counts as on the main road. */
+function partedFork(track, car) {
+  if (car.fork >= 0) return null;
+  const past = Math.abs(car.x) - valueAt(track, track.width, car.s) / 2;
+  if (past < 0) return null;
+  for (let i = 0; i < track.forks.length; i++) if (car.s > track.forks[i].from && car.s < track.forks[i].to) return track.forks[i];
+  return null;
+}
+
+function speedUp(race, car, brake, strain) {
+  const { burst } = car;
+  car.braking = brake && car.drift === 0 && !car.air;
+  if (car.air) return;
+  const strength = 0.8 + 0.4 * car.car.nitro;
+  let top = car.top * car.pace * (1 + BURST_TOP[burst] * strength + (car.pad > 0 ? PAD_TOP : 0));
+  if (car.finishedAt) top *= 0.6;
+  const pull = car.pull + BURST_PULL[burst] * strength + (car.pad > 0 ? 20 : 0);
+  if (car.drift) top *= DRIFT_TOP;
+  if (car.braking && car.speed > CREEP) car.speed = Math.max(CREEP, car.speed - BRAKE * DT);
+  else if (car.braking) car.speed = Math.min(CREEP, car.speed + car.pull * DT);
+  else if (car.speed < top) {
+    const part = car.speed / top;
+    car.speed = Math.min(top, car.speed + (pull * (1 - part * part * part) + 0.6) * DT);
+  } else car.speed -= (car.speed - top) * 1.1 * DT;
+  if (strain > 0.85) car.speed -= (strain - 0.85) * 7 * DT;
+  car.speed = Math.max(0, car.speed - car.slope * HILL * DT);
+  if (!race.track.loop && car.finishedAt) {
+    car.speed = Math.min(car.speed, Math.sqrt(36 * Math.max(0, race.track.length - 8 - car.s)));
+  }
+}
+
+/** Moves the car along and across, from the main road onto a shortcut and back. */
+function travel(race, car, along, across) {
+  const { track } = race;
+  car.x += across;
+  if (car.fork >= 0) {
+    const fork = track.forks[car.fork];
+    car.along += along;
+    const s = fork.split + (car.along - fork.pathSplit) / (fork.pathJoin - fork.pathSplit) * (fork.join - fork.split);
+    advance(track, car, s - car.s);
+    if (car.along > fork.pathJoin + 2.5) {
+      const before = car.s;
+      car.fork = -1;
+      offFork(track, fork, car.along, car);
+      const now = car.s;
+      car.s = before;
+      advance(track, car, now - before);
+    }
+    return;
+  }
+  advance(track, car, along);
+  for (let i = 0; i < track.forks.length; i++) {
+    const fork = track.forks[i];
+    const ahead = fork.split - 2.5 - car.s;
+    if (ahead > 40 || ahead < -10) continue;
+    const side = fork.side === 'left' ? -1 : 1;
+    const past = car.x * side - valueAt(track, track.width, car.s) / 2;
+    if (ahead > 0) {
+      // The wedge between the two roads is not a wall to die on: the road that the car is heading for pulls it in.
+      // Straight on leads into the shortcut, because the main road bends away from it.
+      const heading = past + (sin(car.yaw) - valueAt(track, track.curve, car.s) * (1 - FOLLOW) * ahead / 2) * side * ahead;
+      if (past > (heading > 0 ? -2.2 : -1.3) && past < 1.3) car.x += side * (heading > 0 ? 7 : -7) * DT;
+    } else if (past > 0) {
+      car.along = ontoFork(track, fork, car);
+      car.fork = i;
+    }
+    return;
+  }
+}
+
+function advance(track, car, by) {
+  car.dist += by;
+  car.s += by;
+  if (track.loop) {
+    if (car.s >= track.length) car.s -= track.length;
+    else if (car.s < 0) car.s += track.length;
+  } else {
+    car.dist = clamp(car.dist, 0, track.length - 3);
+    car.s = car.dist;
+  }
+}
+
+/** Walls slide the car along and slow it. Only one hit nearly head on, at speed, is a crash. */
+function walls(race, car, curve) {
+  const road = roadOf(race, car);
+  const along = alongOf(car);
+  const right = valueAt(road, road.wallRight, along) - CAR_WIDTH / 2;
+  const left = valueAt(road, road.wallLeft, along) - CAR_WIDTH / 2;
+  const side = car.x > right ? 1 : car.x < -left ? -1 : 0;
+  // A thumb that steers too long into the inside of a bend, or that is steering away already, is trying: walls help it.
+  const towardsWall = side || (car.yaw > 0 ? 1 : -1);
+  const wheel = car.steer * towardsWall;
+  const tries = wheel < -0.15 || (wheel > 0.15 && curve * towardsWall > 0.002);
+  if (side === 0) {
+    const most = 0.055 * ((car.yaw > 0 ? right - car.x : left + car.x) - WALL_GAP);
+    const angle = Math.abs(car.yaw);
+    if (angle > most && angle < 0.6) car.yaw -= towardsWall * (angle - most) * WALL_HELP * (tries ? 1 : 0.25) * DT;
+    return;
+  }
+  car.x = side > 0 ? right : -left;
+  const into = sin(car.yaw) * side;
+  if (into <= 0) return;
+  const hard = into * car.speed;
+  if (into > HEAD_ON && car.speed > CRASH_FROM && car.safe <= 0) {
+    crash(race, car, hard / 40, side);
+    return;
+  }
+  if (car.wallRest <= 0 && hard > 2.5) tell(race, 'wall', car, hard / 22, -1, side);
+  car.wallRest = Math.max(car.wallRest, hard > 2.5 ? 0.3 : 0.05);
+  if (car.drift && hard > 9) endDrift(race, car, false);
+  // Never slower than this by a wall alone, so nobody gets stuck on one.
+  const least = Math.min(car.speed, car.top * 0.5);
+  car.speed = Math.max(least, car.speed * (1 - 0.55 * Math.max(0, into - 0.03)) - (tries ? 2 : 11) * DT);
+  car.yaw = -car.yaw * 0.12;
+}
+
+function pads(race, car) {
+  if (car.air || car.pad > PAD_TIME - 0.3) return;
+  const { boosts } = roadOf(race, car);
+  const along = alongOf(car);
+  for (let i = 0; i < boosts.length; i++) {
+    const pad = boosts[i];
+    if (Math.abs(along - pad.s) < BOOST_LENGTH / 2 && Math.abs(car.x - pad.x) < (BOOST_WIDTH + CAR_WIDTH) / 2) {
+      car.pad = PAD_TIME;
+      car.nitro = Math.min(1, car.nitro + 0.05);
+      tell(race, 'boost', car, 0.6);
+      return;
+    }
+  }
+}
+
+/** Leaves the ground at the end of a ramp, and comes down again the right way up. */
+function fly(race, car) {
+  const { track } = race;
+  const ramp = car.fork < 0 ? rampAt(track, car.s) : -1;
+  if (!car.air) {
+    if (car.ramp >= 0 && ramp !== car.ramp && car.speed > 5) takeOff(race, car, track.ramps[car.ramp]);
+    car.ramp = ramp;
+    return;
+  }
+  const { flight } = car;
+  car.airTime += DT;
+  car.rise -= GRAVITY * DT;
+  flight.height += car.rise * DT;
+  car.nitro = Math.min(1, car.nitro + 0.05 * DT);
+  if (car.turns > 0) {
+    const angle = TURN * car.turns * car.trickSide * ease(car.airTime / (car.airWhole * 0.88));
+    if (car.trick === 'flat') flight.spin = angle;
+    else if (car.trick === 'roll') flight.roll = angle;
+    else flight.flip = angle;
+  }
+  const ground = ramp < 0 ? 0 : rampHeight(track, car.s);
+  if (flight.height > ground) return;
+  car.air = null;
+  car.ramp = ramp;
+  flight.height = 0;
+  tell(race, 'land', car, -car.rise / 26);
+  if (car.turns > 0) {
+    car.nitro = Math.min(1, car.nitro + 0.08 + 0.07 * car.turns);
+    tell(race, 'trick', car, car.turns / 2, -1, car.turns);
+  }
+}
+
+function takeOff(race, car, ramp) {
+  const run = ramp.to - ramp.from;
+  const { flight } = car;
+  car.rise = car.speed * 1.7 * ramp.height / run * 0.82;
+  car.airWhole = (car.rise + Math.sqrt(car.rise * car.rise + 2 * GRAVITY * ramp.height)) / GRAVITY;
+  car.airTime = 0;
+  flight.height = ramp.height;
+  flight.flip = flight.spin = flight.roll = 0;
+  car.air = flight;
+  // A car that drifts over any ramp spins like a plate.
+  car.trick = car.drift && ramp.spin === 'none' ? 'flat' : ramp.spin;
+  car.trickSide = car.trick === 'flip' ? 1 : car.steer < -0.05 || (car.steer < 0.05 && car.x > 0) ? -1 : 1;
+  car.turns = car.trick === 'none' || car.airWhole < TRICK_AIR ? 0 : car.airWhole > 1.95 ? 2 : 1;
+  endDrift(race, car, true);
+  tell(race, 'jump', car, car.airWhole / 2.4);
+}
+
+function crash(race, car, power, side) {
+  car.crashed = CRASH_TIME;
+  car.tumble = 0;
+  car.tumbleTo = side || 1;
+  car.burst = 0;
+  car.pad = 0;
+  car.drift = 0;
+  car.driftMix = 0;
+  car.air = null;
+  car.ramp = -1;
+  car.braking = false;
+  car.yaw = clamp(car.yaw, -0.3, 0.3);
+  tell(race, 'crash', car, Math.max(0.4, power));
+}
+
+/** A crashed car rolls on for a moment, then is back on the road. */
+function tumble(race, car) {
+  car.tumble += DT;
+  car.speed *= 0.972;
+  car.steer = 0;
+  travel(race, car, car.speed * cos(car.yaw) * DT, car.speed * sin(car.yaw) * DT);
+  const road = roadOf(race, car);
+  const along = alongOf(car);
+  car.x = clamp(car.x, CAR_WIDTH / 2 - valueAt(road, road.wallLeft, along), valueAt(road, road.wallRight, along) - CAR_WIDTH / 2);
+  car.crashed -= DT;
+  if (car.crashed > 0) return;
+  car.crashed = 0;
+  comeBack(race, car);
+}
+
+/** Is there room for the car at this place? */
+function isFree(race, car, back, x) {
+  const { track, cars } = race;
+  for (let i = 0; i < cars.length; i++) {
+    const other = cars[i];
+    if (other === car) continue;
+    let gap = other.dist - (car.dist - back);
+    if (track.loop) gap -= track.length * Math.floor(gap / track.length + 0.5);
+    if (Math.abs(gap) < CAR_LENGTH + 4 && (other.fork !== car.fork || Math.abs(other.x - x) < CAR_WIDTH + 0.6)) return false;
+  }
+  return true;
+}
+
+function comeBack(race, car) {
+  const road = roadOf(race, car);
+  const lane = Math.max(0, valueAt(road, road.width, alongOf(car)) / 2 - CAR_WIDTH) * 0.6;
+  let back = 0;
+  let x = 0;
+  search: for (; back < 60; back += 5) {
+    for (let n = 0; n < 3; n++) {
+      x = n === 0 ? 0 : n === 1 ? lane : -lane;
+      if (isFree(race, car, back, x)) break search;
+    }
+  }
+  if (car.fork < 0) advance(race.track, car, -Math.min(back, car.dist));
+  else car.along = Math.max(race.track.forks[car.fork].pathSplit, car.along - back);
+  car.x = x;
+  car.yaw = car.slide = 0;
+  car.speed = car.top * 0.6;
+  car.safe = SAFE_TIME;
+  car.ramp = car.fork < 0 ? rampAt(race.track, car.s) : -1;
+  tell(race, 'back', car, 0.5);
+}
+
+/** What happens between two cars: a touch, a near miss or a knockout. */
+function meet(race, a, b, pair) {
+  const { track, gaps } = race;
+  const before = gaps[pair];
+  gaps[pair] = 0;
+  if (a.fork !== b.fork || a.crashed > 0 || b.crashed > 0) return;
+  let ahead = a.fork < 0 ? b.s - a.s : b.along - a.along;
+  if (a.fork < 0 && track.loop) ahead -= track.length * Math.floor(ahead / track.length + 0.5);
+  if (ahead > 12 || ahead < -12) return;
+  gaps[pair] = ahead;
+  const aside = b.x - a.x;
+  const wide = Math.abs(aside);
+  const long = Math.abs(ahead);
+  const high = (a.air ? a.air.height : 0) - (b.air ? b.air.height : 0);
+  if (before * ahead < 0 && wide > CAR_WIDTH && wide < CAR_WIDTH + 1.5) nearMiss(race, before > 0 ? a : b, before > 0 ? b : a);
+  if (wide >= CAR_WIDTH || long >= CAR_LENGTH || Math.abs(high) > 1.3) return;
+
+  const acrossA = a.speed * sin(a.yaw);
+  const acrossB = b.speed * sin(b.yaw);
+  const falling = Math.abs(high) > 0.7;
+  const fromSide = CAR_WIDTH - wide < (CAR_LENGTH - long) * 0.7;
+  // Who comes at whom, and how fast.
+  const right = aside >= 0 ? 1 : -1;
+  const closing = fromSide ? (acrossA - acrossB) * right : (a.speed - b.speed) * (ahead >= 0 ? 1 : -1);
+  const aHits = falling ? high > 0 : fromSide ? acrossA * right > -acrossB * right : ahead >= 0;
+  const by = aHits ? a : b;
+  const on = aHits ? b : a;
+  if (knocks(race, by, on, closing, fromSide, falling)) {
+    on.knockedAt = race.time;
+    tell(race, 'knockout', by, 0.6 + closing / 40, on.index);
+    tell(race, 'knocked', on, 0.6 + closing / 40, by.index);
+    by.nitro = Math.min(1, by.nitro + 0.15);
+    by.hitRest = 0.4;
+    crash(race, on, 0.9, fromSide ? (on === b ? right : -right) : 1);
+    on.speed = Math.max(on.speed, by.speed * 0.9);
+    return;
+  }
+  if (closing > 1.5 && a.hitRest <= 0 && b.hitRest <= 0 && !a.finishedAt && !b.finishedAt) {
+    tell(race, 'hit', by, closing / 16, on.index);
+  }
+  if (closing > 1.5) a.hitRest = b.hitRest = 0.35;
+  if (fromSide) {
+    const push = (CAR_WIDTH - wide) / 2 * right;
+    a.x -= push;
+    b.x += push;
+    if (closing > 0) {
+      // They share the push, and both keep going forward.
+      a.yaw -= right * Math.min(0.14, closing * 0.6 / Math.max(a.speed, 10));
+      b.yaw += right * Math.min(0.14, closing * 0.6 / Math.max(b.speed, 10));
+    }
+  } else {
+    const front = ahead >= 0 ? b : a;
+    const rear = ahead >= 0 ? a : b;
+    const push = (CAR_LENGTH - long) / 2;
+    shove(track, front, push);
+    shove(track, rear, -push);
+    if (closing > 0) {
+      rear.speed -= closing * 0.62;
+      front.speed += closing * 0.45;
+      // A car stuck behind another one slips to its side instead of pushing it for ever.
+      const slip = (aside === 0 ? 1 : right) * (rear === a ? -1 : 1) * 1.6 * DT;
+      rear.x += slip;
+      front.x -= slip;
+    }
+  }
+  stayInside(race, a);
+  stayInside(race, b);
+}
+
+function shove(track, car, by) {
+  if (car.fork < 0) advance(track, car, by);
+  else car.along += by;
+}
+
+function stayInside(race, car) {
+  const road = roadOf(race, car);
+  const along = alongOf(car);
+  car.x = clamp(car.x, CAR_WIDTH / 2 - valueAt(road, road.wallLeft, along), valueAt(road, road.wallRight, along) - CAR_WIDTH / 2);
+}
+
+/** Does this hit throw the other car off the road? */
+function knocks(race, by, on, closing, fromSide, falling) {
+  if (on.safe > 0 || on.finishedAt || by.finishedAt || race.time < 4) return false;
+  if (on.index === 0) {
+    // Rarely against the player, and never twice in a short time.
+    return by.burst >= 2 && closing > (fromSide ? 7 : 11) && race.time > 20 && race.time - on.knockedAt > MERCY;
+  }
+  const hard = by.index === 0 ? 1 : 2;
+  if (falling) return by.airTime > 0.4;
+  if (fromSide) return closing > (by.burst > 0 || by.drift !== 0 ? 5.5 : 9) * hard;
+  return closing > (by.burst === 3 ? 3 : by.burst > 0 ? 6 : 15) * hard;
+}
+
+function nearMiss(race, by, other) {
+  if (by.speed - other.speed < 3 || by.nearRest > 0 || by.hitRest > 0 || by.air) return;
+  by.nearRest = 0.8;
+  by.nitro = Math.min(1, by.nitro + 0.08);
+  tell(race, 'near', by, (by.speed - other.speed) / 20, other.index);
+}
+
+/** Laps and the finish. */
+function progress(race, car) {
+  if (car.finishedAt) return;
+  const { track, laps } = race;
+  const goal = track.loop ? laps * track.length : track.finish;
+  if (car.dist >= goal) {
+    let done = 1;
+    for (let i = 0; i < race.cars.length; i++) if (race.cars[i].finishedAt) done++;
+    car.finishedAt = race.time;
+    car.place = done;
+    car.burst = 0;
+    tell(race, 'finish', car, 1 - (done - 1) / race.cars.length, -1, done);
+    if (car.index === 0) race.phase = 'finished';
+    return;
+  }
+  const lap = Math.floor(car.dist / track.length) + 1;
+  if (track.loop && lap > car.lap) {
+    car.lap = lap;
+    tell(race, 'lap', car, lap / laps, -1, lap);
+    if (lap === laps) tell(race, 'last_lap', car, 1, -1, lap);
+  }
+}
+
+const isAhead = (a, b) => {
+  if (a.finishedAt || b.finishedAt) return a.finishedAt && b.finishedAt ? a.place < b.place : a.finishedAt > 0;
+  return a.dist > b.dist;
+};
+
+function sortPlaces(race, quiet) {
+  const { order, cars } = race;
+  for (let i = 1; i < order.length; i++) {
+    const index = order[i];
+    let j = i - 1;
+    while (j >= 0 && isAhead(cars[index], cars[order[j]])) {
+      order[j + 1] = order[j];
+      j--;
+    }
+    order[j + 1] = index;
+  }
+  for (let i = 0; i < order.length; i++) {
+    const car = cars[order[i]];
+    if (car.place === i + 1) continue;
+    const better = car.place > i + 1;
+    car.place = i + 1;
+    if (order[i] === 0 && !quiet && !car.finishedAt) tell(race, 'place', car, better ? 1 : 0, -1, i + 1);
+  }
+}
+
+const frame = newFrame();
+
+/** Turns `a` towards `b` (both unit axes, square to each other) by an angle, and `b` with it. */
+function rotate(a, b, angle) {
+  const s = sin(angle);
+  const c = cos(angle);
+  for (let axis = 0; axis < 3; axis++) {
+    const value = a[axis];
+    a[axis] = value * c + b[axis] * s;
+    b[axis] = b[axis] * c - value * s;
+  }
+}
+
+/** Works out where the car stands in the world and which way it faces, tricks and tumbling included. */
+function pose(race, car) {
+  const road = roadOf(race, car);
+  const along = alongOf(car);
+  const { pos, forward, right, up } = frameAt(road, along, car.x, frame);
+  car.lean = -right[1];
+  car.slope = forward[1];
+  let height = 0;
+  let pitch = 0;
+  if (car.air) {
+    height = car.air.height;
+    pitch = clamp(car.rise / Math.max(car.speed, 20), -0.35, 0.35) * 0.6;
+  } else if (car.fork < 0) {
+    height = rampHeight(road, along);
+    if (height > 0) pitch = rampSlope(road, along);
+  }
+  if (car.crashed > 0) {
+    const t = clamp(car.tumble / (CRASH_TIME * 0.8), 0, 1);
+    height += 4 * t * (1 - t) * 1.8;
+  }
+  // The car turns over around its own middle, not around its wheels.
+  for (let axis = 0; axis < 3; axis++) pos[axis] += up[axis] * (height + MIDDLE);
+  rotate(forward, right, car.yaw + car.slide);
+  if (pitch) rotate(forward, up, pitch);
+  if (car.air) {
+    if (car.air.spin) rotate(forward, right, car.air.spin);
+    if (car.air.flip) rotate(forward, up, car.air.flip);
+    if (car.air.roll) rotate(up, right, car.air.roll);
+  } else if (car.crashed > 0) {
+    const t = ease(car.tumble / (CRASH_TIME * 0.8));
+    rotate(up, right, TURN * t * car.tumbleTo);
+    rotate(forward, right, TURN * 0.5 * t * car.tumbleTo);
+  }
+  for (let axis = 0; axis < 3; axis++) {
+    car.pos[axis] = pos[axis] - up[axis] * MIDDLE;
+    car.forward[axis] = forward[axis];
+    car.up[axis] = up[axis];
+  }
+}
+
+/** One number for the whole state of a race: equal in Node and in the browser when both ran the same race. */
+export function fingerprint(race) {
+  let hash = 2166136261;
+  const box = new Float64Array(1);
+  const bytes = new Uint8Array(box.buffer);
+  const add = (value) => {
+    box[0] = value;
+    for (const byte of bytes) hash = Math.imul(hash ^ byte, 16777619) >>> 0;
+  };
+  add(race.time);
+  for (const car of race.cars) {
+    for (const value of [car.s, car.x, car.yaw, car.slide, car.speed, car.nitro, car.dist, car.place, car.crashed, ...car.pos, ...car.forward]) add(value);
+  }
+  return hash;
+}

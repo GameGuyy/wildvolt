@@ -88,7 +88,7 @@ function sectionsOf(def) {
     const side = piece.side === 'left' ? -1 : 1;
     if (piece.kind === 'turn') sections.push(bend(side * piece.degrees * RADIANS, piece.radius, index));
     else if (piece.kind === 'fork') {
-      sections.push(...detour(piece.length, side, Math.max(piece.width + 6, piece.length * 0.16), index));
+      sections.push(...detour(piece.length, side, Math.max(piece.width + 6, piece.length * 0.2), index));
     } else sections.push(straight(piece.length, index));
   });
   return sections;
@@ -130,25 +130,26 @@ function waysHome(end, roomy) {
   for (const runIn of [RUN_IN, 0]) {
     for (const radius of radii) {
       for (const [first, second] of [[1, 1], [-1, -1], [1, -1], [-1, 1]]) {
-        const measure = (angle) => {
+        const measure = (angle, step = 3) => {
           const heading = end.heading + first * angle;
           const back = second * -heading;
           const one = closingBend(first * angle, radius);
           const two = closingBend(second * (back - TURN * Math.floor(back / TURN)), radius);
-          const a = reach(one, one.length, 3);
-          const b = reach(two, two.length, 3);
+          const a = reach(one, one.length, step);
+          const b = reach(two, two.length, step);
           const x = -end.x - a.right * cos(end.heading) - a.ahead * sin(end.heading) - b.right * cos(heading) - b.ahead * sin(heading);
           const z = runIn - end.z - a.right * sin(end.heading) + a.ahead * cos(end.heading) - b.right * sin(heading) + b.ahead * cos(heading);
           return { one, two, aside: x * cos(heading) + z * sin(heading), ahead: x * sin(heading) - z * cos(heading) };
         };
-        const parts = 72;
-        let before = measure(0);
+        // Look roughly for where the way home fits, then find the exact angle there.
+        const parts = 48;
+        let before = measure(0, 9);
         for (let i = 1; i <= parts; i++) {
-          const now = measure(TURN * i / parts);
+          const now = measure(TURN * i / parts, 9);
           if (before.aside * now.aside <= 0) {
             let [low, high, lowSide] = [TURN * (i - 1) / parts, TURN * i / parts, before.aside];
             let middle = before;
-            for (let n = 0; n < 40; n++) {
+            for (let n = 0; n < 32; n++) {
               const at = (low + high) / 2;
               middle = measure(at);
               if (middle.aside * lowSide > 0) [low, lowSide] = [at, middle.aside];
@@ -184,7 +185,9 @@ function firstCrossing(points, length, loop) {
           if (loop) apart = Math.min(apart, length - apart);
           // A stretch of the same bend, or a shortcut beside its own main road, is meant to be near.
           if (apart < near * 2.5 || (p.zone >= 0 && p.zone === q.zone && p.path !== q.path)) continue;
-          if ((p.x - q.x) ** 2 + (p.z - q.z) ** 2 < near * near && Math.abs(p.y - q.y) < CLEARANCE) return [q, p];
+          const x = p.x - q.x;
+          const z = p.z - q.z;
+          if (x * x + z * z < near * near && Math.abs(p.y - q.y) < CLEARANCE) return [q, p];
         }
       }
     }
@@ -613,16 +616,28 @@ function unit(v) {
   v[2] *= size;
 }
 
-/** How high the ramp stands above the road at `s`, or 0. It starts flat and ends at its steepest. */
+/** The number of the ramp at `s`, or -1. */
+export function rampAt(track, s) {
+  for (let i = 0; i < track.ramps.length; i++) if (s >= track.ramps[i].from && s < track.ramps[i].to) return i;
+  return -1;
+}
+
+/** How high the ramp stands above the road at `s`, or 0. It starts nearly flat and ends at its steepest. */
 export function rampHeight(track, s) {
-  for (let i = 0; i < track.ramps.length; i++) {
-    const ramp = track.ramps[i];
-    if (s >= ramp.from && s < ramp.to) {
-      const t = (s - ramp.from) / (ramp.to - ramp.from);
-      return ramp.height * t * (0.3 + 0.7 * t);
-    }
-  }
-  return 0;
+  const i = rampAt(track, s);
+  if (i < 0) return 0;
+  const ramp = track.ramps[i];
+  const t = (s - ramp.from) / (ramp.to - ramp.from);
+  return ramp.height * t * (0.3 + 0.7 * t);
+}
+
+/** Metres up for each metre along the ramp, or 0. */
+export function rampSlope(track, s) {
+  const i = rampAt(track, s);
+  if (i < 0) return 0;
+  const ramp = track.ramps[i];
+  const run = ramp.to - ramp.from;
+  return ramp.height / run * (0.3 + 1.4 * (s - ramp.from) / run);
 }
 
 const headingAt = (track, s) => {
