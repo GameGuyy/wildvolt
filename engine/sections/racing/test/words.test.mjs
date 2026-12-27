@@ -55,7 +55,12 @@ test('two rivals never have the same name: the line that repeats one is told, al
   assert.deepEqual(wrong(`${VEX}words { rival_2: "Vex" }`), ['mine.wv 2 rival_2 is "Vex", but so is the name of the rival in mine.wv on line 1. Give each rival a name of its own.']);
   assert.match(wrong('words { rival_2: "vEX" }')[0], /^mine\.wv 1 rival_2 is "vEX", but so is the usual name of rival_1/);
   const bobs = wrong('rival "Bob" { }\nwords {\n  rival_1: "Bob"\n  rival_2: "BOB"\n}').join('\n');
-  assert.match(bobs, /^mine\.wv 3 rival_1 is "Bob", but so is the name of the rival in mine\.wv on line 1\..*\nmine\.wv 4 rival_2 is "BOB", but so is .* on line 1\./);
+  assert.match(bobs, /^mine\.wv 4 rival_2 is "BOB", but so is the name of the rival in mine\.wv on line 1\.[^\n]*$/);
+  // A place that a written rival takes is read by nobody, and neither is any name in a game without a cast.
+  assert.deepEqual(wrong(`${VEX}words { rival_1: "Vex" }`), []);
+  assert.deepEqual(wrong('rival "Ada" { }\nrival "Bea" { }\nwords { rival_1: "Rex", rival_2: "Rex", rival_3: "Juno Ray" }'), []);
+  assert.deepEqual(compile([...plain, { name: 'mine.wv', text: 'words { rival_1: "Rex", rival_2: "Rex" }' }]).problems.map(({ level }) => level), ['note']);
+  assert.match(wrong('rival "Juno Ray" { }\nwords { rival_1: "Kit" , rival_3: "Kit" }')[0], /^mine\.wv 2 rival_3 is "Kit", but so is rival_1/, 'the first steps in for the second, whose name is taken');
   assert.match(wrong('words {\n  rival_1: "Bob"\n  rival_2: "BOB"\n}').join('\n'), /^mine\.wv 3 rival_2 is "BOB", but so is rival_1 on line 2\.[^\n]*$/);
   assert.match(wrong('words { rival_1: "Juno Ray" }')[0], /usual name of rival_2/);
   assert.deepEqual(wrong('words { rival_1: "Juno Ray", rival_2: "Vex" }'), []);

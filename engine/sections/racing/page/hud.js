@@ -48,10 +48,16 @@ export class Hud extends Callouts {
     const boxes = parts.filter(({ name }) => name !== 'hint' || (big && performance.now() < this.hintUntil)).map(({ box }) => box);
     this.screens.sign(el, (about) => (big ? countWord(about, text) : saidWord(about, text, colour)), (w, h, about) => {
       const y = saidAt(boxes, w, h, about, big);
-      // Nothing is read under the word at the end.
-      if (big) for (const { box: [px, py, pw, ph], el: part, held } of parts) if (!held) part.style.opacity = this.over && py < y + h && py + ph > y && px < (about.w + w) / 2 && px + pw > (about.w - w) / 2 ? 0 : '';
+      // Nothing is read under such a word. After a count it comes back, after the word at the end it does not.
+      if (big) for (const { box: [px, py, pw, ph], el: part, held } of parts) if (!held) part.style.opacity = py < y + h && py + ph > y && px < (about.w + w) / 2 && px + pw > (about.w - w) / 2 ? 0 : '';
       return y;
     });
+  }
+
+  count(text) {
+    super.count(text);
+    clearTimeout(this.bare);
+    if (!this.over) this.bare = setTimeout(() => { for (const { el } of this.screens.shown.get('hud').placed.parts) el.style.opacity = ''; }, 1050); // a little longer than from one number to the next
   }
 
   still(name) { super.still(name); if (name === 'hint') this.hintUntil = 0; }

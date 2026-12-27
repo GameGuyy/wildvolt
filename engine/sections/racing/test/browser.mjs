@@ -891,6 +891,35 @@ describe('racing page', { concurrency: 4 }, () => {
     }
   });
 
+  test('the numbers before the start never lie on a large speed, which is back when the race runs', async (t) => {
+    for (const size of [{ width: 800, height: 360 }, { width: 667, height: 320 }]) {
+      const page = await open(t, { size, name: 'count', of: compile([...files, { name: 'style.wv', text: 'screen playing { speed: L }' }]).game });
+      await race(page);
+      const lying = await page.evaluate(async () => {
+        const { run, state } = window.wvr.hooks;
+        state.busy = true;
+        const box = (el) => { const { left, top, right, bottom } = el.getBoundingClientRect(); return [left, top, right, bottom]; };
+        const seen = () => {
+          const [l, tp, r, b] = box(document.querySelector('#big > *') ?? document.getElementById('big'));
+          return ['speedNo', 'bar'].filter((id) => {
+            const el = document.getElementById(id);
+            const [x, y, right, low] = box(el);
+            return x < r && right > l && y < b && low > tp && getComputedStyle(el.closest('.part')).opacity !== '0';
+          });
+        };
+        document.querySelectorAll('#hud .part').forEach((el) => el.getAnimations().forEach((one) => one.finish()));
+        run.hud.count('3');
+        const under = seen();
+        run.hud.count('Go!');
+        await new Promise((done) => { setTimeout(done, 1300); });
+        const back = getComputedStyle(document.getElementById('speedNo').closest('.part')).opacity;
+        state.busy = false;
+        return [under, back];
+      });
+      assert.deepEqual(lying, [[], '1'], `${size.width}`);
+    }
+  });
+
   test('the finish builds up: the place, then star after star, and the buttons last', async (t) => {
     for (const base of Object.keys(STYLES)) {
       const page = await open(t, { name: 'finish', of: compile([...files, { name: 'style.wv', text: `style { base: ${base} }` }]).game });
