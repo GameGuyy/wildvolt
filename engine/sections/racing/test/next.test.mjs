@@ -44,6 +44,16 @@ test('the seconds to 200 are those of the race', () => {
   assert.ok(Math.abs(value - race.time) < 0.25, `${value} and ${race.time}`);
 });
 
+test('an upgrade never looks like a loss: the seconds are to the same speed before and after', () => {
+  for (const speed of [205, 210, 212, 214, 216]) {
+    for (let engine = 0; engine < 3; engine++) {
+      const { now, then } = gainOf(game, { ...game.cars[0], speed }, { ...NO_STEPS, engine }, 'engine');
+      assert.equal(now[1].to, then[1].to, `${speed}`);
+      assert.ok(then[1].value < now[1].value, `${speed}, engine ${engine}: ${now[1].value} to ${then[1].value}`);
+    }
+  }
+});
+
 test('a duel tells each pass once, and not when two cars drive side by side', () => {
   const race = { phase: 'racing', cars: [{ dist: 0 }, { dist: 10 }] };
   const duel = new Duel(race, 1);

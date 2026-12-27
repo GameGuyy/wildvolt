@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { keyOf } from '../../../core/page/store.js';
 import * as saves from '../page/save.js';
-import { buy, earn, newPurse, paintsOf } from '../rules/purse.mjs';
+import { buy, earn, newPurse, noteDuel, paintsOf } from '../rules/purse.mjs';
 import { compile } from '../rules/lang.mjs';
 import { files, game } from './sample.mjs';
 
@@ -26,6 +26,7 @@ function played() {
   progress.purse.paint = `${keys[0]}.1`;
   for (let i = 0; i < 2; i++) saves.noteRace(progress, game.races[2], 0, 80);
   saves.noteRace(progress, game.races[3], 0, 75, 2);
+  for (const ahead of [null, false, true]) noteDuel(progress.purse, ahead);
   return progress;
 }
 
@@ -80,11 +81,15 @@ test('a damaged part for coins is dropped without losing the rest', () => {
   const progress = played();
   const line = saves.toLine(progress, ID);
   const head = line.split('-').slice(0, 6).join('-');
-  for (const broken of [line.slice(0, -1), line.slice(0, -9), `${head}-`, `${head}-zzz-000000`, line.replace(/.$/, (last) => (last === 'a' ? 'b' : 'a'))]) {
+  for (const broken of [line.slice(0, -1), line.slice(0, -9), `${head}-`, `${head}-zzz-000000`, line.replace(`${head}-`, `${head}x`), line.replace(/.$/, (last) => (last === 'a' ? 'b' : 'a'))]) {
     const found = saves.fromLine(broken, ID, game);
     assert.deepEqual(found?.races, progress.races, broken);
     assert.deepEqual(found.purse, newPurse());
+    assert.equal(found.purseLost, true, 'the page can say so');
   }
+  assert.equal(saves.fromLine(line, ID, game).purseLost, undefined);
+  assert.equal(saves.fromLine(head, ID, game).purseLost, undefined, 'a line that never had a purse');
+  assert.equal(saves.better(progress, saves.fromLine(`${head}-`, ID, game), game).purseLost, undefined, 'nothing to keep');
   assert.equal(saves.fromLine(line.replace('WVR-c', 'WVR-d'), ID, game), null, 'the first part still has to be right');
 });
 
@@ -110,14 +115,30 @@ test('nobody loses a car because the stars of the cars changed', () => {
   }
 });
 
-test('progress of two phones becomes the better of both', () => {
+test('progress of two phones becomes the better of both, and nobody gets coins twice', () => {
   const [mine, found] = [played(), played()];
+  assert.equal(mine.purse.coins, 525, 'and the first steps of engine and nitro, 500 together');
   found.purse = { ...newPurse(), coins: 9000, steps: { engine: 0, tyres: 2, nitro: 0 }, goals: { [keys[3]]: 1 }, again: { [keys[0]]: { stars: 3, best: 40 } } };
-  const { purse } = saves.better(mine, found);
-  assert.deepEqual([purse.coins, purse.steps], [9000, { engine: 1, tyres: 2, nitro: 1 }]);
+  const { purse } = saves.better(mine, found, game);
+  assert.deepEqual([purse.coins, purse.steps], [9000 - 500, { engine: 1, tyres: 2, nitro: 1 }], 'the richer purse pays for the steps of the other');
   assert.deepEqual(purse.goals, { [keys[0]]: 1, [keys[3]]: 1 });
   assert.deepEqual(purse.again, { [keys[0]]: { stars: 3, best: 29.75 }, [keys[3]]: { stars: 0, best: 75 } });
   assert.deepEqual(purse.misses, { [`${keys[2]}.1`]: 2, [`${keys[3]}.2`]: 1 });
+});
+
+test('bringing in an old line gives nothing back that was spent', () => {
+  const progress = played();
+  progress.purse.coins = 1200;
+  const line = saves.toLine(progress, ID);
+  const bring = () => Object.assign(progress, saves.better(progress, saves.fromLine(line, ID, game), game));
+  bring();
+  assert.equal(progress.purse.coins, 1200, 'the same line, nothing bought');
+  assert.ok(buy(progress.purse, game, 'engine') && buy(progress.purse, game, 'tyres'));
+  for (let i = 0; i < 3; i++) {
+    bring();
+    assert.deepEqual([progress.purse.coins, progress.purse.steps], [1200 - 600 - 250, { engine: 2, tyres: 1, nitro: 1 }]);
+  }
+  assert.ok(!buy(progress.purse, game, 'engine'));
 });
 
 test('finishes without a star are counted for each race and round, until there is a star', () => {
@@ -147,4 +168,15 @@ test('the count goes with the line to copy, and a purse without it is read', () 
   assert.equal(saves.missesOf(saves.clean(stored, game), game.races[2]), 0);
   stored.purse.misses = { [`${keys[2]}.1`]: 'x', [`${keys[2]}.2`]: 99, nonsense: 2 };
   assert.deepEqual(saves.clean(stored, game).purse.misses, { [`${keys[2]}.2`]: 3 });
+});
+
+test('the purse knows how many races there were, and who was ahead when the main rival was there', () => {
+  const { purse } = saves.emptyProgress(game);
+  const after = (ahead) => { noteDuel(purse, ahead); return purse.duel; };
+  assert.deepEqual([null, true, null, true, false].map((ahead) => ({ ...after(ahead) })), [
+    { met: 1, won: 0 }, { met: 2, won: 1 }, { met: 3, won: 1 }, { met: 4, won: 2 }, { met: 5, won: 0 },
+  ]);
+  for (let i = 0; i < 1000; i++) noteDuel(purse, true);
+  assert.ok(purse.duel.met < 1000 && purse.duel.won < 1000 && purse.duel.met % 3 === 1005 % 3, 'short in the line, and lines still take turns');
+  assert.deepEqual(saves.clean({ purse: { duel: { met: 'x', won: -4 } } }, game).purse.duel, { met: 0, won: 0 });
 });

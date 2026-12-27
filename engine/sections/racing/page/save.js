@@ -45,9 +45,9 @@ function mostOf(mine, found) {
 }
 
 /** Progress brought from another phone, with the better of the two in everything. */
-export function better(mine, found) {
+export function better(mine, found, game) {
   const both = { opens: Math.max(mine.opens, found.opens), car: found.car, races: mostOf(mine.races, found.races) };
-  if (mine.purse && found.purse) both.purse = { ...joinPurses(mine.purse, found.purse), again: mostOf(mine.purse.again, found.purse.again) };
+  if (mine.purse && found.purse) both.purse = { ...joinPurses(mine.purse, found.purse, game), again: mostOf(mine.purse.again, found.purse.again) };
   return both;
 }
 
@@ -87,10 +87,14 @@ export function toLine(progress, gameId) {
   return purse ? line + sealLine([purse], purseSeal(gameId, line)).slice(3) : line;
 }
 
-/** Reads a line back, or gives null when any of it is wrong. Only a purse that is wrong is left out, and the rest is read. */
+/**
+ * Reads a line back, or gives null when any of it is wrong. Only a purse that is wrong is left out and the rest is read:
+ * then `purseLost` is true, so that the page can say that coins and upgrades are missing.
+ */
 export function fromLine(text, gameId, game) {
-  const [, line, more] = /^(WVR(?:-[^-]*){5})(-.*)?$/.exec(String(text).replace(/\s+/g, '')) ?? [];
-  const purse = more && openLine(`WVR${more}`, purseSeal(gameId, line), '([0-9a-z._]{1,4000})');
+  // The check before the purse has six letters, so a wrong mark after it harms only the purse.
+  const [, line, more] = /^(WVR(?:-[^-]*){4}-[^-]{0,6})(.*)$/.exec(String(text).replace(/\s+/g, '')) ?? [];
+  const purse = more?.startsWith('-') && openLine(`WVR${more}`, purseSeal(gameId, line), '([0-9a-z._]{1,4000})');
   const parts = openLine(line, gameId, '([0-9a-z]{1,6})-([0-9a-z]{1,2})-([0-9a-z]{1,2})-([0-9a-z._]{1,2000})');
   if (!parts) return null;
   const [opens, car, flags] = parts.slice(0, 3).map((part) => parseInt(part, 36));
@@ -102,5 +106,7 @@ export function fromLine(text, gameId, game) {
       races[key] = { stars: Number(stars), best: parseInt(best, 36) / 1000 };
     }
   }
-  return clean({ opens, car, races, purse: purse && unpackPurse(purse[0]), settings: { ...unpackSettings(flags), steering: STEERING[flags >> 4] } }, game);
+  const found = clean({ opens, car, races, purse: purse && unpackPurse(purse[0]), settings: { ...unpackSettings(flags), steering: STEERING[flags >> 4] } }, game);
+  if (more && !purse && found.purse) found.purseLost = true;
+  return found;
 }

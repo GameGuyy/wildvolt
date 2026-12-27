@@ -97,10 +97,11 @@ function makeCar(car, index, top, start, { engine, tyres, nitro } = NO_STEPS) {
  * the bar that a second of drifting gives.
  */
 export function dialsOf(model, steps) {
+  // By the car alone, so that a step never changes to which speed the seconds are.
+  const to = model.speed > 215 ? 200 : 150;
   const car = makeCar(model, 0, model.speed / KMH, { s: 0, x: 0 }, steps);
   const kmh = (speed) => Math.round(speed * KMH);
   const one = (value) => Math.round(value * 100) / 100;
-  const to = car.top * KMH > 215 ? 200 : 150;
   const road = { phase: 'racing', track: { loop: true } };
   let steady = 0;
   while (car.speed * KMH < to) {
