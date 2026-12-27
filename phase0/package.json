@@ -5,12 +5,16 @@
   "type": "module",
   "scripts": {
     "build": "node board/build.mjs",
-    "test": "node --test test/*.test.mjs",
+    "kit": "npm run build && node kit/build.mjs",
+    "test": "npm run kit && node --test test/*.test.mjs",
     "test:browser": "npm run build && node --test test/browser.mjs"
   },
   "devDependencies": {
     "assemblyscript": "^0.28.21",
     "esbuild": "^0.28.2",
     "playwright-core": "^1.66.1"
+  },
+  "bin": {
+    "playkiln": "dist/playkiln.mjs"
   }
 }

@@ -17,6 +17,8 @@ import { MAX_BYTES, MAX_ENTRIES, readZip, writeZip } from './zip.mjs';
 
 const PROJECT_FILE = 'kiln.json';
 const LOG_FILE = 'log.jsonl';
+// Calls made before there is a project, kept in the folder the kit is run from.
+const EARLY_FILE = 'playkiln-early.jsonl';
 const FOLDERS = ['src', 'undo'];
 const SESSION_GAP = 30 * 60_000;
 // A project of 20 MB unpacked is never this big as a file.
@@ -99,7 +101,7 @@ export function titleFor(name) {
 }
 
 /** A file name from the title that every system accepts. */
-function slugFor(title) {
+export function slugFor(title) {
   const slug = title.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase()
     .replace(/[^a-z0-9]+/g, '-').replace(/^-/, '').slice(0, 40).replace(/-$/, '');
   if (!slug) return 'game';
@@ -126,7 +128,7 @@ function parseProject(bytes) {
 }
 
 /** Writes beside each target, then renames, so a stopped write leaves the old file whole. */
-function replaceFiles(paths, data, { failBeforeRename } = {}) {
+export function replaceFiles(paths, data, { failBeforeRename } = {}) {
   const temps = paths.map((path) => `${path}.${randomBytes(4).toString('hex')}.tmp`);
   try {
     for (const temp of temps) writeFileSync(temp, data);
@@ -183,7 +185,7 @@ const inLayout = (name) => name === PROJECT_FILE || name === LOG_FILE
   || FOLDERS.some((folder) => name.startsWith(`${folder}/`));
 
 /** Refuses names that point outside the folder or cannot be written on every system. */
-function checkSafeName(name) {
+export function checkSafeName(name) {
   // First of all: later checks must never work through a huge name.
   const parts = name.length <= MAX_NAME && name.replace(/\/$/, '').split('/');
   if (!parts || parts.length > MAX_PARTS) throw new Error('it holds a file name that is too long or too deep');
@@ -374,20 +376,46 @@ export function openProject(file, dir, { failAt } = {}) {
   return project;
 }
 
-/** Adds one command to the log. `now` is the time the call ended, for tests. */
-export function logCall(dir, { cmd, ms, inChars, outChars, now = Date.now() }) {
-  const path = join(dir, LOG_FILE);
-  plainly(`write the log in ${dir}`, () => {
+/** Adds lines to a log. A line cut off by a stopped command must not swallow the next one. */
+function appendLines(path, calls) {
+  plainly(`write the log in ${dirname(path)}`, () => {
     const before = existsSync(path) ? readFileSync(path, 'utf8') : '';
-    // A line cut off by a stopped command must not swallow this one.
     const newline = before && !before.endsWith('\n') ? '\n' : '';
-    appendFileSync(path, `${newline}${JSON.stringify({ at: now, cmd, ms, inChars, outChars })}\n`);
+    appendFileSync(path, `${newline}${calls.map((call) => `${JSON.stringify(call)}\n`).join('')}`);
   });
 }
 
-function readLog(dir) {
-  const path = join(dir, LOG_FILE);
-  const text = plainly(`read the log in ${dir}`, () => (existsSync(path) ? readFileSync(path, 'utf8') : ''));
+const logLine = ({ cmd, ms, inChars, outChars, joined, now = Date.now() }) => (
+  { at: now, cmd, ms, inChars, outChars, ...(joined && { joined }) }
+);
+
+/** Adds one command to the log. `now` is the time the call ended, for tests. */
+export function logCall(dir, call) {
+  appendLines(join(dir, LOG_FILE), [logLine(call)]);
+}
+
+/** Adds one command to the log kept in `folder` until there is a project to hold it. */
+export function logEarly(folder, call) {
+  appendLines(join(folder, EARLY_FILE), [logLine(call)]);
+}
+
+/**
+ * Moves the early log of `folder` into the project's log. When a project is being opened, those
+ * calls are the start of a new session, and the `open` that follows must be logged as `joined`.
+ * @returns {boolean} whether there was anything to move
+ */
+export function adoptEarly(folder, dir, { opening = false } = {}) {
+  const path = join(folder, EARLY_FILE);
+  const calls = readCalls(path);
+  if (!calls.length) return false;
+  if (opening) calls[0].fresh = true;
+  appendLines(join(dir, LOG_FILE), calls);
+  plainly(`clear the early log in ${folder}`, () => rmSync(path, { force: true }));
+  return true;
+}
+
+function readCalls(path) {
+  const text = plainly(`read the log in ${dirname(path)}`, () => (existsSync(path) ? readFileSync(path, 'utf8') : ''));
   return text.split('\n').flatMap((line) => {
     try {
       const call = JSON.parse(line);
@@ -401,17 +429,18 @@ function readLog(dir) {
 }
 
 /**
- * What the log adds up to. A new session starts at an `open`, or after 30 minutes without a call;
- * the time between sessions is not counted.
+ * What the log adds up to. A new session starts at an `open` (or at the calls made just before it in
+ * a new chat), or after 30 minutes without a call; the time between sessions is not counted.
  */
 export function report(dir) {
   const sessions = [];
   const perCommand = new Map();
   let calls = 0, inChars = 0, outChars = 0;
-  for (const call of readLog(dir)) {
+  for (const call of readCalls(join(dir, LOG_FILE))) {
     const start = call.at - call.ms;
     const session = sessions.at(-1);
-    if (!session || call.cmd === 'open' || start - session.end >= SESSION_GAP) {
+    const opens = call.fresh || (call.cmd === 'open' && !call.joined);
+    if (!session || opens || start - session.end >= SESSION_GAP) {
       sessions.push({ start, end: call.at });
     } else {
       session.end = call.at;
