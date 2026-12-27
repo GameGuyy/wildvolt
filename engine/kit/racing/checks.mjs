@@ -1,0 +1,213 @@
+// Judges a playtest: what stops the game from working (FAIL), and what would make it worse than it could be (WARN).
+// Every finding names the place in the source and a change that helps.
+import { LONGEST, middle, roadOf } from './playtest.mjs';
+import { piecesOf } from './road.mjs';
+
+const SHORT = 40;
+const LONG = 200;
+/** Wall hits and crashes in one piece of road, for each lap by the careful and the average driver. */
+const TOO_ROUGH = 0.5;
+/** The same for a shortcut: squeezing into one often brushes its wall. */
+const TOO_ROUGH_FORK = 1.2;
+/** How much slower a dearer car must be before it is worth a word: test times differ a little anyway. */
+const SLOWER = 1.03;
+const DULL = 700;
+/** Tracks whose bends differ less than this, on average, feel like one. */
+const SAME_ROAD = 0.35;
+
+const q = (name) => JSON.stringify(name);
+const at = ({ file, line }) => (file ? `${q(file)} line ${line}` : 'the game');
+const by = (runs, ...styles) => runs.filter(({ style }) => styles.includes(style));
+const sum = (list) => list.reduce((total, value) => total + value, 0);
+
+/** Words of real brands and games. Only the plain ones: this is a reminder, not a full list. */
+const BRANDS = new RegExp(`\\b(${[
+  'ferrari', 'lamborghini', 'porsche', 'bugatti', 'mclaren', 'koenigsegg', 'pagani', 'aston martin', 'maserati', 'bmw', 'audi',
+  'mercedes', 'toyota', 'nissan', 'honda', 'mazda', 'subaru', 'mitsubishi', 'ford', 'chevrolet', 'corvette', 'camaro', 'dodge',
+  'tesla', 'jaguar', 'lotus', 'volkswagen', 'hyundai', 'supra', 'huracan', 'aventador', 'chiron', 'veyron', 'asphalt',
+  'need for speed', 'forza', 'gran turismo', 'mario kart',
+].join('|')})\\b`, 'i');
+
+const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+const apart = (a, b) => Math.hypot(...rgb(a).map((v, i) => v - rgb(b)[i]));
+const brightness = (hex) => {
+  const [r, g, b] = rgb(hex).map((v) => (v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4));
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+};
+const contrast = (a, b) => {
+  const [low, high] = [brightness(a), brightness(b)].sort((x, y) => x - y);
+  return (high + 0.05) / (low + 0.05);
+};
+
+const pairs = (list) => list.flatMap((a, i) => list.slice(i + 1).map((b) => [a, b]));
+
+function checkRaces(game, results, find, tell) {
+  results.races.forEach(({ car, long, runs }, i) => {
+    const race = game.races[i];
+    const title = `race ${i + 1} ${q(race.name)}`;
+    const line = (key) => at(find.at('race', race.name, key));
+    if (long) {
+      tell('FAIL', `${title}: not raced, it would take about ${Math.round(long / 60)} minutes`, `fewer laps, or a shorter track (${line('laps')})`);
+      return;
+    }
+    const { def } = roadOf(game, race);
+    const pieces = piecesOf(game, race);
+    const place = (s) => at(find.piece(def.name, pieces.at(s).index));
+    const out = runs.filter(({ finished }) => !finished);
+    if (out.length) {
+      tell('FAIL', `${title}: ${out.length} of ${runs.length} test races were not finished in ${LONGEST} s`, `fewer laps or a shorter track (${line('laps')})`);
+      return;
+    }
+    const stuck = runs.find((run) => run.stuck !== null);
+    if (stuck) tell('FAIL', `${title}: a car stood still at ${stuck.stuck} m`, `widen or straighten the road there (${place(stuck.stuck)})`);
+
+    const time = middle(by(runs, 'average').map((run) => run.time));
+    if (time > LONG) tell('WARN', `${title}: takes ${Math.round(time)} s, long for a phone game`, `fewer laps (${line('laps')}); 60 to 150 s works best`);
+    if (time < SHORT) tell('WARN', `${title}: over in ${Math.round(time)} s`, `more laps (${line('laps')}) or a longer track; 60 to 150 s works best`);
+
+    const wins = (style) => by(runs, style).filter((run) => run.place === 1).length / by(runs, style).length;
+    const top = (style) => by(runs, style).filter((run) => run.place <= 3).length / by(runs, style).length;
+    const { level } = race;
+    const lower = `lower level from ${level} to about ${Math.max(0, level - 0.2).toFixed(2)} (${line('level')})`;
+    if (top('careful') === 0) {
+      tell('FAIL', `${title}: too hard, not even the careful driver came in the first three with ${q(car)}`, `${lower}, or let a quicker car open earlier`);
+    } else if (wins('careful') === 0) {
+      tell('WARN', `${title}: too hard, the careful driver never won with ${q(car)}`, `${lower}, or let a quicker car open earlier`);
+    } else if (top('average') === 0) {
+      tell('WARN', `${title}: too hard, the average driver never came in the first three with ${q(car)}`, lower);
+    } else if (i === 0 && top('average') < 0.5) {
+      tell('WARN', `${title}: hard for a first race, the average driver came in the first three in ${Math.round(top('average') * 100)}% of tries`, lower);
+    } else if (i >= Math.max(1, game.races.length / 2) && wins('hurried') >= 0.7) {
+      tell('WARN', `${title}: too easy, even the hurried driver won ${Math.round(wins('hurried') * 100)}% of tries with ${q(car)}`,
+        level < 0.85 ? `raise level from ${level} to about ${Math.min(1, level + 0.25).toFixed(2)} (${line('level')})` : `more rivals or a track with tighter bends (${line('rivals')})`);
+    }
+  });
+
+  if (game.races.length > 2 && game.races.at(-1).level <= game.races[0].level) {
+    const { name } = game.races.at(-1);
+    tell('WARN', `the last race ${q(name)} has level ${game.races.at(-1).level}, no higher than the first`, `let level rise from race to race, as from 0.2 to 0.9 (${at(find.at('race', name, 'level'))})`);
+  }
+  for (const [a, b] of pairs(game.races)) {
+    if (a.track === b.track && a.laps === b.laps && a.rivals === b.rivals && Math.abs(a.level - b.level) < 0.1) {
+      tell('WARN', `races ${q(a.name)} and ${q(b.name)} are the same race`, `another track, or other laps, rivals and level (${at(find.at('race', b.name))})`);
+    }
+  }
+}
+
+/** Looks at each track with everything that happened on it, in all its races. */
+function checkTracks(game, results, find, tell) {
+  for (const def of game.tracks) {
+    const numbers = game.races.flatMap((race, i) => (race.track === def.name && results.races[i].runs.length ? [i] : []));
+    if (!numbers.length) continue;
+    const { track } = roadOf(game, game.races[numbers[0]]);
+    const pieces = piecesOf(game, game.races[numbers[0]]);
+    const where = (index) => at(find.piece(def.name, index));
+    const runs = numbers.flatMap((i) => results.races[i].runs);
+    const total = (key, number) => sum(runs.map((run) => run[key][number] ?? 0));
+    const title = `track ${q(def.name)}`;
+
+    const tries = sum(numbers.map((i) => by(results.races[i].runs, 'careful', 'average').length * (track.loop ? game.races[i].laps : 1)));
+    const rough = new Map();
+    for (const run of by(runs, 'careful', 'average')) {
+      for (const s of [...run.crashes, ...run.walls]) {
+        const { index } = pieces.at(s);
+        rough.set(index, (rough.get(index) ?? 0) + 1);
+      }
+    }
+    for (const [index, hit] of rough) {
+      const piece = def.pieces[index];
+      if (hit / tries <= (piece.kind === 'fork' ? TOO_ROUGH_FORK : TOO_ROUGH)) continue;
+      tell('WARN', `${title}: cars hit the wall ${(hit / tries).toFixed(1)} times a lap in ${pieces.name(index)}`,
+        `${piece.kind === 'turn' ? `a radius above ${piece.radius}, more bank` : 'a gentler bend before it'} or a wider road (${where(index)})`);
+    }
+
+    track.ramps.forEach((ramp, n) => {
+      const index = def.pieces.flatMap((piece, i) => (piece.kind === 'ramp' ? [i] : []))[n];
+      const jumps = total('jumps', n);
+      if (!jumps) tell('WARN', `${title}: nobody ever jumped from ${pieces.name(index)}`, `move it to a straight that the cars reach at speed (${where(index)})`);
+      else if (ramp.spin !== 'none' && total('tricks', n) < jumps * 0.3) {
+        tell('WARN', `${title}: cars leave ${pieces.name(index)} too low to do its ${ramp.spin}`, `more height for its length, or a longer straight before it (${where(index)})`);
+      }
+    });
+    track.forks.forEach((fork, n) => {
+      const index = def.pieces.flatMap((piece, i) => (piece.kind === 'fork' ? [i] : []))[n];
+      if (!total('forks', n)) tell('WARN', `${title}: no car ever got into the shortcut ${pieces.name(index)}`, `a straight before it, or a wider shortcut (${where(index)})`);
+    });
+    const missed = track.boosts.flatMap((pad, n) => (total('pads', n) ? [] : [pad]));
+    if (missed.length) {
+      const { index } = pieces.at(missed[0].s);
+      tell('WARN', `${title}: nobody drove over ${missed.length === 1 ? 'the boost' : `${missed.length} of the boosts, the first`} in ${pieces.name(index)}`, `put boosts on straights or in the middle of long bends (${where(index)})`);
+    }
+    if (!sum(by(runs, 'careful', 'average').map((run) => run.drifts))) {
+      tell('WARN', `${title}: nobody drifted, so nitro fills slowly`, `add bends of 60 degrees or more with a radius of 60 to 110 (${at(find.at('track', def.name))})`);
+    }
+    const dull = pieces.dullest();
+    if (dull.long > DULL) tell('WARN', `${title}: ${Math.round(dull.long)} m with no bend, ramp or shortcut from ${pieces.name(dull.index)} on`, `break it up with a bend or a ramp (${where(dull.index)})`);
+  }
+
+  const used = game.tracks.filter((def) => game.races.some((race) => race.track === def.name));
+  for (const [a, b] of pairs(used)) {
+    const [one, two] = [a, b].map((def) => piecesOf(game, game.races.find((race) => race.track === def.name)));
+    if (one.unlike(two) < SAME_ROAD) {
+      tell('WARN', `tracks ${q(a.name)} and ${q(b.name)} have nearly the same road`, `change the order, side and size of the bends in one (${at(find.at('track', b.name))})`);
+    }
+  }
+}
+
+function checkLooks(game, find, tell) {
+  const looks = Object.values(game.looks).filter(({ name }) => game.tracks.some((track) => track.look === name));
+  if (game.tracks.length > 1 && looks.length === 1) {
+    tell('WARN', `all tracks use the look ${q(looks[0].name)}`, `write another look with other colours, time and weather, and use it for a track (${at(find.at('look', looks[0].name))})`);
+  }
+  for (const [a, b] of pairs(looks)) {
+    if (a.time === b.time && a.weather === b.weather && ['sky', 'horizon', 'ground'].every((key) => apart(a[key], b[key]) < 60)) {
+      tell('WARN', `looks ${q(a.name)} and ${q(b.name)} are hard to tell apart`, `another time or weather, or other sky and ground colours (${at(find.at('look', b.name))})`);
+    }
+  }
+  for (const look of looks) {
+    const line = (key) => at(find.at('look', look.name, key));
+    if (contrast(look.line, look.road) < 2) tell('WARN', `look ${q(look.name)}: the lines hardly show on the road`, `a lighter line or a darker road (${line('line')})`);
+  }
+}
+
+const HANDLING = ['pull', 'grip', 'drift', 'nitro'];
+
+function checkCars(game, results, find, tell) {
+  const line = (car, key) => at(find.at('car', car.name, key));
+  const count = game.cars.length;
+  for (const [a, b] of pairs(game.cars)) {
+    if (Math.abs(a.speed - b.speed) < 8 && HANDLING.every((key) => Math.abs(a[key] - b[key]) < 0.12)) {
+      tell('WARN', `cars ${q(a.name)} and ${q(b.name)} drive alike`, `make one of them the best at something: speed, grip, drift or nitro (${line(b, 'speed')})`);
+    }
+    if (a.body === b.body && apart(a.paint, b.paint) < 90) {
+      tell('WARN', `cars ${q(a.name)} and ${q(b.name)} look alike`, `another body or a very different paint (${line(b, 'body')})`);
+    }
+  }
+  const start = game.cars.find(({ name }) => name === game.startCar);
+  game.cars.forEach((car, i) => {
+    if (!results.solo.length) return;
+    const better = game.cars.findIndex((other, j) => other.stars < car.stars && results.solo[j] * SLOWER < results.solo[i]);
+    if (better >= 0 && car !== start) {
+      tell('WARN', `car ${q(car.name)} needs ${car.stars} stars but was slower (${results.solo[i]} s) than ${q(game.cars[better].name)} (${results.solo[better]} s) on race ${results.races.findIndex(({ long }) => !long) + 1}`,
+        `more speed or grip, or fewer stars (${line(car, 'speed')})`);
+    }
+    if (count > 1 && game.races.length > 1 && car.stars > 3 * (game.races.length - 1)) {
+      tell('WARN', `car ${q(car.name)} opens only after every race is won`, `at most ${3 * (game.races.length - 1)} stars (${line(car, 'stars')})`);
+    }
+  });
+}
+
+/** All findings of a finished playtest, the worst first: { level, text }[]. `find` is what `makeFinder` gives. */
+export function judge(game, results, find) {
+  const found = [];
+  const tell = (level, text, fix) => found.push({ level, text: `${text} -> ${fix}` });
+  checkRaces(game, results, find, tell);
+  checkTracks(game, results, find, tell);
+  checkLooks(game, find, tell);
+  checkCars(game, results, find, tell);
+  const named = [['game', { name: game.title }], ...game.cars.map((car) => ['car', car]), ...game.tracks.map((track) => ['track', track]), ...game.races.map((race) => ['race', race])];
+  for (const [type, { name }] of named) {
+    if (BRANDS.test(name)) tell('WARN', `${type} ${q(name)} is named after a real brand or game`, `a name of your own (${at(find.at(type, name))})`);
+  }
+  return found.sort((a, b) => (a.level === b.level ? 0 : a.level === 'FAIL' ? -1 : 1));
+}

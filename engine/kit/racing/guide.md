@@ -1,0 +1,233 @@
+# Playkiln racing guide
+
+This makes a 3D arcade racing game for phones: up to 12 cars, 16 tracks and 40 races, with ramps, drifts, nitro, shortcuts, knockouts, rivals, a garage, stars, music, sound and saves. You write what is special: the places, roads, cars and races. The engine brings the driving, drawing, menus and rivals.
+
+If this text is cut short where you read it, save it and read it in parts: `node playkiln.mjs guide racing > guide.txt`.
+
+## Working steps
+
+Keep messages to the person short. Go from step to step without waiting.
+
+1. **Decide the idea** in a few lines: title, 3 to 4 places that look nothing alike, 5 cars with a character each, 6 to 8 races. The person's wishes come first.
+2. **Start:** `node playkiln.mjs new "Neon Coast" --kind racing`. It makes a small plain starter with four files: `game.kl`, `cars.kl`, `tracks.kl`, `races.kl`.
+3. **Write your own four files** in the current folder (not in `game/src`) and add each one with `node playkiln.mjs write game.kl`. Under the same name it replaces the starter's file. A file with mistakes is refused, with the line and the fix. Until all four are in, `write` lists what does not fit together yet. That is normal.
+4. **Play:** `node playkiln.mjs play`. Test drivers race every race for real. Read every line, and **open the pictures** it names with your image viewer.
+5. **Fix** each FAIL and WARN: each names a file, a line and a change. Edit your own copy, `write` it, `play` again. Then improve what looks dull in the pictures. `node playkiln.mjs play "Track name"` draws six moments and a large map of one track.
+6. **Ship:** `node playkiln.mjs ship`. Give the person both files that it names, and say:
+   - the web file (`.html`) is the game. Open it in the phone's browser; it needs no internet;
+   - a new chat remembers nothing of this one: to change the game there, attach the project file (`.kiln.zip`) or the web file;
+   - what was tested and what was not: see "What play cannot tell".
+
+Later wishes: edit, write, play, ship again. Progress in the game is kept when races and cars keep their names.
+
+## Commands
+
+| Command | What it does |
+|---|---|
+| `new "<name>" --kind racing` | Starts a project in the folder `game` |
+| `write <file>` | Checks one `.kl` file and adds or replaces it |
+| `remove <file>` | Takes a file out of the project |
+| `undo` | Takes back the last `write` or `remove` (one step) |
+| `play` | Races everything, reports, draws pictures. Usually 10 to 40 s |
+| `play "<track>"` | Pictures of one track |
+| `ship` | Writes the web file and the project file. Refuses while anything is open |
+| `ship --keep-warnings` | Ships with WARN lines open. Only for ones that you looked at and want |
+| `open <file>` | Continues from a project file or a shipped web file |
+| `inspect <topic>` | One part of this guide, or `inspect warnings` |
+| `doctor`, `report` | About this computer; how long the work took |
+
+Each is typed after `node playkiln.mjs`. Add `--dir <folder>` for a project folder other than `game`.
+
+## The language
+
+Files hold blocks. A block has a name and lines of `key: value`. Commas and line ends both separate. Comments start with `//`. Blocks may stand in any file and in any order. Every key below may be left out, except where it says needed.
+
+### Game and music
+
+```kl
+game "Neon Coast" { kind: racing, start_car: "Tern" }
+
+music { mood: dreamy, tempo: 118, key: f_sharp_minor }
+
+car "Tern" { stars: 0 }
+```
+
+- `start_car` must have `stars: 0`.
+- `mood`: driving, bright, dark, dreamy, fierce. `tempo`: 60 to 200. `key`: a note with `_major` or `_minor`, such as `c_major`, `b_flat_minor`.
+
+### Looks
+
+A look is the light, weather and colours of a place. Each track uses one.
+
+```kl
+look coral_dusk {
+  time: dusk, weather: clear, fog: 0.25
+  sky: #3b2a6b, horizon: #ff9a6b, sun: #ffe0b0
+  ground: #3d5a45, road: #34353f, line: #ffe9c2, glow: #38f0d0
+}
+```
+
+- `time`: day, dusk, night. `weather`: clear, rain, dust, snow. Weather changes how it looks and sounds, not how cars grip.
+- `fog`: 0 to 1. Above 0.6 the next bend is hard to see.
+- `glow` colours boosts, arrows, kerbs and signs. Make it strong and unlike the ground.
+- `line` must stand out from `road`. Keep `road` darker than `ground` by day.
+
+### Cars
+
+```kl
+car "Old Heron" {
+  body: muscle, paint: #e2562b, trim: #17181d, stripe: #f7f0e0, spoiler: lip, height: normal
+  speed: 312, pull: 0.7, grip: 0.45, drift: 0.9, nitro: 0.6, stars: 6
+}
+```
+
+| Key | Values |
+|---|---|
+| `body` | wedge, coupe, muscle, rally, hyper, buggy |
+| `paint`, `trim`, `stripe` | a colour; `stripe` may be `none` |
+| `spoiler` | none, lip, wing, tall |
+| `height` | low, normal, high |
+| `speed` | 180 to 450, as on the dial. Good games stay between 280 and 380 |
+| `pull` | 0 to 1: how fast it gains speed |
+| `grip` | 0 to 1: how fast it can take bends |
+| `drift` | 0 to 1: how well it slides, which fills the nitro |
+| `nitro` | 0 to 1: how strong and long a burst is |
+| `stars` | stars needed to open it. A win gives 3, second place 2, third 1, for each race |
+
+### Tracks
+
+A track is pieces of road, one after another, in metres and degrees.
+
+```kl
+look dune { time: day, weather: dust, sky: #4a8fd0, horizon: #ffdfae, ground: #cf9a5c, road: #4d4a52, glow: #ff7a2f }
+
+// A loop: the turns add up to 360 degrees to the right.
+track "Lantern Dunes" {
+  look: dune, width: 16, loop: yes
+  straight 260 { boost at 170, scenery: rocks }
+  turn right 60 radius 120 bank 6
+  straight 150
+  ramp 18 height 2.5 spin flat
+  straight 230 { scenery: fields }
+  turn right 110 radius 95 bank 8
+  fork left 200 { boost at 90 }
+  turn right 60 radius 110 climb 6
+  straight 120 { boost at 50, scenery: arches }
+  turn left 50 radius 100 climb -6 { scenery: rocks }
+  turn right 75 radius 90 bank 8
+  straight 200 { boost at 60, scenery: stands }
+}
+
+// A sprint from one place to another: no laps, and it may end anywhere.
+track "Dry River" {
+  look: dune, width: 15, loop: no
+  straight 260 { boost at 170, scenery: stands }
+  turn left 70 radius 95 bank 8 { scenery: rocks }
+  turn right 100 radius 80 climb 8 bank 10
+  straight 160 { boost at 60, scenery: tunnel }
+  ramp 20 height 3.5 spin roll
+  straight 260 { scenery: fields }
+  turn right 60 radius 110 climb -8
+  fork right 220 { width: 7, boost at 80 }
+  turn left 120 radius 75 bank 12
+  straight 180 { boost at 60, scenery: bridge }
+  turn right 50 radius 130
+  straight 300 { boost at 120, scenery: stands }
+}
+```
+
+| Piece | Written | Notes |
+|---|---|---|
+| Straight | `straight 220` | 10 to 2000 long |
+| Bend | `turn right 70 radius 90` | `left` or `right`, 5 to 350 degrees, radius 15 to 1000 |
+| Ramp | `ramp 18 height 3 spin roll` | 8 to 40 long, height 0.5 to 8. At least 4 times as long as high. `spin`: none, flat (like a plate), roll, flip (end over end) |
+| Shortcut | `fork left 200` | 100 to 600 long. The main road swings out; the shortcut leaves on the named side, nearly straight and narrow |
+
+- After the numbers, a bend, straight or fork takes `climb 8` (metres up; negative goes down). A bend also takes `bank 10` (0 to 30 degrees).
+- In `{ }`: `boost at 90` (metres from the start of the piece; repeat for more), `scenery: ...`, `width: ...` (8 to 30; for a shortcut 5 to 12).
+- `scenery`: palms, pines, towers, neon, rocks, stands, cranes, fields and none go on until the next one is named. tunnel, bridge and arches belong to their own piece only.
+- `width` of a track: 8 to 30. 14 to 17 is good; under 12 is rough with rivals.
+- `loop: yes` closes the road by itself with a last stretch. It can only do that when the turns add up to about 360 degrees one way (right minus left) and the last piece ends some way behind the start line, heading towards it.
+
+**Making a loop close.** Draw it on paper as a rectangle with bumps: four sides, about 90 degrees at each corner. Every extra bend one way needs the same the other way. If `write` says it cannot be closed, it tells how far the end is from the start line: "300 behind and 80 to the right". Make the straight that runs in that direction longer or shorter by that much. Or start from the loop above and change it piece by piece.
+
+**Bridges.** A road may cross over itself if one part is 7 m or more higher. Climb before, come down after.
+
+### Races
+
+```kl
+car "Tern" { stars: 0 }
+look plain { time: day }
+track "Ring" {
+  look: plain
+  straight 300
+  turn right 180 radius 90
+  straight 300
+  turn right 180 radius 90
+}
+race "First Light" { track: "Ring", laps: 3, rivals: 5, level: 0.2 }
+```
+
+- `track` is needed. `laps`: 1 to 10 (1 on a sprint). `rivals`: 1 to 7.
+- `level`: 0 to 1, how good the rivals are. Their cars are matched to the player's.
+
+## What makes it good
+
+### Tracks that are fun
+
+- **Aim at 60 to 120 seconds a race.** A car covers about 55 m each second: 4,000 to 6,000 m in all, so 2 or 3 laps of 2,000 m, or a sprint of 4,000 m.
+- **Something new every 5 seconds,** about 250 m: a bend, a ramp, a shortcut, a boost, a new sight. Never 700 m of plain road.
+- **Mix the bends.** Radius 60 to 100 with 60 to 120 degrees asks for a drift, which fills the nitro. Radius 120 to 200 is taken flat out. Three equal bends in a row are dull; a tight one after a fast one is exciting. Left after right makes a swing.
+- **Bank** tight bends 6 to 12, so that they can be taken quickly.
+- **Start** with a straight of 200 or more. End a sprint with one of 250 or more.
+- **Ramps** need speed and room: 120 m of straight before, 200 to 280 m after. Height 2 to 4 is right. Use one or two on a track; make one the big moment, with `spin roll` before a view.
+- **Shortcuts:** one on a track, with a straight or a gentle bend before it. Put a boost inside, so that it is worth the risk.
+- **Boosts** belong where the way ahead is clear: on straights, 60 m or more before a bend.
+- **Height** gives views. Climb 8 to 15 over one or two bends, race along the top, then drop.
+- **Give each track one sight to remember:** a tunnel that opens onto a bridge, stands at the finish, neon after a dark climb. Change scenery 3 to 5 times a lap.
+
+### Places that differ
+
+Change at least three of: time, weather, ground colour, scenery, shape of the road. For example a wet harbour at dusk (cranes, palms), a dusty noon desert (rocks, wide long bends), a snowy pass (pines, tight and steep), a neon city at night (sprint, neon, towers). A place with the same road and other colours still feels the same.
+
+### Cars that differ
+
+Give each car one thing it is best at and one weakness, another `body`, and a paint that nobody confuses. The dearer car should win a race against the cheaper one.
+
+| Role | speed | pull | grip | drift | nitro | stars |
+|---|---|---|---|---|---|---|
+| Friendly start car | 290 | 0.55 | 0.6 | 0.55 | 0.5 | 0 |
+| Quick off the line, holds bends | 298 | 0.8 | 0.8 | 0.65 | 0.45 | 3 |
+| Drifter, wild in bends | 315 | 0.7 | 0.4 | 0.95 | 0.6 | 6 |
+| Jumper with strong nitro | 318 | 0.95 | 0.65 | 0.7 | 0.8 | 10 |
+| The dream car | 350 | 0.85 | 0.8 | 0.65 | 0.9 | 15 |
+
+The last car should open with two or three races left to enjoy it. With 8 races there are 24 stars.
+
+### Difficulty that grows
+
+- First race: `level: 0.2`, 4 or 5 rivals, the widest and gentlest track. A beginner should come in the first three.
+- Then raise `level` by about 0.1 a race, up to 0.85 or 0.9 in the last. Use each track twice: later with more laps, more rivals and a higher level.
+- In `play`, the careful driver should win nearly always at first and sometimes at the end; the hurried one should win rarely after the first races.
+
+### Names and feeling
+
+Short names that make a picture: "Salt Shaker", "White Out". One mood for the whole game, and music that fits it. No real car makers, models, places with a trademark, or names from other games.
+
+## Reading play
+
+- **FAIL** must be fixed: a race that cannot be finished or won. **WARN** makes the game worse. Both end with `->` and a change.
+- "Wins: careful 5/5, average 4/5, hurried 1/5" counts races won out of races driven. All three at 5/5 is too easy.
+- Drifts and nitro near 0 mean too few real bends. Many crashes mean a bend that surprises: see its line.
+- `drive.png`: is the road easy to read? Does each place look like itself? Is there something to see on both sides? `maps.png`: does each track have its own shape, with ramps on straights? `cars.png`: can you tell the cars apart at once?
+
+## What play cannot tell
+
+The races are real: the same rules and physics as in the finished game, driven by three test drivers. But no person and no phone took part. Nobody has yet judged how the driving feels in the hand, how the game looks and sounds on the phone, how smoothly it runs there, or whether it is fun. The pictures are drawn by the kit; the phone's picture has more detail. Tell the person this, and ask them to play it. `Test my phone` in the game's settings measures the speed on their phone and gives a line of text that they can send you.
+
+## Limits
+
+- This section makes racing games only, and `ship` makes a web file only: no app store file.
+- You cannot add rules, controls, screens, models, pictures or sounds of your own yet. If the person asks for one, say so.
+- No online play, no money, no advertising. Progress is saved in the browser that plays the game.
+- At most 40 files, 12 cars, 16 tracks, 20 looks, 40 races, and 200 pieces a track. A race over 300 seconds is not tested, and `play` fails it.

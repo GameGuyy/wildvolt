@@ -136,7 +136,7 @@ function record(command, dir, call, ok, next) {
 }
 
 /** The parts of a kit whose replies say how to call it. */
-export function makeShell(self) {
+export function makeShell(self, newExample = 'new "Name"') {
   function splitArgs(argv) {
     const words = [];
     let dir = 'game';
@@ -156,7 +156,7 @@ export function makeShell(self) {
   function project(dir) {
     if (!hasProject(dir)) {
       throw new Error(`There is no project in ${dir}. If you started one, the current folder may have changed: go back to it. `
-        + `Otherwise start one with: ${self} new "Name", or restore one with: ${self} open <file>`);
+        + `Otherwise start one with: ${self} ${newExample}, or restore one with: ${self} open <file>`);
     }
     return loadProject(dir);
   }
@@ -166,12 +166,15 @@ export function makeShell(self) {
     return value;
   };
 
-  /** Commands that are the same in every kit. `commands` gives the kit's whole list, for its report. */
-  const common = (commands) => ({
+  /**
+   * Commands that are the same in every kit. `commands` gives the kit's whole list, for its report.
+   * `longestWait` keeps `wait` below the time one command may run.
+   */
+  const common = (commands, { longestWait = 3600, version } = {}) => ({
     async wait({ args, stream }) {
-      const seconds = Number(need(args[0], 'wait 60'));
-      if (!Number.isInteger(seconds) || seconds < 1 || seconds > 3600) {
-        throw new Error(`Give a whole number of seconds from 1 to 3600, like: ${self} wait 60`);
+      const seconds = Number(need(args[0], 'wait 30'));
+      if (!Number.isInteger(seconds) || seconds < 1 || seconds > longestWait) {
+        throw new Error(`Give a whole number of seconds from 1 to ${longestWait}, like: ${self} wait 30`);
       }
       const start = Date.now();
       for (let second = 1; second <= seconds; second++) {
@@ -205,6 +208,7 @@ export function makeShell(self) {
 
     report({ dir, say }) {
       project(dir);
+      if (version) say(`Playkiln ${version}`);
       const sum = report(dir, [...Object.keys(commands()), 'welcome', 'other']);
       say(`Calls: ${sum.calls}. Sessions: ${sum.sessions}. Minutes inside sessions: ${sum.minutes}.`);
       say(`Sent by the AI: about ${sum.inTokens} tokens. Printed by the kit: about ${sum.outTokens} tokens.`);

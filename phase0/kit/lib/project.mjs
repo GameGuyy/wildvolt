@@ -12,7 +12,7 @@ import { MAX_BYTES, MAX_ENTRIES, readZip, writeZip } from './zip.mjs';
 
 /**
  * @typedef {{ name: string, gameId: string, version: number, secret: string, finished: boolean,
- *   notes: string[], kit?: string }} Project
+ *   notes: string[], kit?: string, kind?: string }} Project
  */
 
 const PROJECT_FILE = 'kiln.json';
@@ -122,6 +122,7 @@ function parseProject(bytes) {
     && typeof p.secret === 'string' && /^[a-z]{1,20}$/.test(p.secret)
     && typeof p.finished === 'boolean'
     && (p.kit === undefined || (typeof p.kit === 'string' && /^[\d.]{1,20}$/.test(p.kit)))
+    && (p.kind === undefined || (typeof p.kind === 'string' && /^[a-z]{1,20}$/.test(p.kind)))
     && Array.isArray(p.notes) && p.notes.length <= 200
     && p.notes.every((note) => typeof note === 'string' && note.length <= 2000);
   if (!valid) throw new Error(`not a Playkiln project: ${PROJECT_FILE} is damaged`);
@@ -153,8 +154,8 @@ export function writeProject(dir, project) {
   plainly(`save the project in ${dir}`, () => replaceFiles([join(dir, PROJECT_FILE)], text));
 }
 
-/** `kit` is the version of the kit that made it. @returns {Project} */
-export function newProject(dir, name, kit) {
+/** `more` may hold `kit`, the version of the kit that made it, and `kind`, its kind of game. @returns {Project} */
+export function newProject(dir, name, more = {}) {
   return plainly(`start a project in ${dir}`, () => {
     checkFolder(dir);
     if (existsSync(join(dir, PROJECT_FILE))) {
@@ -168,7 +169,7 @@ export function newProject(dir, name, kit) {
       secret: WORDS[randomInt(WORDS.length)],
       finished: false,
       notes: [],
-      ...(kit && { kit }),
+      ...more,
     };
     writeProject(dir, project);
     return project;
@@ -361,11 +362,12 @@ function replaceParts(dir, files, failAt) {
  * whole file is good. A copy of the same game already in `dir` is replaced.
  * @param {string} file
  * @param {string} dir
- * @param {{ failAt?: string, check?: (files: Map<string, Buffer>) => void }} [options] `failAt` is for the test of a
- *   stopped replacement; `check` may throw a reason to refuse the files before anything is written
+ * @param {{ failAt?: string, check?: (files: Map<string, Buffer>) => void, unwrap?: (bytes: Buffer) => Buffer }} [options]
+ *   `failAt` is for the test of a stopped replacement; `check` may throw a reason to refuse the files before anything is
+ *   written; `unwrap` may take the project out of another kind of file
  * @returns {Project}
  */
-export function openProject(file, dir, { failAt, check } = {}) {
+export function openProject(file, dir, { failAt, check, unwrap = (all) => all } = {}) {
   const refuse = (why) => new Error(`That file is not a Playkiln project: ${why}.`);
   const bytes = plainly(`read ${file}`, () => {
     const stat = statSync(file);
@@ -375,7 +377,7 @@ export function openProject(file, dir, { failAt, check } = {}) {
   });
   let files, project;
   try {
-    files = unpack(bytes);
+    files = unpack(unwrap(bytes));
     if (!files.has(PROJECT_FILE)) throw new Error(`there is no ${PROJECT_FILE} inside`);
     project = parseProject(files.get(PROJECT_FILE));
     check?.(files);
