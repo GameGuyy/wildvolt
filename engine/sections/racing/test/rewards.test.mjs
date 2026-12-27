@@ -44,11 +44,11 @@ test('rivals have the speed of the race, and never a larger share of what the pl
   assert.deepEqual([200, 307, 400].map((top) => speed(top, 2)), [202, 310, 392]);
 });
 
-test('finishes without a star make the rivals slower, a little for the first one', () => {
+test('each finish without a star makes the rivals slower, three times at most', () => {
   const race = { pace: [300, 310], share: [1, 1.03] };
   for (const round of [1, 2]) {
     const share = [0, 1, 2, 3, 4, 9].map((misses) => rivalSpeed(race, 300, round, misses) / rivalSpeed(race, 300, round, 0));
-    share.forEach((value, misses) => assert.ok(Math.abs(value - (1 - [0, 0.025, 0.06, 0.105][Math.min(3, misses)])) < 0.002, `${share}`));
+    share.forEach((value, misses) => assert.ok(Math.abs(value - (1 - [0, 0.035, 0.07, 0.105][Math.min(3, misses)])) < 0.002, `${share}`));
   }
   const top = (one, misses) => createRace(one, 4, { steps: NO_STEPS, misses }).cars[1].top;
   assert.ok(top(game, 2) < top(game, 0) * 0.96);

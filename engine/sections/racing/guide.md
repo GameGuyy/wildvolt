@@ -195,11 +195,12 @@ race "First Light" { track: "Ring", level: 0.2, goal: perfect_nitro, paint: gold
 - Coins buy steps of engine, tyres and nitro: three each, for 250, 600 and 1200. They belong to the player and work in every car. Cars still open by stars.
 - Each race has a goal. It counts only with a star, so in the first three. The first time it pays 100 and wins a new paint.
 - A star in the last race opens a second round: the same races, faster rivals, harder goals, pay times 1.5.
-- `help`: each finish of a race without a star makes its rivals a little slower, until there is one. The player is not told. `help: no` turns it off.
+- `help`: each finish of a race without a star makes its rivals a little slower, until there is one; first places in a row make the next rivals a little faster. The player is not told. `help: no` turns off both.
+- A shop sells what never changes a race: 3 nitro flames, 3 tyre smokes, the paint of a missed goal after round one, and the main rival's colours after 3 wins against that rival. `flames` and `smokes` name up to 3 colours each: `flames: #4dff88 #ff4fd8`. `shop: no` closes it.
 - `coins`: few, normal, many. Pay and prices move together, so the game keeps its pace. There are no numbers to set: with other ones all is bought after one race, or nothing ever.
 - `on: no`, or no block: no coins, upgrades, goals or second round, only stars.
 
-**A race** may name its `goal`: no_walls (at most one hard hit), shortcuts (every one, in each lap), perfect_nitro (several), time (under so many seconds), long_drift (several of 1.5 seconds). The kit sets the numbers so that whoever tries can do it and nobody does by luck. Name none and it picks one that fits; in the first two races that is an easy gift. `play` chooses the goals, and says when yours does not fit. `paint` is what the goal wins: lime, violet, coral, sky, black, gold, matt, chrome, or a colour such as `#d9a520`.
+**A race** may name its `goal`: no_walls (at most one hard hit), shortcuts (every one, in each lap), perfect_nitro (several), time (under so many seconds), long_drift (several; a long drift lasts 1.5 seconds or more), beat_rival (finish ahead of the main rival). The kit sets the numbers so that whoever tries can do it and nobody does by luck. Name none and it picks one that fits; in the first two races that is an easy gift, in the last one mostly beat_rival. A later goal of the same kind asks for more. `play` chooses the goals, and says when yours does not fit. `paint` is what the goal wins: lime, violet, coral, sky, black, gold, matt, chrome, or a colour such as `#d9a520`.
 
 **`rival`** is a person to beat, with or without `rewards`. All of it may be left out; the kit has names, cars, tags and lines for each mood.
 - `mood`: calm, friendly, proud, sly (takes shortcuts), angry (brave, pushes, hard words).
@@ -220,7 +221,8 @@ race "First Light" { track: "Ring", level: 0.2, goal: perfect_nitro, paint: gold
 | It is too easy | raise `level`, or more `rivals` |
 | Add gold paint | `paint: gold` in a race: its goal wins it |
 | A police chase | tell the person that there is no chase and no police yet; the nearest is `rival "Officer" { mood: angry, main: yes }`, who pushes, in a race with `rivals: 1` |
-| Losing should not make it easier | `help: no` in `rewards` |
+| Losing should not make it easier, winning not harder | `help: no` in `rewards` |
+| Pink nitro flames | `flames: #ff4fd8` in `rewards`: the shop sells it |
 | Make a race game with my bike, rival is angry, give lots of coins | tell the person that there are no bikes yet; `body: buggy` in their colours, `mood: angry`, `coins: many` |
 
 ## What makes it good

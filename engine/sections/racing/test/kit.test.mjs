@@ -130,7 +130,7 @@ describe('texts', () => {
   });
 
   test('the guide names every word of the language', () => {
-    for (const word of ['wedge', 'coupe', 'muscle', 'rally', 'hyper', 'buggy', 'palms', 'pines', 'towers', 'neon', 'rocks', 'stands', 'cranes', 'arches', 'tunnel', 'bridge', 'fields', 'driving', 'fierce', 'dust', 'fork', 'ramp', 'bank', 'climb', 'spoiler', 'stripe', 'tempo', 'start_car', 'rewards', 'rival', 'few', 'normal', 'many', 'main', 'says', 'says_won', 'says_lost', 'says_again', 'tag', 'help', ...Object.keys(MOODS), ...GOALS, ...Object.keys(PAINTS)]) {
+    for (const word of ['wedge', 'coupe', 'muscle', 'rally', 'hyper', 'buggy', 'palms', 'pines', 'towers', 'neon', 'rocks', 'stands', 'cranes', 'arches', 'tunnel', 'bridge', 'fields', 'driving', 'fierce', 'dust', 'fork', 'ramp', 'bank', 'climb', 'spoiler', 'stripe', 'tempo', 'start_car', 'rewards', 'rival', 'few', 'normal', 'many', 'main', 'says', 'says_won', 'says_lost', 'says_again', 'tag', 'help', 'shop', 'flames', 'smokes', ...Object.keys(MOODS), ...GOALS, ...Object.keys(PAINTS)]) {
       assert.match(GUIDE, new RegExp(`\\b${word}\\b`));
     }
   });
