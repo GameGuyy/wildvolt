@@ -195,3 +195,16 @@ test('a file grows by at most 60 KB with one style', () => { // from 232,728 byt
   }
   assert.ok(readFileSync(new URL('../../../dist/racing.html', import.meta.url)).length <= 232_728 + 60 * 1024);
 });
+
+test('what is wrong with the title names the line of the game block', () => {
+  const title = 'WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW ★';
+  const long = files.map(({ name, text }) => ({ name, text: text.replace(/^game "[^"]*"/m, `game "${title}"`) }));
+  const { game } = compile(long);
+  assert.equal(game.title, title);
+  const { findings, notes } = section.screens(game, long);
+  const at = long.findIndex(({ text }) => text.includes(title));
+  const line = long[at].text.split('\n').findIndex((one) => one.includes(title)) + 1;
+  const about = [...findings, ...notes].filter(({ text }) => text.includes('WWW'));
+  assert.ok(findings.some(({ text }) => /WWW.*cut off/.test(text)) && notes.some(({ text }) => text.includes('★')), 'both kinds are found');
+  for (const { text } of about) assert.ok(text.endsWith(`-> "${long[at].name}" line ${line}`), text);
+});

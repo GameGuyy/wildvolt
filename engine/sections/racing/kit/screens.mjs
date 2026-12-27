@@ -49,10 +49,10 @@ const glowOf = (game) => game.looks[game.tracks.find(({ name }) => name === game
 const placed = (game, builders, size) => Object.entries(builders).map(([name, build]) => placeScreen(game, name, build, size, glowOf(game)));
 
 /** The line of the game that a finding is about, in words. `key` is as in screenFindings. */
-function lineOf(key, find) {
+function lineOf(key, find, title) {
   const [type, name, part] = key.split(' ');
   const rest = key.slice(type.length + 1);
-  const { file, line } = type === 'style' ? find.at('style', '', name) : type === 'screen' ? find.at('screen', name, part) : find.at(type, type === 'game' ? '' : rest);
+  const { file, line } = type === 'style' ? find.at('style', '', name) : type === 'screen' ? find.at('screen', name, part) : find.at(type, type === 'game' ? title : rest);
   if (file) return `${JSON.stringify(file)} line ${line}`;
   return type === 'style' ? `add a line "${name}: ..." to a style block` : `add a block: screen ${name} { ... }`;
 }
@@ -65,7 +65,7 @@ export function judgeScreens(game, find) {
       for (const screen of placed(game, buildersOf(game, longest), size)) {
         for (const { part, key, text, note, once } of screenFindings(screen)) {
           const same = once ?? `${screen.name} ${part} ${text.replace(/ when (the|a small) phone is held \w+/, '')}`;
-          if (!seen.has(same)) seen.set(same, { level: note ? 'NOTE' : 'WARN', text: `Screen ${screen.name}: ${text} -> ${lineOf(key, find)}` });
+          if (!seen.has(same)) seen.set(same, { level: note ? 'NOTE' : 'WARN', text: `Screen ${screen.name}: ${text} -> ${lineOf(key, find, game.title)}` });
         }
       }
     }
