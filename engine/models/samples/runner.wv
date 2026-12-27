@@ -1,0 +1,36 @@
+// The hero of an endless runner and the dog that runs along.
+model "Runner" {
+  base: person
+  height: 1.72
+  age: teen
+  figure: neutral
+  build: slim
+  skin: #c98a62
+  face: oval
+  nose: small
+  eyes: #4a8a5a
+  expression: smile
+  hair: spiky
+  hair_colour: #3a2016
+  top: hoodie
+  top_colour: #f08a24
+  trim: #f4ecd8
+  pattern: band
+  bottom: joggers
+  bottom_colour: #2c3a5a
+  shoes: trainers
+  shoes_colour: #e83a3a
+  pack: backpack
+  pack_colour: #2aa08c
+  wear: 0.05
+}
+
+model "Dog" {
+  base: dog
+  size: 0.52
+  colour: #d2803a
+  belly_colour: #f6ead2
+  pattern: socks
+  collar: #2f7fd8
+  eyes: #4a2c18
+}
