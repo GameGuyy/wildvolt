@@ -172,6 +172,10 @@ test('every goal counts only with a star', () => {
   }
 });
 
+test('a rival is named letter for letter in a goal, whatever the name is', () => {
+  for (const rival of ['Cash$$', 'A $& B', "$'$`$1", '{n}']) assert.equal(goalSays({ kind: 'beat_rival', who: 0, rival }), `Finish ahead of ${rival}`);
+});
+
 test('to finish ahead of the main rival counts at the line, and is lost when the rival is there first', () => {
   const goal = { kind: 'beat_rival', who: 4, rival: 'Vex' };
   const run = (...steps) => {

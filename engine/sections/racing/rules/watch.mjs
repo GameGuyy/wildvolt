@@ -26,7 +26,7 @@ export const GOAL_SAYS = {
 const MOST_LETTERS = 28;
 export function goalSays({ kind, size, rival }, says = GOAL_SAYS) {
   if (rival) {
-    const text = says[kind].replace('{rival}', rival);
+    const text = says[kind].replace('{rival}', () => rival);
     return text.length > MOST_LETTERS ? says[`any_${kind}`] : text;
   }
   const seconds = size % 60;
