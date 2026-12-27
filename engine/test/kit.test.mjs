@@ -144,7 +144,7 @@ describe('texts', () => {
   });
 
   test('the zip holds one folder with the skill, the program and the guide', () => {
-    assert.deepEqual([...ZIP.keys()].sort(), ['playkiln/SKILL.md', 'playkiln/guides/racing.md', 'playkiln/playkiln.mjs']);
+    assert.deepEqual([...ZIP.keys()].sort(), ['playkiln/LICENSE', 'playkiln/SKILL.md', 'playkiln/guides/racing.md', 'playkiln/playkiln.mjs']);
     const program = readFileSync(join(ROOT, 'dist', 'playkiln.mjs'));
     assert.ok(ZIP.get('playkiln/playkiln.mjs').equals(program));
     assert.equal(String(ZIP.get('playkiln/guides/racing.md')), GUIDE);
@@ -462,6 +462,6 @@ describe('the program', { concurrency: 4 }, () => {
 test('nothing touched the network or the folder of the kit', () => {
   assert.ok(!existsSync(NET), existsSync(NET) ? readFileSync(NET, 'utf8') : '');
   const found = readdirSync(HOME, { recursive: true, withFileTypes: true }).filter((entry) => entry.isFile()).map(({ name }) => name).sort();
-  assert.deepEqual(found, ['SKILL.md', 'playkiln.mjs', 'racing.md']);
+  assert.deepEqual(found, ['LICENSE', 'SKILL.md', 'playkiln.mjs', 'racing.md']);
   for (const [name, data] of ZIP) assert.ok(readFileSync(join(HOME, name)).equals(data));
 });

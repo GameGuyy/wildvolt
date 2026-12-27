@@ -38,6 +38,7 @@ await build({
   },
 });
 const program = await readFile(new URL('dist/playkiln.mjs', root));
+const licence = Buffer.from(await text('../LICENSE'));
 
 // The kinds with a guide of their own: one folder for each section beside this file.
 const kinds = (await readdir(new URL('./', import.meta.url), { withFileTypes: true })).filter((entry) => entry.isDirectory() && entry.name !== 'lib').map(({ name }) => name);
@@ -45,6 +46,7 @@ const guides = await Promise.all(kinds.map(async (kind) => ({ name: `playkiln/gu
 await writeFile(new URL('dist/playkiln.zip', root), writeZip([
   { name: 'playkiln/SKILL.md', data: Buffer.from(await text('kit/SKILL.md')) },
   { name: 'playkiln/playkiln.mjs', data: program },
+  { name: 'playkiln/LICENSE', data: licence },
   ...guides,
 ]));
 
@@ -53,10 +55,12 @@ const stage = new URL('dist/package/', root);
 await rm(stage, { recursive: true, force: true });
 await mkdir(stage, { recursive: true });
 await writeFile(new URL('playkiln.mjs', stage), program);
+await writeFile(new URL('LICENSE', stage), licence);
 await writeFile(new URL('package.json', stage), `${JSON.stringify({
   name: 'playkiln',
   version,
   description: 'Write, really playtest and ship a small 3D game as one web file. Racing is ready.',
+  license: 'MIT',
   private: true,
   type: 'module',
   bin: { playkiln: 'playkiln.mjs' },

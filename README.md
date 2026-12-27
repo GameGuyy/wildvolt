@@ -1,31 +1,69 @@
 # Playkiln
 
-Playkiln lets an AI in a chat write, really playtest and ship a small 3D game as one web file that plays on a phone.
-It is early work. Racing is ready. Shooter, puzzle, arcade, horror and sports games are planned and not ready yet.
+**Ask an AI for a game in a normal chat, on your phone, and get a real 3D game file back.**
 
-## Make the racing kit
+Playkiln is a game engine that the AI runs itself. The AI writes the game as short text files, really test-drives it, looks at pictures
+of it, fixes what is wrong, and hands you one web file that plays offline in your phone's browser. No computer needed.
+
+![Night race through neon streets](docs/pictures/neon-bazaar.jpg)
+
+| | |
+|---|---|
+| ![Harbour track in the rain](docs/pictures/crane-harbour.jpg) | ![Night track between towers](docs/pictures/skyline-flyover.jpg) |
+
+These are screenshots from a phone. The game was made in the Claude app on that phone in about nine minutes, from this request:
+"Make me a 3D racing game like Asphalt 8, called Monsoon Rush. Rainy city at sunset and at night, 5 cars, 4 tracks, 8 races, drifting,
+nitro and jumps." It ran at 60 frames a second on a Samsung Galaxy A12.
+
+## Install it once
+
+1. Download **[playkiln.zip](https://github.com/GameGuyy/playkiln/releases/latest/download/playkiln.zip)**. Do not unpack it.
+2. In your phone's browser, open [claude.ai/customize/skills/yours](https://claude.ai/customize/skills/yours) and sign in.
+3. Tap **Add**, then **Upload plugin**, choose `playkiln.zip` and tap **Upload**.
+4. In the Claude app, start a new chat and just ask. Nothing needs to be attached.
+
+Talk the way you normally do, short is fine:
+
+> make me a car racing game in the snow
+
+> make the cars faster and the sky more pink
+
+Claude must be allowed to run code and create files (in its settings). To change a game later, in a new chat, attach its project file
+(`.kiln.zip`) or its web file: a new chat remembers nothing of the last one.
+
+ChatGPT and Gemini can also take skills, but Playkiln has not been tested there yet.
+
+## What is ready
+
+| Games | State |
+|---|---|
+| Racing: cars, tracks, drifting, nitro, jumps, shortcuts, rivals, stars | Ready |
+| Shooter, puzzle, arcade, horror, sports | Planned, not ready |
+
+## Limits
+
+- It is early work (version 0.1.0). It makes web files only, no app store files.
+- A game cannot add rules, models, pictures or sounds of its own yet.
+- The playtest really drives every race, with test drivers. It cannot tell how driving feels in the hand, or how the game looks, sounds
+  and runs on your phone. Play it, and tell the AI what to change.
+- Open project files only from people you trust. The kit checks their size and names, but an AI will read the text inside.
+
+## Licence
+
+[MIT](LICENSE).
+
+## Build it yourself
 
 With Node 18 or later: `cd engine`, then `npm install` once and `npm run kit`. After the install, making
 the files needs no internet. They appear in `engine/dist`, all three holding the same program:
 
 | File | For |
 |---|---|
-| `playkiln.zip` | A skill to install once in an AI app that takes skills: a folder `playkiln` with `SKILL.md`, the program and the guide. Then ask for a game in any new chat |
+| `playkiln.zip` | A skill to install once in an AI app that takes skills |
 | `playkiln.mjs` | Any other chat that can run Node: attach it and ask the AI to run `node playkiln.mjs` |
 | `playkiln-0.1.0.tgz` | A computer: `npm install -g ./playkiln-0.1.0.tgz`, then `playkiln` works anywhere |
 
-Nothing is published yet. The kit itself uses no internet and installs nothing.
-
-To change a game in a new chat, attach its project file (`.kiln.zip`) or its web file: a new chat remembers nothing of the last one.
-Open project files only from people you trust. The kit checks their size and names, but an AI will read the text inside.
-
-## Limits
-
-- It makes web files only, no app store files, and no game kind but racing.
-- A game cannot add rules, models, pictures or sounds of its own yet.
-- The playtest really drives every race, with test drivers. It cannot tell how driving feels in the hand, or how the game looks, sounds
-  and runs on a phone. Play it on one.
-- No licence has been chosen yet, so nobody else has the right to copy or reuse this code.
+The kit itself uses no internet and installs nothing.
 
 ## Tests of the racing kit
 
