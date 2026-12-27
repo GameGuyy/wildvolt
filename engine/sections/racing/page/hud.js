@@ -42,7 +42,7 @@ export class Hud extends Callouts {
   put(el, text, colour) {
     const big = el === this.words.big;
     const { parts } = this.screens.shown.get('hud').placed;
-    const boxes = parts.filter(({ name }) => name !== 'hint' || performance.now() < this.hintUntil).map(({ box }) => box);
+    const boxes = parts.filter(({ name }) => name !== 'hint' || (big && performance.now() < this.hintUntil)).map(({ box }) => box);
     this.screens.sign(el, (about) => (big ? countWord(about, text) : saidWord(about, text, colour)), (w, h, about) => saidAt(boxes, w, h, about, big));
   }
 

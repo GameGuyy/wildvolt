@@ -1,6 +1,6 @@
 // Words over the game while it is played. The section's screens.html holds #say, #big and #hint for them.
 
-import { countDown, flash, stay } from './motion.js';
+import { countDown, FLASH, flash, stay } from './motion.js';
 
 export class Callouts {
   /** `motion` is how words come and go: that of the game's style, or none. */
@@ -45,6 +45,15 @@ export class Callouts {
     this.still('say');
     this.put(say, text, colour);
     flash(say, this.motion);
+    this.apart();
+  }
+
+  /** The help is not read while a word flashes up over it, and lies in its way. */
+  apart() {
+    const { hint } = this.words;
+    hint.style.visibility = 'hidden';
+    clearTimeout(this.together);
+    this.together = setTimeout(() => { hint.style.visibility = ''; }, FLASH);
   }
 
   /** One big word in the middle, such as a number that counts down. */

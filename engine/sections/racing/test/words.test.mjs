@@ -88,7 +88,7 @@ test('with every word at its longest nothing is cut off, in any style, also on s
         for (const [name, build] of everything(game, all)) {
           for (const node of textsOf(placeScreen(game, name, build, size))) {
             const key = Object.keys(ALL).find((one) => game.words[one] === node.text) ?? node.text;
-            if (node.cut) cut.add(`${key} on ${name} of ${base} ${size.join('x')}: ${node.said.join(' / ')}`);
+            if (node.cut && !node.short) cut.add(`${key} on ${name} of ${base} ${size.join('x')}: ${node.said.join(' / ')}`);
           }
         }
       }

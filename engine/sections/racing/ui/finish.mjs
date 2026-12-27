@@ -48,13 +48,16 @@ export function finishScreen(ctx, end) {
     podium() {
       const [w, highs] = tall ? [76, [78, 60, 46]] : [84, [70, 52, 38]];
       const step = (one) => {
-        const name = say(one.me ? words.you : one.name, 'note', { from: `car ${one.name}`, align: 'center', ink: one.me ? 'goldBright' : 'bright', lines: 2, least: 0.8, w });
+        const name = say(one.me ? words.you : one.name, 'body', { from: `car ${one.name}`, align: 'center', ink: one.me ? 'goldBright' : 'bright', least: 1, short: true, w });
         const block = { dir: 'col', pad: [15, 4, 3, 4], w, h: highs[one.place - 1] ?? 34, skin: 'step', on: Boolean(one.me), kids: [say(String(one.place), 'item', { align: 'center', tight: true })] };
         return col([name, block], { gap: 5 });
       };
       // The second to the left of the first; a player further back stands to the right, on the lowest step.
       const [a, b, ...more] = end.podium;
-      const steps = () => row([b, a, ...more].filter(Boolean).map(step), { gap: 4, align: 'end' });
+      // Sideways a fourth step would push the buttons away: there it is a line over the others.
+      const back = tall ? null : more.find((one) => one.place > 3);
+      const three = () => row([b, a, ...more].filter((one) => one && one !== back).map(step), { gap: 4, align: 'end' });
+      const steps = () => (back ? col([say(`${words.you} ${back.place}`, 'button', { ink: 'goldBright' }), three()], { gap: 4 }) : three());
       const head = () => col([
         row([place('place', { ink: 'bright' }), col([won(26, { open: true }), times('button', { ink: 'bright', align: 'start' })], { gap: 4, align: 'start' })], { gap: 16 }),
         { skin: 'title', w: 190, h: 3 }, ...told({ ink: 'bright', align: 'start', w: 300 }),

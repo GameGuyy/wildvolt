@@ -134,7 +134,7 @@ function hintOf(text, words, style, tall) {
 // ---- Words that flash up ----
 
 /** A short word about what just happened, on its plate. `tone` is the colour of what happened. */
-export const saidWord = ({ style }, text, tone) => col([say(text, 'said', { least: 0.4, tone: style.surface === 'glass' ? tone : undefined, tight: true, align: 'center' })], { skin: 'said', tone, pad: { glass: [8, 26, 12, 24], paper: [6, 26, 14, 26], metal: [10, 34, 18, 34] }[style.surface] });
+export const saidWord = ({ style }, text, tone) => col([say(text, 'said', { least: 0.4, tone: style.surface === 'glass' ? tone : undefined, tight: true, align: 'center' })], { skin: 'said', tone, pad: { glass: [8, 26, 12, 24], paper: [6, 26, 14, 26], metal: [8, 26, 16, 26] }[style.surface] });
 /** The numbers before the start, and the word at the end. */
 export const countWord = ({ style }, text) => (style.surface === 'glass' ? say(text, 'count', { least: 0.35, ink: 'bright', tight: true, align: 'center' })
   : col([say(text, 'count', { least: 0.35, scale: text.length > 3 ? 0.62 : 1, tight: true, align: 'center' })], { skin: 'said', pad: style.surface === 'paper' ? [8, 34, 18, 34] : [16, 40, 24, 40] }));

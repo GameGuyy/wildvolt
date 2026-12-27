@@ -165,12 +165,13 @@ export function screenFindings({ name, about, keep, placed }) {
     const key = keyOf(part);
     const [bx, by, bw, bh] = part.box;
     if (part.asked && part.wants && part.size !== part.wants) say(part.name, key, `${list([part.name])} is ${part.wants} but there is only room for ${part.size} when ${held}`, { note: true });
+    if (part.way && part.asked) say(part.name, key, `${list([part.name])} makes way for ${list([part.way])}, which a thumb holds in the same corner`, { note: true, once: `way ${part.name}` });
     if (part.held && (bx < SWIPE - 1 || bx + bw > w - SWIPE + 1)) say(part.name, key, `${list([part.name])} is so near the edge that a swipe would leave the game`);
     if (bx < -1 || by < -1 || bx + bw > w + 1 || by + bh > h + 1) say(part.name, key, `${list([part.name])} is cut off by the edge of the screen when ${held}`);
     for (const [node, above] of walk(part.node)) {
       if (node.hide || above.some((box) => box.hide)) continue;
       if (node.press && (node.box[2] < TOUCH - 0.5 || node.box[3] < TOUCH - 0.5)) say(part.name, key, `the button ${node.press} is smaller than a finger needs (44)`);
-      if (node.text !== undefined) for (const one of textFindings(node, [...above, node].filter((box) => box.skin), about, held)) say(part.name, one.key ?? node.from ?? wordKey(node.text) ?? key, one.text, one);
+      if (node.text !== undefined) for (const one of textFindings(node, [...above, node].filter((box) => box.skin), about, held)) say(part.name, one.key ?? (node.cut && part.wants === 'L' ? key : null) ?? node.from ?? wordKey(node.text) ?? key, one.text, one);
     }
   }
   return found.map(({ part, key, text, note, once }) => ({ part, key, text, note, once }));
@@ -181,7 +182,7 @@ function* textFindings(node, skins, about, held) {
   const { style } = about;
   const words = JSON.stringify(String(node.text));
   const font = fontsFor(style)[node.look.face];
-  if (node.cut) yield { text: `${words} is cut off when ${held}. Use a shorter text` };
+  if (node.cut && !node.short) yield { text: `${words} is cut off when ${held}. Use a shorter text` };
   const missing = missingIn(font, node.said.join(''));
   // All kinds of letters have the same signs, so choosing others would not help.
   if (missing.length) yield { note: true, once: 'signs', text: `none of the kinds of letters has ${missing.slice(0, 6).join(' ')}, as in ${words}, so the phone shows such a text in letters of its own` };

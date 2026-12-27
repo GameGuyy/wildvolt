@@ -132,7 +132,7 @@ What there is to draw, hear and play with, all in `core/page`:
 | File | What it gives |
 |---|---|
 | `controls.js` | Fingers, keys and tilting |
-| `callouts.js` | Words over the game: `say`, `count`, `hint`, and `set`, which writes a value only when it changed. They come and go in the motion they are given, and need `#say`, `#big` and `#hint` |
+| `callouts.js` | Words over the game: `say`, `count`, `hint`, and `set`, which writes a value only when it changed. They come and go in the motion they are given, and need `#say`, `#big` and `#hint`. `last` is the word that ends a game: no other comes after it. `still(name)` takes a word away at once. A section that writes words on plates gives its own `put(el, text, colour)` |
 | `shape.js`, `gl.js` | Shapes made of points, shader programs, and `FRAME`, the numbers that every shader starts with |
 | `lit.js` | The light on solid things: `drawShape` for one, and the program for many copies |
 | `scenery.js` | Ready things: `PALM`, `PINE`, `TREE`, `ROCK`, `OFFICE`, `GLASS`, `NEON_HOUSE`, `STAND`, `LAMP`, `BOARD`, `TUFT`, `BARN` |

@@ -96,11 +96,13 @@ export function comeIn(motion, parts, wide, high) {
   });
 }
 
+/** How long a word that flashes up is seen, in ms. */
+export const FLASH = 1250;
 /** A short word about what just happened. */
-export function flash(el, motion, ms = 1250) {
+export function flash(el, motion) {
   const [from, still, to] = WAYS[motion]?.said ?? STILL;
   const easing = motion === 'bounce' ? 'cubic-bezier(.3,1.75,.5,1)' : 'ease-out';
-  el.animate([{ opacity: 0, transform: from, easing }, { opacity: 1, transform: still, offset: 0.16 }, { opacity: 1, transform: still, offset: 0.75 }, { opacity: 0, transform: to }], { duration: ms });
+  el.animate([{ opacity: 0, transform: from, easing }, { opacity: 1, transform: still, offset: 0.16 }, { opacity: 1, transform: still, offset: 0.75 }, { opacity: 0, transform: to }], { duration: FLASH });
 }
 /** The numbers before a start. */
 export function countDown(el, motion) {

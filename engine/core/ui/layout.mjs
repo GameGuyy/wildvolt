@@ -40,7 +40,7 @@ export class Layout {
     return (this.measure(face, text) + track * [...text].length) * px;
   }
 
-  /** A text that has at most `most` points: broken into lines, then made smaller, if need be than its `least`, and last cut short. */
+  /** A text that has at most `most` points: broken into lines, then made smaller, if need be than its `least`, and last cut short. `short`: it may be cut before it gets that small. */
   text(node, most) {
     const look = node.look = typeOf(this.style, node.type ?? 'body', node.ink === 'bright' || node.ink === 'goldBright');
     const full = Math.max(SMALLEST, look.px * this.unit * (node.scale ?? 1));
@@ -54,7 +54,7 @@ export class Layout {
       const broken = lines === 1 ? [text] : this.breakUp(node, text, room, px);
       const wide = Math.max(0, ...broken.map((line) => this.widthOf(node, line, px)));
       const fits = wide <= room + 0.01 && broken.length <= lines;
-      if (!fits && px <= least && least > SMALLEST) least = SMALLEST;
+      if (!fits && px <= least && !node.short) least = Math.min(least, SMALLEST);
       if (fits || px <= least) {
         node.px = px;
         node.said = broken.slice(0, lines);
@@ -263,7 +263,8 @@ function homeOf(part, parts, given) {
  * the size M, `held` parts are under a thumb all the time and are placed first, clear of the edges. `safe` is what a notch
  * takes: [top, right, bottom, left]. `keep`: { box: [x, y, w, h] in parts of the screen }, what the player must see: parts
  * stay off it as long as there is another way. `also` is a second name of a part, for others to hang on.
- * Parts that share a place stand in a column; a group that would lie on another moves towards the middle, and when there
+ * Parts that share a place stand in a column, but what is held has its corner for itself, and others there make way
+ * (`way`: for which part); a group that would lie on another moves towards the middle, and when there
  * is no room, it gets smaller. Gives { parts, unit, clashes }; every part then has a `box`.
  */
 export function placeParts(layout, given, { w, h, safe = [0, 0, 0, 0], keep = null }) {
@@ -277,14 +278,21 @@ export function placeParts(layout, given, { w, h, safe = [0, 0, 0, 0], keep = nu
   }
   for (const part of parts) if (!stands(part.place, part, parts)) part.place = homeOf(part, parts, given);
   const groups = new Map();
-  for (const part of parts) if (typeof part.place === 'string') groups.set(part.place, [...(groups.get(part.place) ?? []), part]);
+  for (const part of parts) {
+    if (typeof part.place !== 'string') continue;
+    const thumb = part.held ? null : parts.find((other) => other.held && other.place === part.place);
+    if (thumb) part.way = thumb.name;
+    const key = `${part.place}${thumb ? '+' : ''}`;
+    groups.set(key, [...(groups.get(key) ?? []), part]);
+  }
   // First what is held, then the corners, then the rest.
   const rank = ([place, list]) => (list.some(({ last }) => last) ? 9 : list.some(({ held }) => held) ? 0 : list.some(({ first }) => first) ? 1 : colOf(place) !== 0.5 ? 2 : 3);
   const order = [...groups].sort((a, b) => rank(a) - rank(b));
   const done = keep ? [{ box: keep.box.map((v, i) => v * (i % 2 ? h : w)), names: [], keep: true }] : [];
   const clashes = [];
   const members = (list) => list.flatMap((part) => [part, ...members(parts.filter(({ place }) => typeof place === 'object' && Object.values(place)[0] === part.name))]);
-  for (const [place, list] of order) {
+  for (const [key, list] of order) {
+    const place = key.replace('+', '');
     let around = done;
     const [side, level] = [colOf(place), rowOf(place)];
     const all = members(list);

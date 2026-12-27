@@ -5,7 +5,7 @@
 // 'Q', cx, cy, x, y, 'Z'. A fill is a colour, or { from: [x, y], to: [x, y], stops: [[0, colour], ...] }.
 
 import { chance, circle, corners4, moved, poly, ring, rounded, roundFrom, slanted } from './lines.mjs';
-import { blend, overGame } from './style.mjs';
+import { blend, overGame, RULED } from './style.mjs';
 
 /** The outline of a box in a style. `big` is for panels, which have larger corners than buttons. */
 export function shapeOf(style, w, h, { u = 1, big = false, round = false, slant = 0, inset = 0, seed = 1 } = {}) {
@@ -157,7 +157,7 @@ const SURFACES = {
       const x = w / 2 - wide / 2 + ((seed * 37) % 60 - 30) * u;
       return [
         ...SURFACES.paper.sheet(w, h, { ...how, big: true, alpha: p.see, line: how.style.border * 0.6 }),
-        { d: lines, stroke: p.second, width: u, alpha: 0.17 },
+        { d: lines, stroke: p.second, width: u, alpha: RULED },
         { d: byHand([[x, -9 * u], [x + wide, -12 * u], [x + wide + 2 * u, 9 * u], [x + 3 * u, 12 * u]], 1.3 * u, 9 * u, seed + 5), fill: '#ecd58a', alpha: 0.86 },
       ];
     },
@@ -266,7 +266,7 @@ const SURFACES = {
       const { p, u, tone = p.accent } = how;
       const lamp = rounded(w * 0.2, h - 10 * u, w * 0.6, 4 * u, 2 * u);
       return [
-        ...SURFACES.metal.steel(w, h, { ...how, p: { ...p, see: 1 }, style: { ...how.style, corners: 'round' } }),
+        ...SURFACES.metal.steel(w, h, { ...how, p: { ...p, see: p.saidSee }, style: { ...how.style, corners: 'round' } }),
         ...SURFACES.metal.screws(w, h, u, [[12, h / u / 2], [-12, h / u / 2]]),
         { d: lamp, fill: tone }, { d: lamp, stroke: '#2a323d', width: u, alpha: 0.8 },
       ];
@@ -358,12 +358,13 @@ export function inkOn(style, p, name, on = false) {
       if (name === 'hint') return ['dark', [STICKY]];
       if (name === 'pad') return ['dark', [...overGame(PAPER, 0.95), ...overGame(STICKY, 0.95)]];
       if (['quiet', 'icon', 'said'].includes(name)) return ['dark', [PAPER]];
-      return ['ink', [...p.grounds, blend(p.panel, p.second, 0.17)]];
+      return ['ink', [...p.grounds, blend(p.panel, p.second, RULED)]];
     },
     ']surface:paper': 0,
     '[surface:metal': 0,
     metal: () => {
       if (name === 'face') return ['dark', ['#ffffff', '#dfe3e8']];
+      if (name === 'said') return ['ink', p.stops.flatMap(([, colour]) => overGame(colour, p.saidSee))];
       if (name === 'step') return ['light', [blend(p.panel, '#1d2633', 0.72)]];
       if (['pad', 'tag', 'plate', 'hint'].includes(name)) return ['light', [...overGame('#1d2530', 0.92), NIGHT]];
       return ['ink', p.grounds];

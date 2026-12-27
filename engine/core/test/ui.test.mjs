@@ -76,6 +76,13 @@ describe('colours', () => {
     const p = (accent, panel, surface = 'paper') => paletteOf({ ...STYLE, surface, accent, panel });
     assert.ok(contrast(p('#fbf2dc', '#fbf2dc').accent, '#fbf2dc') >= 3);
     assert.equal(p('#cf3a21', '#fbf2dc').accent, '#cf3a21');
+    // One that is the panel's own colour becomes the ink, not a grey between both.
+    assert.equal(p('#fbf2dc', '#fbf2dc').accent, p('#cf3a21', '#fbf2dc').ink);
+    // And the note says what a light one needs.
+    const [{ text }] = styleNotes({ ...STYLE, surface: 'paper', accent: '#00ff00', panel: '#fbf2dc', panel_see: 1 });
+    const [, light, dark] = text.match(/keep (#\w{6}).* panel (#\w{6})/);
+    assert.equal(light, '#00ff00');
+    assert.ok(contrast(light, dark) >= 3 && contrast('#ffffff', dark) >= READABLE);
     assert.ok(contrast(p('#1f8a4c', '#fbf2dc').onAccent, '#ffffff') < 1.2);
     assert.match(styleNotes({ ...STYLE, surface: 'paper', accent: '#fbf2dc', panel: '#fbf2dc', panel_see: 1 }).map(({ text }) => text).join(), /accent #fbf2dc/);
     assert.deepEqual(styleNotes({ ...STYLE, surface: 'paper', accent: '#cf3a21', panel: '#fbf2dc', panel_see: 1 }), []);

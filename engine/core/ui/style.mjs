@@ -71,7 +71,7 @@ const TYPES = {
   button: [17, 'text'], body: [16, 'text'], note: [14, 'text'], small: [13, 'text'],
 };
 /** Where a surface needs another size. */
-const SIZES = { glass: {}, paper: { said: 36, speed: 36, clock: 17.5, count: 96 }, metal: { said: 60, place: 62, speed: 46, clock: 22, count: 124 } };
+const SIZES = { glass: {}, paper: { said: 36, speed: 36, clock: 17.5, count: 96 }, metal: { said: 52, place: 62, speed: 46, clock: 22, count: 124 } };
 const CAPS = { glass: ['title', 'name', 'main'], paper: [], metal: ['title', 'name', 'main', 'small'] };
 
 /** { px, face, track, caps } of a kind of text, before the size of the screen. `open`: it stands on the game itself. */
@@ -120,6 +120,11 @@ const GOLD = '#ffcf33';
 const CLEAREST = { glass: 0, paper: 0.94, metal: 0.9 };
 /** What an accent fills must stand out by this much from the panel. */
 const SEEN = 3;
+/** An accent nearer to the panel than this is no colour of its own any more: then it is the ink. */
+const SAME = 1.25;
+/** How strongly the lines of ruled paper are drawn, and how see-through a plate is that flashes up over the road. */
+export const RULED = 0.17;
+const FLASHED = 0.85;
 
 /** A colour over the brightest and over the darkest game. */
 export const overGame = (colour, see) => [blend('#ffffff', colour, see), blend('#000000', colour, see)];
@@ -136,9 +141,9 @@ const shaded = (colour, shades, much) => shades.map(([at, to, t]) => [at, blend(
 const WEAKER = [1, 0.75, 0.5, 0.3, 0.15, 0];
 
 /** The ink for a panel, and how strongly the panel may be shaded so that the ink can be read everywhere on it. */
-function inkFor(panel, shades, see, inks, least) {
+function inkFor(panel, shades, see, inks, least, drawn = []) {
   for (const much of WEAKER) {
-    const grounds = shaded(panel, shades, much).flatMap(([, colour]) => overGame(colour, see));
+    const grounds = [...shaded(panel, shades, much).flatMap(([, colour]) => overGame(colour, see)), ...drawn];
     const ink = [...inks].sort((a, b) => worst(b, grounds) - worst(a, grounds))[0];
     if (worst(ink, grounds) >= least) return { see, ink, much, grounds };
   }
@@ -146,14 +151,16 @@ function inkFor(panel, shades, see, inks, least) {
 }
 
 /** A panel that its words can be read on: as clear as was asked, or less. */
-function panelOf({ surface, panel, panel_see: asked }) {
+function panelOf({ surface, panel, second, panel_see: asked }) {
   const shades = SHADES.panel[surface];
+  // The lines of the paper lie under words too.
+  const drawn = surface === 'paper' ? [blend(panel, second, RULED)] : [];
   for (let see = Math.max(asked, CLEAREST[surface]); see < 1; see = Math.round((see + 0.02) * 100) / 100) {
-    const found = inkFor(panel, shades, see, INKS[surface], READABLE + 0.4);
+    const found = inkFor(panel, shades, see, INKS[surface], READABLE + 0.4, drawn);
     if (found) return found;
   }
   // The ink of the material if it can be read; if not, plain black or white always can.
-  return inkFor(panel, shades, 1, INKS[surface], READABLE + 0.4) ?? inkFor(panel, shades, 1, ['#000000', '#ffffff'], READABLE);
+  return inkFor(panel, shades, 1, INKS[surface], READABLE + 0.4, drawn) ?? inkFor(panel, shades, 1, ['#000000', '#ffffff'], READABLE, drawn) ?? inkFor(panel, shades, 1, ['#000000', '#ffffff'], READABLE);
 }
 
 /**
@@ -173,6 +180,9 @@ function buttonOf(accent, shades, [light, dark]) {
   return { fill: away, ink, stops: [[0, away]] };
 }
 
+/** Whether two colours can hardly be told apart, also by their tone. */
+const alike = (a, b) => contrast(a, b) < SAME && Math.hypot(...parts(a).map((v, i) => v - parts(b)[i])) < 60;
+
 /**
  * Every colour that the screens use. `glow` is the bright colour of the place, taken when the style names no accent.
  * What was asked for changes only as far as words must be readable: `see` may come out higher, an accent that looks like
@@ -190,16 +200,29 @@ export function paletteOf(style, glow = '#35e0ff') {
   // Pads are clearer than panels, as far as their words allow.
   let padSee = Math.max(0.6, see - 0.06);
   while (padSee < 1 && worst(ink, overGame(panel, padSee)) < READABLE + 0.1) padSee += 0.02;
-  const accent = readable(style.accent ?? glow, [panel], lit ? '#ffffff' : '#000000', SEEN);
+  const accent = style.accent && alike(style.accent, panel) ? ink : readable(style.accent ?? glow, [panel], lit ? '#ffffff' : '#000000', SEEN);
+  const stops = shaded(panel, SHADES.panel[surface], much);
+  let saidSee = Math.max(FLASHED, CLEAREST[surface]);
+  if (surface === 'metal') for (saidSee = FLASHED; saidSee < 1 && worst(ink, stops.flatMap(([, colour]) => overGame(colour, saidSee))) < READABLE + 0.1;) saidSee += 0.02;
   const button = buttonOf(accent, SHADES.button[surface], inks);
   const onQuiet = [quiet, ...grounds];
   return {
     accent, button, onAccent: button.ink, second: style.second, panel, see, padSee: Math.min(1, padSee), ink, quiet, grounds,
-    stops: shaded(panel, SHADES.panel[surface], much),
+    stops, saidSee: Math.min(1, saidSee),
     dim: readable(blend(ink, panel, 0.3), onQuiet, ink), accentInk: readable(accent, grounds, ink),
     gold: contrast(GOLD, panel) > 2.4 ? GOLD : '#e09400', edge: blend(panel, ink, 0.3), dark: inks[1], light: inks[0],
     unlit: ['#8a93a0', '#55606e', '#c5ccd4'].find((one) => contrast(one, panel) >= 1.7),
   };
+}
+
+/** A panel on which this accent can be seen, and words too: the accent's own tone, very dark or very light. */
+function groundFor(accent) {
+  const [far, ink] = contrast(accent, '#000000') > contrast(accent, '#ffffff') ? ['#000000', '#ffffff'] : ['#ffffff', '#000000'];
+  for (let t = 0.5; t < 1; t += 0.05) {
+    const panel = blend(accent, far, t);
+    if (contrast(panel, accent) >= SEEN + 0.5 && contrast(panel, ink) >= READABLE + 3) return panel;
+  }
+  return far;
 }
 
 /** What the person who wrote the style should know: { about: the word that it is about, text }[]. */
@@ -207,6 +230,9 @@ export function styleNotes(style) {
   const notes = [];
   const { see, accent } = paletteOf(style);
   if (see > style.panel_see + 0.005) notes.push({ about: 'panel_see', text: `panel_see ${style.panel_see} would leave text on the panels hard to read over a bright game, so ${see} is used.` });
-  if (style.accent && accent !== style.accent) notes.push({ about: 'accent', text: `accent ${style.accent} can hardly be seen on the panel colour ${style.panel}, so ${accent} is used. For another look, choose an accent much lighter or darker than the panel.` });
+  if (style.accent && accent !== style.accent) {
+    const other = alike(style.accent, style.panel) ? '' : ` To keep ${style.accent}, give the style panel ${groundFor(style.accent)}.`;
+    notes.push({ about: 'accent', text: `accent ${style.accent} can hardly be seen on the panel colour ${style.panel}, so ${accent} is used.${other || ' Choose an accent much lighter or darker than the panel.'}` });
+  }
   return notes;
 }

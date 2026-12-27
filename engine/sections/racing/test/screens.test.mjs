@@ -163,7 +163,7 @@ test('after a race without stars the large button is Again, and the player stand
   for (const place of [1, 2, 3, 4, 6]) {
     const podium = [...three.map((one) => (one.place === place ? { place, me: true } : one)), ...(place > 3 ? [{ place, me: true }] : [])];
     const texts = finish('chrome', { place, stars: 1, podium }).map((node) => node.text);
-    assert.ok(texts.includes('You') && texts.includes(String(place)), `${place}: ${texts}`);
+    assert.ok(texts.includes(`You ${place}`) || (texts.includes('You') && texts.includes(String(place))), `${place}: ${texts}`);
   }
 });
 
@@ -207,4 +207,45 @@ test('what is wrong with the title names the line of the game block', () => {
   const about = [...findings, ...notes].filter(({ text }) => text.includes('WWW'));
   assert.ok(findings.some(({ text }) => /WWW.*cut off/.test(text)) && notes.some(({ text }) => text.includes('★')), 'both kinds are found');
   for (const { text } of about) assert.ok(text.endsWith(`-> "${long[at].name}" line ${line}`), text);
+});
+
+test('the driving buttons keep their corners whatever the author puts there, and the author is told', () => {
+  for (const base of Object.keys(STYLES)) {
+    for (const part of ['speed', 'map', 'place', 'lap']) {
+      for (const [corner, pads] of [['bottom_right', 'buttons'], ['bottom_left', 'steering']]) {
+        const text = `style { base: ${base} }\nscreen playing {\n  ${part}: ${corner} L\n}`;
+        const { game } = made(text);
+        for (const size of [[800, 360], [667, 320], [360, 800], [360, 640]]) {
+          const boxOf = (of) => placeScreen(of, 'playing', buildersOf(of, false).playing, size).placed.parts.find(({ name }) => name === pads).box;
+          const [now, usual] = [boxOf(game), boxOf(made(`style { base: ${base} }`).game)];
+          assert.equal(Math.round(now[1] + now[3]), Math.round(usual[1] + usual[3]), `${base} ${part} ${corner} ${size}`);
+        }
+        const { notes } = section.screens(game, withLines(text));
+        assert.ok(notes.some((one) => new RegExp(`${part} makes way for ${pads}.*style\\.wv" line 3`).test(one.text)), `${base} ${part}: ${notes.map((one) => one.text)}`);
+      }
+    }
+  }
+});
+
+test('the buttons after a race stay in their corner for every place', () => {
+  const { game } = made('style { base: chrome }');
+  for (const size of [[800, 360], [844, 390], [667, 320]]) {
+    for (let place = 1; place <= 6; place++) {
+      const podium = [1, 2, 3].map((n) => ({ place: n, name: 'Sand Hopper', me: n === place }));
+      const end = { place, seconds: 80, stars: place < 4 ? 4 - place : 0, race: 'Harbour Run', news: ['New best time!'], hasNext: true, podium: place > 3 ? [...podium, { place, me: true }] : podium };
+      const { placed } = placeScreen(game, 'finish', (about) => finishScreen(about, end), size);
+      assert.deepEqual(placed.clashes, [], `${size} ${place}`);
+      const { box } = placed.parts.find(({ name }) => name === 'do');
+      assert.ok(box[1] + box[3] >= size[1] - 14, `${size} ${place}: ${box}`);
+      const texts = placed.parts.flatMap(({ node }) => [...walk(node)].map(([one]) => one)).filter(({ text }) => text !== undefined);
+      if (place > 3) assert.ok(texts.some(({ text }) => text === `You ${place}`), 'the player is named');
+      for (const { px } of texts.filter(({ text }) => text === 'Sand Hopper')) assert.ok(px >= 13, `${size}: ${px}`);
+    }
+  }
+});
+
+test('a size that the author asked for is named when its text does not fit', () => {
+  const text = 'style { base: chrome }\nwords { race: "WWWWWWWW" }\nscreen menu {\n  race: L\n}';
+  const { findings } = section.screens(made(text).game, withLines(text));
+  for (const one of findings) assert.doesNotMatch(one.text, /add a (line|block)/);
 });
