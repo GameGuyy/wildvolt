@@ -110,6 +110,12 @@ function keepLog(dir) {
   };
 }
 
+/** Whether the program runs from the folder it was built in, and there: then it leaves no file among its own source. */
+function atItsSource() {
+  const root = resolve(dirname(process.argv[1] ?? ''), '..');
+  return existsSync(join(root, 'build.mjs')) && existsSync(join(root, 'core', 'kit', 'shell.mjs')) && [root, dirname(root)].includes(process.cwd());
+}
+
 /** Logs the call and saves the project file. Neither may stop a command, except a save it depends on. */
 function record(command, dir, call, ok, next) {
   let joined = false;
@@ -123,7 +129,7 @@ function record(command, dir, call, ok, next) {
   const there = hasProject(dir);
   try {
     if (there) logCall(dir, { ...call, ok, joined });
-    else logEarly(process.cwd(), { ...call, ok });
+    else if (!atItsSource()) logEarly(process.cwd(), { ...call, ok });
   } catch {
     // The log is only for measuring.
   }
