@@ -22,10 +22,10 @@ export const COINS = Object.keys(MONEY);
 /** What the shop sells where the author names no colours: flames of the nitro and smoke of the tyres. */
 export const FLAMES = ['#4dff88', '#ff4fd8', '#ffc93d'];
 const SMOKES = ['#ff8fc7', '#6fc3ff', '#a6e35a'];
-/** `shop` is false, or holds the author's `flames` and `smokes`. */
+/** `shop` is false, or holds the author's `flames` and `smokes`. Without a shop its prices are in `closed`. */
 export function rewardsFor(coins, shop = {}) {
   const { shop: prices, ...money } = MONEY[coins];
-  return { coins, ...money, again: 1.5, ...(shop ? { shop: { ...prices, flames: shop.flames ?? FLAMES, smokes: shop.smokes ?? SMOKES } } : {}) };
+  return { coins, ...money, again: 1.5, ...(shop ? { shop: { ...prices, flames: shop.flames ?? FLAMES, smokes: shop.smokes ?? SMOKES } } : { closed: prices }) };
 }
 
 // ---- What two kinds of player own by each race ----

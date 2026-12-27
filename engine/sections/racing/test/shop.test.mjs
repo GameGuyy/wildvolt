@@ -109,6 +109,25 @@ test('what was bought for the last coin is in the line to copy', () => {
   assert.deepEqual([purse.coins, purse.goods, purse.flame], [0, 1, 1]);
 });
 
+test('a chosen colour that the author took away is not worn any more, but stays owned', () => {
+  const purse = { goods: 127, flame: 3, smoke: 1, paint: 'rival.3' };
+  const worn = (rewards) => { const { goods, flame, smoke, paint } = saves.clean({ purse }, made(rewards).game).purse; return [goods, flame, smoke, paint]; };
+  assert.deepEqual(worn('on: yes'), [127, 3, 1, 'rival.3']);
+  assert.deepEqual(worn('on: yes, flames: #112233'), [127, 0, 1, 'rival.3']);
+  assert.deepEqual(worn('on: yes, shop: no'), [127, 0, 0, '']);
+});
+
+test('an old line gives no coins back either when the author closed the shop in between', () => {
+  const { game: closed } = made('on: yes, shop: no');
+  const progress = owner(5000, ALL);
+  for (let i = 0; i < 3; i++) noteDuel(progress.purse, true);
+  const line = saves.toLine(progress, ID);
+  for (const id of ['flame.1', 'smoke.2', 'rival.3', `${keys[5]}.1`]) assert.ok(get(progress, id), id);
+  const later = saves.clean(JSON.parse(JSON.stringify(progress)), closed);
+  const { purse } = saves.better(later, saves.fromLine(line, ID, closed), closed);
+  assert.deepEqual([purse.coins, purse.goods, purse.paid], [5000 - 600 - 1500 - 800, progress.purse.goods, progress.purse.paid]);
+});
+
 test('stored nonsense gives nothing for free, and what is not owned is not worn', () => {
   const clean = (purse) => saves.clean({ purse }, game).purse;
   for (const goods of ['x', null, {}, -1, NaN]) assert.equal(clean({ goods }).goods, 0);
