@@ -2,6 +2,7 @@
 // any moment between two steps: smooth places, leaning bodies, lamps and smoke.
 
 import { clamp, crossInto, ease, light, mix, normalise } from '../../../core/page/gl.js';
+import { vivid } from './cars.js';
 import { frameAt, newFrame } from '../rules/track.mjs';
 
 const STEP = 1 / 60;
@@ -16,7 +17,7 @@ const makeView = () => ({
 });
 
 // For a second car of the same kind.
-const OTHER_PAINTS = ['#f2f2f0', '#1f7ae0', '#f5b81f', '#18a56b', '#7a3cd6', '#23262e', '#ff6a1f', '#19b7c4'].map(light);
+const OTHER_PAINTS = ['#f2f2f0', '#1f7ae0', '#f5b81f', '#18a56b', '#7a3cd6', '#23262e', '#ff6a1f', '#19b7c4'].map((c) => vivid(light(c)));
 
 export class Racers {
   /** `carsOf` finds a car's place in the game's list. */
@@ -116,7 +117,7 @@ export class Racers {
 
 /** A paint for a twin, not too near its own. */
 function otherPaint(car, n) {
-  const own = light(car.paint);
+  const own = vivid(light(car.paint));
   for (let i = 0; i < OTHER_PAINTS.length; i++) {
     const paint = OTHER_PAINTS[(n * 3 + i) % OTHER_PAINTS.length];
     if (Math.abs(paint[0] - own[0]) + Math.abs(paint[1] - own[1]) + Math.abs(paint[2] - own[2]) > 0.5) return paint;

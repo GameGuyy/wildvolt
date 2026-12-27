@@ -41,8 +41,9 @@ export function copyMeshes(gl, kept, kinds, names) {
 /**
  * Draws the copies in sight. `placed` has packed: { name: what packCopies gave }, groups, and balls: four numbers for
  * each group, the middle of what stands in it. `reach` shortens how far things are drawn, from 1 down.
+ * `alter(name, data, to, near, scene)`, if given, may change the numbers of a copy for this frame.
  */
-export function drawCopies(gl, program, kept, placed, view, eye, reach, stats) {
+export function drawCopies(gl, program, kept, placed, view, eye, reach, stats, alter, scene) {
   gl.useProgram(program);
   const { packed, groups, balls } = placed;
   for (const name in packed) {
@@ -69,6 +70,7 @@ export function drawCopies(gl, program, kept, placed, view, eye, reach, stats) {
         const { data } = level;
         for (let i = 0; i < COPY_FLOATS; i++) data[to + i] = places[from + i];
         data[to + 5] *= soft(end, end * 0.86, away); // grows out of the haze
+        if (alter) alter(name, data, to, away <= change, scene);
       }
     }
     for (const level of kind.levels) {

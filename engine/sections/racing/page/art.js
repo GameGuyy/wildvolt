@@ -2,7 +2,7 @@
 // walls, buildings and signs, drawn on small canvases.
 
 import { BAKED, BAKE_HEAD, BAKE_VERTEX, bake } from '../../../core/page/bake.js';
-import { random, startPrograms } from '../../../core/page/gl.js';
+import { random, rounded, startPrograms } from '../../../core/page/gl.js';
 import { SIDE, css, fitText, paintLayer, pictureStack } from '../../../core/page/stack.js';
 
 // Across: the whole road. Along: 24 metres.
@@ -49,8 +49,9 @@ export function startArtPrograms(gl) {
 export const roadPicture = (gl, made) => bake(gl, made.road, 512, 1024, { sharp: 4 });
 // ---- Pictures for walls, buildings and signs: one stack of squares ----
 
-export const LAYER = { plain: 0, office: 1, glass: 2, crowd: 3, barrier: 4, neon: 5, board: 6, metal: 7, arrows: 8 };
-const LAYERS = 9;
+export const LAYER = { plain: 0, office: 1, glass: 2, crowd: 3, barrier: 4, neon: 5, board: 6, metal: 7, arrows: 8, lining: 9 };
+const LAYERS = 10;
+const SEATS = '#33363f'; // also behind the people, see `stand`
 
 /**
  * Each draws colour, and returns how much a place shines by itself.
@@ -65,25 +66,38 @@ const PAINTERS = {
     }
     return () => 0;
   },
+  /** Windows in frames, each with its own room: some lit, some half behind a blind or curtains. */
   office(g, rnd) {
     g.fillStyle = css(0.80, 0.79, 0.78);
     g.fillRect(0, 0, SIDE, SIDE);
-    const lit = new Set();
-    for (let y = 0; y < 8; y++) {
-      for (let x = 0; x < 8; x++) {
-        const on = rnd() < 0.42;
-        const v = 0.16 + rnd() * 0.14;
-        if (on) lit.add(y * 8 + x);
-        g.fillStyle = on ? css(0.95, 0.74 + rnd() * 0.2, 0.42 + rnd() * 0.3) : css(v, v * 1.15, v * 1.35);
-        g.fillRect(x * 32 + 6, y * 32 + 6, 20, 19);
-        g.fillStyle = '#0003';
-        g.fillRect(x * 32 + 6, y * 32 + 6, 20, 4);
-        g.fillRect(x * 32 + 15, y * 32 + 6, 2, 19);
-      }
-      g.fillStyle = '#0002';
-      g.fillRect(0, y * 32 + 28, SIDE, 3);
+    const lit = [];
+    const fill = (colour, x, y, wide, high) => { g.fillStyle = colour; g.fillRect(x, y, wide, high); };
+    for (let n = 0; n < 64; n++) {
+      const [x, y] = [(n & 7) * 32 + 6, (n >> 3) * 32 + 5];
+      const on = rnd() < 0.42;
+      lit.push(on ? 0.45 + rnd() * 0.55 : 0);
+      const kind = rnd() * 5 | 0;
+      const cool = rnd() < 0.2;
+      const room = g.createLinearGradient(0, y, 0, y + 20);
+      const tones = !on ? ['#4d6076', '#1d2836'] : cool ? ['#f2fbff', '#6f93a8'] : ['#ffe9b8', '#b8743a'];
+      tones.forEach((tone, i) => room.addColorStop(i, tone));
+      fill('#4a4644', x - 1.5, y - 1.5, 23, 23); // the frame
+      fill(room, x, y, 20, 20);
+      if (on) { // what stands in the room
+        fill('#5a381e88', x + rnd() * 12, y + 12, 7, 8);
+        if (rnd() < 0.3) { const at = x + 5 + rnd() * 8; fill('#3a2620', at - 2.5, y + 10, 5, 10); g.beginPath(); g.arc(at, y + 7.5, 2.2, 0, 7); g.fill(); } // someone at home
+      } else { g.fillStyle = '#a8c0d828'; g.beginPath(); g.moveTo(x + 4, y); g.lineTo(x + 11, y); g.lineTo(x + 4, y + 20); g.lineTo(x, y + 20); g.fill(); }
+      const cloth = on ? '#e0a868' : '#6d7178';
+      if (kind === 0) for (let k = 0; k < 5 + rnd() * 5; k++) fill(on ? '#d8a870' : '#7c8088', x, y + k * 2, 20, 1.2); // a blind
+      if (kind === 1) { fill(cloth, x, y, 4.5, 20); fill(cloth, x + 15.5, y, 4.5, 20); }
+      if (kind === 2) fill(cloth, x, y, 20, 5 + rnd() * 6);
+      fill('#3a3634', x + 9.3, y, 1.4, 20);
+      fill('#0005', x, y, 20, 2);
+      fill('#f4f2ee', x - 2.5, y + 21, 25, 2); // the sill and its shade
+      fill('#0004', x - 2.5, y + 23, 25, 2);
     }
-    return (x, y) => ((x & 31) > 5 && (x & 31) < 26 && (y & 31) > 5 && (y & 31) < 25 && lit.has((y >> 5) * 8 + (x >> 5)) ? 0.9 : 0);
+    for (let y = 0; y < 8; y++) fill('#0002', 0, y * 32 + 30, SIDE, 2);
+    return (x, y) => ((x & 31) > 5 && (x & 31) < 26 && (y & 31) > 4 && (y & 31) < 25 ? lit[(y >> 5) * 8 + (x >> 5)] : 0);
   },
   glass(g, rnd) {
     const fill = g.createLinearGradient(0, 0, SIDE, SIDE);
@@ -102,24 +116,49 @@ const PAINTERS = {
     for (let x = 0; x < 8; x++) g.fillRect(x * 32, 0, 2, SIDE);
     return (x, y) => ((y & 15) > 3 && (y & 15) < 13 && (x & 31) > 2 ? lit[y >> 4] : 0);
   },
+  /** Sixteen people, sitting in the lower half and cheering in the upper one. */
   crowd(g, rnd, words, accent) {
-    g.fillStyle = css(0.16, 0.16, 0.2);
+    g.fillStyle = SEATS;
     g.fillRect(0, 0, SIDE, SIDE);
-    for (let y = 0; y < 8; y++) {
-      g.fillStyle = css(0.34, 0.34, 0.38);
-      g.fillRect(0, y * 32 + 27, SIDE, 5);
-      for (let x = 0; x < 22; x++) {
-        if (rnd() < 0.12) continue;
-        const px = x * 11.6 + rnd() * 5;
-        const py = y * 32 + 8 + rnd() * 5;
-        g.fillStyle = rnd() < 0.4 ? accent : `hsl(${rnd() * 360 | 0} ${30 + rnd() * 60 | 0}% ${35 + rnd() * 45 | 0}%)`;
-        g.fillRect(px, py + 5, 9, 15);
-        if (rnd() < 0.3) g.fillRect(px + (rnd() < 0.5 ? -1 : 8), py - 4, 3, 12);
-        g.fillStyle = css(...[[0.9, 0.7, 0.55], [0.6, 0.42, 0.3], [0.38, 0.25, 0.18]][rnd() * 3 | 0]);
-        g.fillRect(px + 2, py - 2, 6, 7);
+    g.lineCap = 'round';
+    for (let n = 0; n < 16; n++) {
+      const skin = ['#f0c09a', '#d79b70', '#a86a44', '#6f4229'][rnd() * 4 | 0];
+      const hair = ['#1c1613', '#3a2415', '#7a4a20', '#d8b060', '#8d8d90'][rnd() * 5 | 0];
+      const shirt = rnd() < 0.2 ? accent : ['#e9e6df', '#c43c34', '#2f62b8', '#e2a52c', '#3d8a58', '#5a4a86', '#3b4350', '#d8779a'][rnd() * 8 | 0];
+      const [hat, wide, flag] = [rnd(), 9.5 + rnd() * 2, rnd() < 0.25];
+      const x = (n & 7) * 32 + 16;
+      for (const up of [0, 1]) {
+        const y = (up ? 0 : 128) + (n >> 3) * 64 + (up ? 19 : 17) + rnd() * 3;
+        const arm = (dx, dy, hx, hy) => {
+          g.lineWidth = 5.5; g.strokeStyle = shirt;
+          g.beginPath(); g.moveTo(x + dx * wide * 0.8, y + 14); g.lineTo(x + dx * (wide + 1.5), y + dy); g.stroke();
+          g.lineWidth = 4; g.strokeStyle = skin;
+          g.beginPath(); g.moveTo(x + dx * (wide + 1.5), y + dy); g.lineTo(x + dx * hx, y + hy); g.stroke();
+        };
+        g.save(); // nobody reaches into the picture of the next
+        g.beginPath(); g.rect(x - 16, (up ? 0 : 128) + (n >> 3) * 64, 32, 64); g.clip();
+        g.fillStyle = shirt; // shoulders and body, darker towards the seat
+        rounded(g, x - wide, y + 9, wide * 2, 44, 8); g.fill();
+        if (up) { arm(-1, 5, 11, -9); arm(1, 5, 12, -12); } else { arm(-1, 26, 4, 30); arm(1, 26, 4, 31); }
+        if (up && flag) { g.fillStyle = accent; g.fillRect(x + 1, y - 19, 14, 8); }
+        g.fillStyle = skin;
+        g.fillRect(x - 2.5, y + 4, 5, 7);
+        g.beginPath(); g.ellipse(x, y, 5.6, 6.8, 0, 0, 7); g.fill();
+        g.fillStyle = hat < 0.12 ? accent : hat < 0.24 ? '#e8e4da' : hair;
+        g.beginPath(); g.ellipse(x, y - 2.4, 6.4, 5.4, 0, Math.PI, Math.PI * 2); g.fill();
+        if (hat < 0.24) g.fillRect(x - (hat < 0.12 ? 9 : 5.5), y - 3.6, 14.5, 1.8); // the peak of a cap
+        g.fillStyle = '#2a1a16';
+        if (up) { g.beginPath(); g.ellipse(x, y + 3, 1.8, 2.2, 0, 0, 7); g.fill(); }
+        g.fillRect(x - 3, y - 0.6, 1.6, 1.6); g.fillRect(x + 1.6, y - 0.6, 1.6, 1.6);
+        const shade = g.createLinearGradient(0, y + 14, 0, y + 46);
+        shade.addColorStop(0, `${SEATS}00`); shade.addColorStop(1, SEATS);
+        g.fillStyle = shade; g.fillRect(x - 16, y + 14, 32, 50);
+        g.restore();
       }
     }
-    return () => 0.05;
+    // Only the people shine, so that what is behind them looks like the seats.
+    const { data } = g.getImageData(0, 0, SIDE, SIDE);
+    return (x, y) => Math.min(1, [51, 54, 63].reduce((sum, v, i) => sum + Math.abs(data[(y * SIDE + x) * 4 + i] - v), 0) / 90);
   },
   barrier(g, rnd, words, accent) {
     g.fillStyle = css(0.86, 0.86, 0.84);
@@ -192,6 +231,33 @@ const PAINTERS = {
     g.fillStyle = '#0004';
     g.fillRect(0, 0, SIDE, 8); g.fillRect(0, 248, SIDE, 8); g.fillRect(0, 0, 6, SIDE);
     return () => 0;
+  },
+  /** The inside of a tunnel, from the ground at the bottom to its highest point: tiles, a line of lamps, panels. */
+  lining(g, rnd, words, accent) {
+    const up = (share) => SIDE * (1 - share);
+    const wall = g.createLinearGradient(0, SIDE, 0, 0);
+    [[0, '#4a4b50'], [0.1, '#8d8e92'], [0.42, '#a5a49f'], [0.56, '#d8cdb8'], [0.68, '#7a7672'], [1, '#3c3c42']].forEach(([at, tone]) => wall.addColorStop(at, tone));
+    g.fillStyle = wall;
+    g.fillRect(0, 0, SIDE, SIDE);
+    g.fillStyle = '#0002';
+    for (let y = 0; y < 9; y++) for (let x = 0; x < 9; x++) { // tiles
+      g.fillRect(0, up(0.4) + y * 11, SIDE, 1.2);
+      if (rnd() < 0.18) g.fillRect(x * 32, up(0.4) + y * 11, 32, 11);
+    }
+    for (let x = 0; x < 8; x++) g.fillRect(x * 32, up(0.4), 1.5, SIDE);
+    g.fillStyle = accent; g.fillRect(0, up(0.37), SIDE, 9);
+    g.fillStyle = '#26272c'; g.fillRect(0, up(0.62), SIDE, 24); // the lamps in their channel
+    g.fillStyle = '#fff3d6'; rounded(g, 20, up(0.62) + 6, 216, 12, 6); g.fill();
+    g.fillStyle = '#0005'; // panels overhead, and a rib at each end
+    g.fillRect(0, up(0.8), SIDE, 3); g.fillRect(126, 0, 3, up(0.66));
+    for (const x of [0, 244]) { g.fillRect(x, 0, 12, up(0.64)); g.fillRect(x, up(0.42), 12, SIDE); }
+    g.fillStyle = '#fff2';
+    g.fillRect(12, 0, 2, up(0.64));
+    return (x, y) => {
+      const high = 1 - y / SIDE;
+      const lamp = high > 0.545 && high < 0.6 && x > 20 && x < 236;
+      return lamp ? 1 : 0.22 * Math.max(0, 1 - Math.abs(high - 0.55) / 0.3) ** 2;
+    };
   },
   arrows(g, rnd, words, accent) { // two chevrons pointing up
     g.fillStyle = '#14161f';

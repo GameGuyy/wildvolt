@@ -10,11 +10,11 @@ import { Stage } from '../../../core/page/stage.js';
 import { finishStack } from '../../../core/page/stack.js';
 import { PICTURE_PLACES, hashText, useTexture } from '../../../core/page/gl.js';
 import { drawSky, makeSkyShapes, startSkyPrograms } from '../../../core/page/sky.js';
-import { drawCars, makeCar, makeWheels, startCarPrograms } from './cars.js';
-import { pipesOf } from './carshape.js';
+import { drawCars, glowCars, makeCar, makeWheels, startCarPrograms } from './cars.js';
+import { numberOf, pipesOf } from './carshape.js';
 import { buildLand, landMesh, placeOf } from './land.js';
 import { drawGround, drawRoads, makeWorld, startWorldPrograms } from './world.js';
-import { placeProps, startPropPrograms } from './scenery.js';
+import { cheer, placeProps, startPropPrograms } from './scenery.js';
 import { PROPS } from './props.js';
 import { Effects, startEffectPrograms } from '../../../core/page/effects.js';
 import { LEVELS } from '../../../core/page/quality.js';
@@ -38,7 +38,7 @@ export class RaceStage extends Stage {
     await step();
     this.garage = [];
     for (let i = 0; i < game.cars.length; i++) {
-      this.garage.push({ ...makeCar(gl, game.cars[i], (hashText(game.cars[i].name) % 98) + 1), pipes: pipesOf(game.cars[i]) });
+      this.garage.push({ ...makeCar(gl, game.cars[i], numberOf(game.cars[i].name)), pipes: pipesOf(game.cars[i]) });
       await step();
     }
     this.wheels = makeWheels(gl);
@@ -114,9 +114,10 @@ export class RaceStage extends Stage {
 
     drawCars(gl, programs, this.garage, this.wheels, scene.views, keep.detail, stats);
     drawRoads(gl, programs, world.parts, air, view, camera.eye, 1500 * keep.reach, stats);
-    drawCopies(gl, programs.prop.program, this.props, world.placed, view, camera.eye, keep.reach, stats);
+    drawCopies(gl, programs.prop.program, this.props, world.placed, view, camera.eye, keep.reach, stats, cheer, scene.views);
     drawGround(gl, programs, world.parts, air, world.place.paved, view, stats);
     drawSky(gl, programs, this.sky, this.farTone, keep.far, stats);
+    if (keep.shine) glowCars(effects, this.garage, scene.views, camera.eye, air.night);
     effects.drawGround(gl, programs, stats);
     if (keep.shine && air.night > 0.2) {
       gl.blendFunc(gl.ONE, gl.ONE);
@@ -125,7 +126,9 @@ export class RaceStage extends Stage {
       gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     }
     effects.drawPuffs(gl, programs, stats);
-    effects.drawAir(gl, programs, this.weather(), camera.forward, scene.velocity, scene.dt, scene.rush, keep.rain, 1 - air.night * 0.45, stats);
+    const s = scene.views[0].s * world.parts.tile;
+    const roof = world.track.scenery.some((part) => part.kind === 'tunnel' && s > part.from && s < part.to);
+    effects.drawAir(gl, programs, this.weather(), camera.forward, scene.velocity, scene.dt, scene.rush, roof ? 0 : keep.rain, 1 - air.night * 0.45, stats);
     gl.disable(gl.BLEND);
     gl.depthMask(true);
   }

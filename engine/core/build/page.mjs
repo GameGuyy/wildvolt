@@ -21,11 +21,17 @@ export const guidesAsText = {
 const shortShaders = {
   name: 'shaders',
   setup: (plugin) => plugin.onLoad({ filter: /[\\/]page[\\/]\w+\.js$/ }, async ({ path }) => (
-    { contents: (await read(pathToFileURL(path))).replace(/`(#version|\$\{FRAME\}|\nuniform)[^`]*`/g, shorten), loader: 'js' }
+    { contents: (await read(pathToFileURL(path))).replace(/`(#version|\$\{[A-Z_]+\}|\nuniform)[^`]*`/g, shorten), loader: 'js' }
   )),
 };
 function shorten(shader) {
-  return shader.split('\n').map((line) => (line.startsWith('`#') || line.startsWith('#') ? line : line.replace(/\/\/.*$/, '').trim())).filter(Boolean).join('\n');
+  let out = '';
+  for (const line of shader.split('\n')) {
+    if (/^`?#/.test(line)) { out += `${out && !out.endsWith('\n') ? '\n' : ''}${line}\n`; continue; } // these need a line of their own
+    const code = line.replace(/\/\/.*$/, '').trim().replace(/ ?([=*/<>(){},;?:&|]) ?/g, '$1').replace(/([\w.)\]]) ([+-]) (?=[\w.(])/g, '$1$2');
+    out += /[;{},(]$/.test(code) || !code ? code : `${code}\n`;
+  }
+  return out;
 }
 
 /** The kinds that have a folder beside `engine/sections/index.mjs`, whether the kit lists them or not. */
