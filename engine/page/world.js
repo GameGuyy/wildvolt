@@ -59,7 +59,7 @@ void main() {
     float edge = 1. - max(dot(v, vUp), 0.);
     edge *= edge;
     c *= 1. - .45 * wet;
-    c += mirrorUp(r, 2.) * (edge * edge * .85 + .03 + .05 * uSunCol.a) * wet;
+    c += min(mirrorUp(r, 2.), vec3(.62, .58, .54)) * (edge * edge * .85 + .03 + .05 * uSunCol.a) * wet;
   }
   float snow = uLine.a * smoothstep(.62, 1.05, abs(across) + (t.b - .5) * .35 + (t.r - .55) * .3);
   c = mix(c, vec3(.80, .85, .92) * light, snow * .85);

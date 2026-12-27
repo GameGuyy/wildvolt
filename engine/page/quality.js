@@ -7,9 +7,9 @@ import { clamp } from './gl.js';
 export const LEVELS = [
   { name: 'everything', reach: 1, rain: 1, smoke: 1, detail: 34, far: 2, shine: true },
   { name: 'less rain and smoke', reach: 0.9, rain: 0.6, smoke: 0.6, detail: 26, far: 2, shine: true },
-  { name: 'simpler cars, nearer props', reach: 0.7, rain: 0.4, smoke: 0.5, detail: 13, far: 2, shine: true },
-  { name: 'one far strip, no lamp glow', reach: 0.55, rain: 0.3, smoke: 0.35, detail: 9, far: 1, shine: false },
-  { name: 'no weather', reach: 0.42, rain: 0, smoke: 0.2, detail: 9, far: 1, shine: false },
+  { name: 'simpler cars, nearer props', reach: 0.7, rain: 0.4, smoke: 0.5, detail: 20, far: 2, shine: true },
+  { name: 'one far strip, no lamp glow', reach: 0.55, rain: 0.3, smoke: 0.35, detail: 16, far: 1, shine: false },
+  { name: 'no weather', reach: 0.42, rain: 0, smoke: 0.2, detail: 16, far: 1, shine: false },
 ];
 const LEAST = 0.5;
 const WINDOW = 24; // frames looked at together
