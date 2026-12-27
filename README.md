@@ -17,3 +17,13 @@ They appear in `phase0/dist`, all three holding the same program:
 
 In `phase0`: `npm test` builds the files and tests them.
 `npm run test:browser` tests the board in an installed Chrome and leaves pictures and a playable `game-v1.html` in `phase0/dist`.
+
+`npm run test:android` opens a web file in Chrome on a connected phone, or else on the
+`Medium_Phone_API_36.0` emulator, and plays it with touches. It needs Node 22 or later and the Android SDK
+(found on `PATH`, in `ANDROID_HOME` or `ANDROID_SDK_ROOT`, or in its usual folder), and the emulator needs
+the computer's hardware acceleration. Without them it says so and skips. On a phone it puts one file,
+`playkiln-android-test.html`, in Download and removes it at the end.
+
+## Test it on your phone
+
+Follow [phase0/PHONE-TEST.md](phase0/PHONE-TEST.md). What happened goes in [phase0/RESULTS.md](phase0/RESULTS.md).
