@@ -8,19 +8,24 @@ import { walk } from '../../../core/ui/layout.mjs';
 import { TEXTS, written } from '../../../core/ui/texts.mjs';
 import { buildersOf, wordScreens } from '../kit/screens.mjs';
 import { STYLES } from '../ui/styles.mjs';
-import { WORDS } from '../ui/words.mjs';
+import { OURS, WORDS } from '../ui/words.mjs';
+import { CAST_WORDS, REWARD_WORDS } from '../ui/reward-words.mjs';
+import { goodText, nextText } from '../ui/reward-texts.mjs';
+import { goalSays } from '../rules/watch.mjs';
+import { saysOf } from '../rules/cast.mjs';
+import { files as plain } from './old/old.mjs';
 import { files, game as sample } from './sample.mjs';
 
 const withLines = (text) => [...files, { name: 'mine.wv', text }];
 const made = (text) => compile(withLines(text));
 const said = (text) => made(text).problems.map((one) => `${one.level} ${one.line} ${one.text}`);
-const ALL = { ...TEXTS, ...WORDS };
+const ALL = { ...TEXTS, ...OURS.texts };
 const textsOf = (screen) => screen.placed.parts.flatMap((part) => [...walk(part.node)].filter(([node, above]) => node.text !== undefined && !node.hide && !above.some((box) => box.hide)).map(([node]) => node));
 const everything = (game, longest) => [...Object.entries(buildersOf(game, longest)), ...wordScreens(game)];
 
 test('racing says one word of the core in its own way, and each has room for its usual one', () => {
   assert.deepEqual(Object.keys(TEXTS).filter((key) => Object.hasOwn(WORDS, key)), ['testing']);
-  for (const [key, [usual, most]] of Object.entries(ALL)) assert.ok(usual.replace(/\{\w+(:small)?\}/g, '000').length <= most, key);
+  for (const [key, [usual, most, how]] of Object.entries(ALL)) for (const one of how ? usual.split(' / ') : [usual]) assert.ok(one.replace(/\{\w+(:small)?\}/g, '000').length <= most, key);
 });
 
 test('a game says its own words, on every screen and in other words that name them', () => {
@@ -95,6 +100,35 @@ test('with every word at its longest nothing is cut off, in any style, also on s
     }
   }
   assert.deepEqual([...cut], []);
+});
+
+test('what the rules say is in the words of the game too: rivals, goals, paints and the next step', () => {
+  const { game, problems } = made(`words {
+    nitro: "Turbo", second_round: "Runde zwei", goal_one_perfect_nitro: "Ein {nitro} genau", paint_lime: "Limette", paint_of: "Lack {name}"
+    rival_8: "Rex", rival_8_tag: "bremst nie", proud_says: "Ich zuerst. / Schau zu.", rival_paint: "Farben von {rival}"
+    then_buy: "Kaufe {what}: {n}", then_next: "Dann: {name}", then_goal: "Ziel bringt {name}", engine: "Motor", step_of: "{what} Stufe {n}"
+  }`);
+  assert.deepEqual(problems, []);
+  assert.deepEqual([game.rivals[7].name, game.rivals[7].tag], ['Rex', 'bremst nie']);
+  assert.deepEqual(['says', 'says'].map((moment, met) => saysOf(game, { mood: 'proud' }, moment, { met })), ['Ich zuerst.', 'Schau zu.']);
+  assert.equal(goalSays({ kind: 'perfect_nitro', size: 1 }, game.words), 'Ein Turbo genau');
+  assert.ok(game.paints.some(({ name }) => name === 'Limette'));
+  assert.equal(nextText(game.words, { do: 'buy', line: 'engine', price: 250 }, game), 'Kaufe Motor: 250');
+  assert.equal(nextText(game.words, { do: 'race', index: 0, round: 1, why: 'next' }, game), `Dann: ${game.races[0].name}`);
+  assert.equal(nextText(game.words, { do: 'race', index: 0, round: 2, why: 'again' }, game), `Runde zwei: ${game.races[0].name}`);
+  assert.equal(nextText(game.words, { do: 'race', index: 0, round: 1, why: 'goal', paint: 'Limette' }, game), 'Ziel bringt Limette');
+  assert.equal(nextText(sample.words, { do: 'race', index: 0, round: 1, why: 'car', car: 'Drumlin', stars: 1 }, sample), '1 more star opens Drumlin');
+  assert.deepEqual([goodText(game.words, { kind: 'flame' }), goodText(game.words, { kind: 'rival', name: 'Rex' })], ['Turbo flame', 'Farben von Rex']);
+  // A rival whom the author wrote keeps the author's words.
+  assert.equal(made('words { rival_1: "Rex" }').game.rivals[0].name, 'Vex');
+});
+
+test('a line of a rival has room for 40 letters each, and a game holds only the words that it can show', () => {
+  assert.deepEqual(said('words { calm_says: "Short. / Here is one that goes on and on until nobody listens." }').map((text) => text.slice(0, 59)), ['warn 1 calm_says has room for 40 letters and "Here is one t']);
+  assert.deepEqual(Object.keys(CAST_WORDS).filter((key) => Object.hasOwn(sample.words, key)), []);
+  assert.deepEqual(Object.keys(REWARD_WORDS).filter((key) => !Object.hasOwn(sample.words, key)), []);
+  const { words } = compile(plain).game;
+  assert.deepEqual(Object.keys(words).sort(), Object.keys(ALL).filter((key) => !Object.hasOwn(CAST_WORDS, key) && !Object.hasOwn(REWARD_WORDS, key)).sort());
 });
 
 test('a word that is still too wide is found with its line', () => {

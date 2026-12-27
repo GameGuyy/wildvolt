@@ -7,7 +7,7 @@ import { compile } from '../rules/lang.mjs';
 import { COINS, GOALS, PAINTS, castOf, rewardsFor, walk } from '../rules/plan.mjs';
 import { LINES, NO_STEPS, payFor, priceOf, rivalSpeed, topOf } from '../rules/rewards.mjs';
 import { createRace, stepRace } from '../rules/sim.mjs';
-import { GOAL_SAYS, Watch, goalSays } from '../rules/watch.mjs';
+import { Watch, goalSays } from '../rules/watch.mjs';
 import { SIZES } from './sizes.mjs';
 import { files, game } from './sample.mjs';
 
@@ -173,7 +173,7 @@ test('every goal counts only with a star', () => {
 });
 
 test('a rival is named letter for letter in a goal, whatever the name is', () => {
-  for (const rival of ['Cash$$', 'A $& B', "$'$`$1", '{n}']) assert.equal(goalSays({ kind: 'beat_rival', who: 0, rival }), `Finish ahead of ${rival}`);
+  for (const rival of ['Cash$$', 'A $& B', "$'$`$1", '{n}']) assert.equal(goalSays({ kind: 'beat_rival', who: 0, rival }, game.words), `Finish ahead of ${rival}`);
 });
 
 test('to finish ahead of the main rival counts at the line, and is lost when the rival is there first', () => {
@@ -200,7 +200,7 @@ test('no goal is asked for twice in a round, and a later one of its kind asks fo
   for (const one of [game, ...Object.values(SIZES).map((files) => compile(files).game)]) {
     for (const round of [0, 1]) {
       const goals = one.races.map(({ goals: all }) => all[round]);
-      const said = goals.map((goal) => goalSays(goal));
+      const said = goals.map((goal) => goalSays(goal, game.words));
       assert.equal(new Set(said).size, said.length, said.join(', '));
       for (const kind of ['perfect_nitro', 'long_drift']) {
         const sizes = goals.filter((goal) => goal.kind === kind).map(({ size }) => size);
@@ -246,10 +246,10 @@ test('a goal is told in at most 28 letters', () => {
     { kind: 'no_walls' }, { kind: 'shortcuts' }, { kind: 'shortcuts', size: 1 }, { kind: 'perfect_nitro', size: 1 }, { kind: 'perfect_nitro', size: 8 },
     { kind: 'time', size: 195 }, { kind: 'time', size: 58 }, { kind: 'long_drift', size: 1 }, { kind: 'long_drift', size: 24 },
     { kind: 'beat_rival', who: 0, rival: 'Vex' }, { kind: 'beat_rival', who: 0, rival: 'Maximilian of the Hills' },
-  ].map((goal) => goalSays(goal));
+  ].map((goal) => goalSays(goal, game.words));
   assert.deepEqual(said, ['Podium, at most 1 hard hit', 'Take every shortcut', 'Take a shortcut once', 'One perfect nitro', '8 perfect nitros', 'Under 3:15', 'Under 0:58', 'One long drift', '24 long drifts', 'Finish ahead of Vex', 'Finish ahead of your rival']);
-  for (const text of [...said, ...Object.values(GOAL_SAYS)]) assert.ok(text.length <= 28, text);
-  assert.equal(goalSays({ kind: 'time', size: 60 }, { ...GOAL_SAYS, time: 'In {n}!' }), 'In 1:00!', 'other words');
+  for (const text of [...said, ...Object.entries(game.words).filter(([key]) => key.startsWith('goal_')).map(([, text]) => text)]) assert.ok(text.length <= 28, text);
+  assert.equal(goalSays({ kind: 'time', size: 60 }, { ...game.words, goal_time: 'In {n}!' }), 'In 1:00!', 'other words');
 });
 
 test('every race has a goal and another one the second time, and each paint is won once', () => {

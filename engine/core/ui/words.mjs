@@ -18,7 +18,7 @@ const controlFields = (steers) => ({
 export const ownFields = ({ texts, feels, steers }) => ({
   ...(steers ? { controls: controlFields(steers) } : {}),
   feel: Object.fromEntries(feels.map((key) => [key, dial(0, 1, MIDDLE)])),
-  words: Object.fromEntries(Object.entries({ ...TEXTS, ...texts }).map(([key, [usual, most]]) => [key, text(usual, most)])),
+  words: Object.fromEntries(Object.entries({ ...TEXTS, ...texts }).map(([key, of]) => [key, text(...of)])),
 });
 /** Their names: a game has one of each, and it needs no name of its own. */
 export const OWN = ['words', 'controls', 'feel'];

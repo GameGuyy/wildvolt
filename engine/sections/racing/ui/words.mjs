@@ -2,8 +2,8 @@
 // `testing` stands there too, and says here who plays.
 
 import { FEELS } from '../../../core/ui/tune.mjs';
-
-export const STEERS = ['buttons', 'drag', 'tilt'];
+import { CAST_WORDS, REWARD_WORDS } from './reward-words.mjs';
+import { STEERS } from './steers.mjs';
 
 export const WORDS = {
   // The garage
@@ -29,4 +29,4 @@ export const WORDS = {
 };
 
 /** What the blocks `words`, `feel` and `controls` of a racing game can hold. */
-export const OURS = { texts: WORDS, feels: FEELS, steers: STEERS };
+export const OURS = { texts: { ...WORDS, ...REWARD_WORDS, ...CAST_WORDS }, feels: FEELS, steers: STEERS };

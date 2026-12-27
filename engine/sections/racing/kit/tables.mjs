@@ -55,7 +55,7 @@ export function tables(game, results) {
     const came = placesIn(results.races[index], player, round, player === 'second');
     const bought = [...buys, ...won.map((name) => `opens ${JSON.stringify(name)}`)].join(', ') || 'nothing';
     return `    ${index + 1} ${owned(car, steps)}, rivals at ${Math.round(100 * rivalSpeed(race, top, round, 0, game.rewards.help === false ? 0 : wins) / top)}%, `
-      + `goal: ${goalSays(race.goals[round - 1])}. +${earned} coins, then: ${bought}, ${left} left.${came ? ` Places: ${came}` : ''}`;
+      + `goal: ${goalSays(race.goals[round - 1], game.words)}. +${earned} coins, then: ${bought}, ${left} left.${came ? ` Places: ${came}` : ''}`;
   };
   const table = (player, title) => {
     const all = walk(game, player);

@@ -1,7 +1,7 @@
 // What a race game keeps: stars, the chosen car, best times and settings, and
 // the line that carries them to another phone.
 
-import { STEERS } from '../ui/words.mjs';
+import { STEERS } from '../ui/steers.mjs';
 import { SETTINGS, keyOf, openLine, packSettings, sealLine, takeSettings, unpackSettings, whole } from '../../../core/page/store.js';
 import { cleanPurse, joinPurses, newPurse, noteMiss, noteWin, packPurse, unpackPurse } from '../rules/purse.mjs';
 

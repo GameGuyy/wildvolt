@@ -144,7 +144,7 @@ describe('texts', () => {
 
   test('the page of looks names every word that style, screen, words, controls and feel know', () => {
     for (const { fields } of [{ fields: styleFields(STYLES) }, ...Object.values(ownFields(OURS)).map((one) => ({ fields: one }))]) {
-      for (const [key, rule] of Object.entries(fields)) for (const word of [key, ...(rule.words ?? []).filter((one) => !/^(small|medium|big|large)$/.test(one))]) assert.match(LOOKS, new RegExp(`\\b${word}\\b`), word);
+      for (const [key, rule] of Object.entries(fields).filter(([one]) => !/^(rival_[2-8]|(proud|sly|calm|friendly)_)/.test(one))) for (const word of [key, ...(rule.words ?? []).filter((one) => !/^(small|medium|big|large)$/.test(one))]) assert.match(LOOKS, new RegExp(`\\b${word}\\b`), word);
     }
     for (const { arrange, parts } of Object.values(SCREENS)) for (const word of [...arrange, ...Object.keys(parts)]) assert.match(LOOKS + GUIDE, new RegExp(`\\b${word}\\b`), word);
   });

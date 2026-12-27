@@ -334,7 +334,7 @@ test('rewards written as a line get the block to write', () => {
 test('goals and paint of a race are those of the author, and what does not fit is told', () => {
   const race = (text, rest = 'rewards { on: yes }') => compileOne(`${SMALL.replace('level: 0.3', `level: 0.3, ${text}`)}\n${rest}`);
   assert.equal(race('goal: time').game.races[0].goals[0].kind, 'time');
-  assert.deepEqual(race('paint: gold').game.paints[0], { name: 'gold', colour: '#d9a520', race: 0, round: 1 });
+  assert.deepEqual(race('paint: gold').game.paints[0], { name: 'Gold', colour: '#d9a520', race: 0, round: 1 });
   assert.equal(race('paint: #123456').game.paints[0].colour, '#123456');
   const two = `${SMALL.replace('level: 0.3', 'level: 0.3, paint: gold')}\nrace "Two" { track: "Ring", laps: 1, paint: #D9A520 }\nrewards { on: yes }`;
   assert.match(errorsOf(two)[0]?.text ?? '', /paint #d9a520 is already won in race "One"/i, 'the same colour under two names');
@@ -362,6 +362,6 @@ test('the wish for a bike game with an angry rival and lots of coins can be writ
 rewards { on: yes, coins: many }
 rival "Rex" { mood: angry }`);
   assert.deepEqual(none, []);
-  assert.deepEqual([made.rewards.coins, made.rivals[0].mood, made.paints[0].name], ['many', 'angry', 'gold']);
+  assert.deepEqual([made.rewards.coins, made.rivals[0].mood, made.paints[0].name], ['many', 'angry', 'Gold']);
   assert.match(saysOf(made, made.rivals[0], 'says'), /!$/, 'hard words of its own');
 });

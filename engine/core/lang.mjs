@@ -20,7 +20,7 @@ export const colour = (usual, orNone = false) => ({ type: 'colour', usual, orNon
 export const name = (what, usual) => ({ type: 'name', what, usual });
 export const yesNo = (usual) => ({ type: 'yesno', usual });
 /** Words for the player, at most `most` letters. What a line of the usual words puts in, such as {n}, another may put in too. */
-export const text = (usual, most) => ({ type: 'text', usual, most, holes: holesIn(usual) });
+export const text = (usual, most, how) => ({ type: 'text', usual, most, holes: holesIn(usual), many: how === 'lines' });
 /**
  * Where a part of a screen stands, and how large: `top_right M`, `under speed`, `off`. Gives { place, size }, where the
  * place may be { under: 'speed' }. `parts` are the names it may stand beside; `stays` says why it cannot be off.
@@ -313,7 +313,7 @@ export class Reader {
   }
 
   /** Words for the player. When they cannot be used, the game keeps its usual ones and the person is told. */
-  words({ usual, most, holes }, key, first, wrong) {
+  words({ usual, most, holes, many }, key, first, wrong) {
     if (first.type !== 'string' && first.type !== 'word') return wrong(`${key} must be words in quotes, as in ${key}: ${quote(usual)}, not ${shown(first)}.`);
     const more = [];
     while (first.type === 'word' && this.now.type === 'word' && this.now.line === first.line && !isMark(this.after, ':')) more.push(this.take().value);
@@ -323,8 +323,10 @@ export class Reader {
     if (/\p{C}/u.test(text)) return wrong(`${key} holds letters that cannot be seen. Type it again.`);
     const odd = holesIn(text).find((hole) => !holes.includes(hole));
     if (odd) return wrong(`${key} cannot hold ${cut(odd)}. ${holes.length ? `It can hold ${holes.join(' and ')}.` : 'Write it without { and }.'}`);
-    if (lettersOf(text) <= most) return text;
-    this.report(first.line, `${key} has room for ${most} letters and ${quote(text)} has ${lettersOf(text)}, so the game says ${quote(usual)}. Write a shorter one.`, 'warn');
+    // Several lines that take turns have the room each.
+    const longest = many ? text.split(' / ').reduce((a, b) => (lettersOf(b) > lettersOf(a) ? b : a)) : text;
+    if (lettersOf(longest) <= most) return text;
+    this.report(first.line, `${key} has room for ${most} letters and ${quote(longest)} has ${lettersOf(longest)}, so the game says ${quote(usual)}. Write a shorter one.`, 'warn');
     return usual;
   }
 

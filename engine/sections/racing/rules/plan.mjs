@@ -7,6 +7,8 @@ import { STYLES, drive } from './drivers.mjs';
 import { LINES, MOST_STEPS, MOST_WINS, NO_STEPS, payFor, priceOf, topOf } from './rewards.mjs';
 import { createRace, stepRace } from './sim.mjs';
 import { Watch } from './watch.mjs';
+import { CAST_WORDS } from '../ui/reward-words.mjs';
+import { written } from '../../../core/ui/texts.mjs';
 
 export const ROUNDS = [1, 2];
 
@@ -317,7 +319,7 @@ function setPaints(game) {
       if (!name) return;
       const plain = name.startsWith('#');
       const colour = plain ? name : PAINTS[name];
-      game.paints.push({ name: plain ? `${game.races[index].name} colour` : name, ...(colour ? { colour } : { finish: name }), race: index, round });
+      game.paints.push({ name: plain ? written(game.words.paint_of, { name: race.name }) : game.words[`paint_${name}`], ...(colour ? { colour } : { finish: name }), race: index, round });
     });
   }
   for (const race of game.races) delete race.paint;
@@ -325,73 +327,47 @@ function setPaints(game) {
 
 // ---- Rivals ----
 
-/** Enough for the largest race. Those that the author wrote come first; these fill the grid. */
+/** Enough for the largest race. Those that the author wrote come first; these fill the grid. Their names are in the words of the game. */
 const PEOPLE = [
-  ['Vex', '#ff2e63', 'proud', 'never lifts'], ['Juno Ray', '#27c4a8', 'friendly', 'waves as she passes'], ['Old Moss', '#7a9a3a', 'calm', 'never a scratch'],
-  ['Pike', '#3f7cff', 'sly', 'knows a back road'], ['Ember Kroll', '#ff8a1f', 'angry', 'door-banger'], ['Tully Finch', '#f2d13d', 'friendly', 'sings on the straights'],
-  ['Bram Holt', '#8d5bd6', 'calm', 'drives like a train'], ['Skye Lark', '#e8edf2', 'sly', 'smiles too much'],
+  ['#ff2e63', 'proud'], ['#27c4a8', 'friendly'], ['#7a9a3a', 'calm'], ['#3f7cff', 'sly'], ['#ff8a1f', 'angry'], ['#f2d13d', 'friendly'], ['#8d5bd6', 'calm'], ['#e8edf2', 'sly'],
 ];
 
 export const SAYS = ['says', 'says_won', 'says_lost', 'says_again'];
 /** What is said under a name and before and after a race, in letters. */
 export const LONGEST = { tag: 24, ...Object.fromEntries(SAYS.map((key) => [key, 40])) };
 
-/** For each mood: a tag, then three lines before a race, after winning it, after losing it to the player, and one for the next time. */
-const WORDS_OF = {
-  proud: ['born in front',
-    ['Front row is mine. You may watch.', 'Still here? Brave. Pointless.', 'I polished my tail lights for you.'],
-    ['As expected. Same time next race?', 'Second suits you. Keep it.', 'I saw you once. In the mirror.'],
-    ['Enjoy it. I will want that back.', 'My tyres were cold. Obviously.', 'One for you. I have a wall of them.'],
-    ['Last time was luck. Watch this.']],
-  angry: ['short fuse',
-    ['Touch my paint and you walk home!', 'Move, or I move you!', 'I had no breakfast. Stay away!'],
-    ['MINE! Go cry to your mechanic!', 'HA! Eat my dust and say thanks!', 'That is what you get! Every time!'],
-    ['Next race I bring the whole wall!', 'WHO let you on this road?!', 'This is NOT over! Not even close!'],
-    ['You again! I remember your bumper!']],
-  sly: ['always has a plan',
-    ['Shortcut? What shortcut? Bye.', 'Nice car. Shame about your route.', 'Follow me. Or get lost. Same thing.'],
-    ['You took the long way. Again.', 'Did you see me go by? No? Good.', 'I was here early. I had a coffee.'],
-    ['Fine. You found my little road.', 'Hm. Somebody showed you the map.', 'I let you. Prove that I did not.'],
-    ['I know your trick now. All of it.']],
-  calm: ['never in a hurry',
-    ['No hurry. I pass in the last bend.', 'Breathe. The road comes to you.', 'I have all day. You do not.'],
-    ['Told you. Last bend.', 'You were quick. I was early.', 'Slow in, quick out. That is all.'],
-    ['Good line. I am taking notes.', 'Well driven. I mean it.', 'The road liked you better today.'],
-    ['I read my notes about you. Twice.']],
-  friendly: ['here for the fun',
-    ['Race you! Loser buys the tea.', 'You look fast today. New shoes?', 'Good luck! Not too much, though.'],
-    ['Close one! You owe me a tea.', 'That was fun! Once more?', 'Nearly! You had me worried.'],
-    ['Wow! Teach me that drift?', 'You earned that. Tea is on me.', 'Look at you go! I was waving!'],
-    ['I still owe you a tea. Double it?']],
-};
+/** The usual words, for a cast without a whole game. */
+const USUAL = Object.fromEntries(Object.entries(CAST_WORDS).map(([key, [usual]]) => [key, usual]));
 
 /**
  * The whole cast: the author's own rivals, with defaults for what they left out, and others up to eight. Gives { rivals,
  * lines }: a rival holds only words of its own, and `lines` has those of each mood that is in the cast. See `saysOf`.
+ * `words` are those of the game.
  */
-export function castOf(game, own) {
+export function castOf(game, own, words = USUAL) {
+  const people = PEOPLE.map(([colour, mood], i) => [words[`rival_${i + 1}`], colour, mood, words[`rival_${i + 1}_tag`]]);
   const wanted = own.map(({ name }) => name.toLowerCase());
-  const spare = PEOPLE.slice(0, own.length).filter(([name]) => !wanted.includes(name.toLowerCase()));
+  const spare = people.slice(0, own.length).filter(([name]) => !wanted.includes(name.toLowerCase()));
   const named = own.findIndex(({ main }) => main);
   const first = own.findIndex(({ main }) => main !== false);
   const main = named >= 0 ? named : first >= 0 ? first : Math.min(own.length, PEOPLE.length - 1);
   const dream = game.cars.reduce((best, car) => (car.stars > best.stars ? car : best));
-  const rivals = PEOPLE.map((usual, i) => {
+  const rivals = people.map((usual, i) => {
     const mine = own[i] ?? {};
     // Somebody of the kit whom the author names is that person. Whose place is taken steps in where a name is used up.
-    const same = PEOPLE.find(([name]) => name.toLowerCase() === wanted[i]);
+    const same = people.find(([name]) => name.toLowerCase() === wanted[i]);
     const [name, colour, usualMood, tag] = same ?? (!own[i] && wanted.includes(usual[0].toLowerCase()) ? spare.shift() : usual);
     const mood = mine.mood ?? usualMood;
     const rival = {
       name: mine.name ?? name, car: mine.car ?? (i === main ? dream : game.cars[i % game.cars.length]).name, colour: mine.colour ?? colour, mood,
-      tag: mine.tag ?? (own[i] && !same ? WORDS_OF[mood][0] : tag),
+      tag: mine.tag ?? (own[i] && !same ? words[`${mood}_tag`] : tag),
     };
     if (i === main) rival.main = true;
     for (const key of SAYS) if (mine[key]) rival[key] = mine[key];
     return rival;
   });
   const moods = [...new Set(rivals.map(({ mood }) => mood))];
-  return { rivals, lines: Object.fromEntries(moods.map((mood) => [mood, Object.fromEntries(SAYS.map((key, n) => [key, WORDS_OF[mood][n + 1]]))])) };
+  return { rivals, lines: Object.fromEntries(moods.map((mood) => [mood, Object.fromEntries(SAYS.map((key) => [key, words[`${mood}_${key}`].split(' / ')]))])) };
 }
 
 /**

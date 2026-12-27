@@ -113,6 +113,15 @@ Every word that a player reads can be changed. When one is too long, the game ke
 - **Settings:** settings, sound, music, vibration, less_movement, done, back, close, tune, button_size, button_strength, left_handed, steering, by_buttons, by_drag, by_tilt, camera_distance, shaking, colour, to_normal, less, more
 - **Moving progress and the phone test:** move_progress, move_how, your_progress, copy, copied, copy_by_hand, paste_here, use_line, wrong_line, moved, not_kept, test_phone, testing, test_stopped, test_leave, test_again, runs_well, runs_badly, send_line, result, no_picture, other_browser
 
+With `rewards`:
+
+- **Coins and shop:** coins, goal, second_round, shop, buy, use, owned, pay_place, pay_skill, pay_goal, flame, smoke, rival_paint, shop_rival, shop_paint, purse_lost
+- **Upgrades:** engine, tyres, step_of, faster, gain_top, gain_seconds_to, gain_push, gain_fill, gain_burst, gain_lasts
+- **The next step:** then_buy, then_car, then_car_one, then_next, then_again, then_goal, then_stars, then_time
+- **Goals:** goal_no_walls, goal_shortcuts, goal_perfect_nitro, goal_long_drift, goal_time, goal_beat_rival, goal_any_beat_rival; for a single one goal_one_shortcuts, goal_one_perfect_nitro, goal_one_long_drift
+- **Paints:** paint, paint_of, and paint_lime, paint_violet, paint_coral, paint_matt, paint_sky, paint_black, paint_gold, paint_chrome
+- **Rivals:** passed_you, you_passed. Those that you do not write yourself are rival_1 to rival_8, each with a tag such as rival_1_tag. What a mood says is mood and moment: angry_tag, angry_says, angry_says_won, angry_says_lost, angry_says_again, and the same for proud, sly, calm and friendly. Several lines take turns: `angry_says: "Move! / My road!"`, 40 letters each.
+
 Any language works. Where the letters of a style lack a sign, the phone shows that text in letters of its own, and `play` says so.
 
 ## Controls

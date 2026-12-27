@@ -1,6 +1,8 @@
 // Watches the player in one race: clean drifts and perfect nitros, which pay coins, and the goal of the race. The page
 // and the test drivers use the same eyes. Nothing here changes the race.
 
+import { written } from '../../../core/ui/texts.mjs';
+
 /** A drift shorter than this share of a full one is no clean drift. */
 const CLEAN = 0.5;
 /** A softer touch than this is a scrape and no hit: shortcuts are narrow, and even the best driver brushes a wall. */
@@ -14,24 +16,16 @@ export const LONG_DRIFT = 1.5;
 /** A goal counts only with a star. */
 const LAST_STAR = 3;
 
-/** What the player reads for a goal, at most 28 letters; `one_` is for the size 1. */
-export const GOAL_SAYS = {
-  no_walls: 'Podium, at most 1 hard hit',
-  shortcuts: 'Take every shortcut', one_shortcuts: 'Take a shortcut once',
-  perfect_nitro: '{n} perfect nitros', one_perfect_nitro: 'One perfect nitro',
-  long_drift: '{n} long drifts', one_long_drift: 'One long drift',
-  time: 'Under {n}',
-  beat_rival: 'Finish ahead of {rival}', any_beat_rival: 'Finish ahead of your rival',
-};
+/** What the player reads for a goal, in the words of the game: `goal_...`, with `one_` for the size 1. A long name of a rival is left out. */
 const MOST_LETTERS = 28;
-export function goalSays({ kind, size, rival }, says = GOAL_SAYS) {
+export function goalSays({ kind, size, rival }, words) {
   if (rival) {
-    const text = says[kind].replace('{rival}', () => rival);
-    return text.length > MOST_LETTERS ? says[`any_${kind}`] : text;
+    const text = written(words[`goal_${kind}`], { rival });
+    return text.length > MOST_LETTERS ? words[`goal_any_${kind}`] : text;
   }
   const seconds = size % 60;
   const n = kind === 'time' ? `${(size - seconds) / 60}:${seconds < 10 ? 0 : ''}${seconds}` : size;
-  return ((size === 1 && says[`one_${kind}`]) || says[kind]).replace('{n}', n);
+  return written((size === 1 && words[`goal_one_${kind}`]) || words[`goal_${kind}`], { n });
 }
 
 /**

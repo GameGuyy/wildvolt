@@ -1,6 +1,7 @@
 // What a player owns in a game with rewards: coins, steps, the goals that were met (each wins its paint), the chosen paint
 // and the results of the second round. Races go by the short key that the page gives them, so that all of it stays when
 // races move. Plain data, and it packs into a short text for the line to copy.
+import { written } from '../../../core/ui/texts.mjs';
 import { LINES, MOST_MISSES, MOST_STEPS, MOST_WINS, NO_STEPS, payFor, priceOf } from './rewards.mjs';
 
 const MOST_COINS = 1e9;
@@ -69,7 +70,7 @@ export function paintsOf(purse, game, keys) {
   });
   if (!game.rewards.shop) return paints;
   const { name, colour } = game.rivals.find(({ main }) => main);
-  return [...paints, { name: `${name} colours`, colour, id: RIVAL_PAINT, won: owns(purse, RIVAL_PAINT) }];
+  return [...paints, { name: written(game.words.rival_paint, { rival: name }), colour, id: RIVAL_PAINT, won: owns(purse, RIVAL_PAINT) }];
 }
 
 /** Only what makes sense of a stored purse, whatever it was. */

@@ -2,8 +2,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import section from '../../../dist/racing.section.mjs';
-import { ownFields } from '../../../core/ui/words.mjs';
-import { OURS } from '../ui/words.mjs';
+import { TEXTS } from '../../../core/ui/texts.mjs';
+import { WORDS } from '../ui/words.mjs';
 import { expected, racesOf, repliesOf } from './old/old.mjs';
 
 const before = expected();
@@ -14,7 +14,7 @@ test('an old project compiles to the same game, and what is new in it is all as 
   assert.deepEqual(rest, before.game);
   assert.equal(style.base, 'street');
   assert.ok(Object.values(screens).every(({ places }) => !Object.keys(places).length));
-  assert.deepEqual(words, Object.fromEntries(Object.entries(ownFields(OURS).words).map(([key]) => [key, words[key]])));
+  assert.deepEqual(words, Object.fromEntries(Object.keys({ ...TEXTS, ...WORDS }).map((key) => [key, words[key]])));
   assert.deepEqual(controls, { steer: 'buttons', buttons: 'M', buttons_see: 0.5, left_handed: false });
   assert.ok(Object.values(feel).every((much) => much === 0.5));
 });

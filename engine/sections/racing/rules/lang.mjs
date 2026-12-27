@@ -6,6 +6,7 @@ import {
 } from '../../../core/lang.mjs';
 import { OWN, ownFields, ownOf, uiFields, uiOf } from '../../../core/ui/words.mjs';
 import { SCREENS, STYLES } from '../ui/styles.mjs';
+import { CAST_WORDS, REWARD_WORDS } from '../ui/reward-words.mjs';
 import { OURS } from '../ui/words.mjs';
 import { MOODS, castFor } from './cast.mjs';
 import { COINS, FLAMES, GOALS, LONGEST, PAINTS, SAYS, addRewards, castOf } from './plan.mjs';
@@ -375,7 +376,7 @@ function assemble(blocks, reportIn, fine, kept) {
   const whole = startCar && game.races.length && game.races.every((race) => known(game.tracks, race.track))
     && made.rival.every(({ value }) => !value.car || known(cars, value.car));
   if (!fine() || !whole) return game;
-  if (made.rival.length || money.on) Object.assign(game, castOf(game, made.rival.map(({ value }) => value)));
+  if (made.rival.length || money.on) Object.assign(game, castOf(game, made.rival.map(({ value }) => value), game.words));
   if (money.on) {
     game.races = made.race.map(({ value }) => ({ ...value }));
     addRewards(game, money, kept, (index, kind, other) => {
@@ -386,8 +387,12 @@ function assemble(blocks, reportIn, fine, kept) {
       reportIn(block.file, block.lines.goal, `The goal ${kind} does not fit race ${quote(value.name)}: ${why}. The kit chose ${other}. Write goal: ${other}, or leave the line out.`, 'warn', { scope: 'game' });
     });
   }
+  game.words = heldWords(game);
   return game;
 }
+
+/** The words that the page of this game can show: those of the cast are in the rivals by now, and without rewards nobody reads theirs. */
+const heldWords = ({ words, rewards }) => Object.fromEntries(Object.entries(words).filter(([key]) => !Object.hasOwn(CAST_WORDS, key) && (rewards || !Object.hasOwn(REWARD_WORDS, key))));
 
 /** The test races for goals in this run of the program. */
 const REMEMBERED = new Map();
