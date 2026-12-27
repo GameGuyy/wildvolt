@@ -1,6 +1,6 @@
 // The rules: a lantern swings from side to side, and a touch lights it while it is over the post, once each swing.
 // The page and the kit run the same steps, so a playtest is the real game. Only + - * / here: see core/maths.mjs.
-import { random } from '../../../core/page/gl.js';
+import { randomFrom } from '../../../core/maths.mjs';
 
 export const STEP = 1 / 60;
 /** How far from the middle still counts. */
@@ -36,7 +36,7 @@ export const STYLES = { careful: 0.09, average: 0.16, hurried: 0.3 };
 
 /** Plays by itself: gives (round) => whether to touch now. */
 export function driverOf(style, seed) {
-  const chance = random(seed);
+  const chance = randomFrom(seed);
   let [swing, aim] = [-1, 0];
   return (round) => {
     if (round.swing !== swing) {

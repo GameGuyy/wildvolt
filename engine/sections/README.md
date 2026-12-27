@@ -67,7 +67,7 @@ wrong with every line, and calls `assemble(blocks, reportIn, fine)` to make the 
 ## The rules of play
 
 One fixed step at a time, with only `+ - * /` and `Math.sqrt`, or the functions in `core/maths.mjs`: other maths differs between machines, and
-then a playtest would not be the game on the phone. Chance comes from `random(seed)` in `core/page/gl.js`, never from `Math.random`.
+then a playtest would not be the game on the phone. Chance comes from `randomFrom` there, never from `Math.random`.
 
 ## Pictures without a browser
 
@@ -87,11 +87,22 @@ requestAnimationFrame(life.tick);
 life.boot(performance.now());
 ```
 
-- `stage` extends `Stage` (`core/page/stage.js`): `prepare(step)` makes what every place shares and ends with `check()`; its own way in, such as
+- `stage` extends `Stage` (`core/page/stage.js`): `prepare(step)` calls `makeNumbers()` once, makes what every place shares and ends with `check()`; its own way in, such as
   `enter(...)`, makes a place and sets `world` and `ready`; `draw(scene, level)` starts with `begin(...)`.
 - `camera` is a `Camera`, `quality` a `Quality`, `sound` a `Sound`; extend them where the game needs more.
 - `menu` extends `Menus`: `write()` fills the menu, and `ownSettings()` gives rows of its own. Settings, moving progress, pause and the phone test are there.
 - To go to a place: `life.enter(wish, make)`. To start a game: `if (!life.starting()) return;`, get everything ready, then `life.started()`. When it is over: `life.ended()`.
+
+What there is to draw and to hear with, all in `core/page`:
+
+| File | What it gives |
+|---|---|
+| `shape.js`, `gl.js` | Shapes made of points, shader programs, and `FRAME`, the numbers that every shader starts with |
+| `sky.js`, `bake.js`, `far.js` | The air of a look, and its sky, ground, mirrors and horizon |
+| `copies.js` | Many copies of a few shapes in one call, simpler from far away |
+| `stack.js` | Pictures with words, windows and patterns, in one texture |
+| `effects.js` | Shadows, lamps, smoke, sparks, flames, rain and snow |
+| `music.js`, `noises.js` | The music of a game, and tools for sounds of its own |
 
 `play` is what the section does:
 
