@@ -226,6 +226,34 @@ export function reachOf([x, y, bw, bh], w, h) {
 
 const overlap = (a, b, gap = 0) => a[0] < b[0] + b[2] + gap && b[0] < a[0] + a[2] + gap && a[1] < b[1] + b[3] + gap && b[1] < a[1] + a[3] + gap;
 
+/** The part that a place names, when it is not a place of the screen itself. */
+const nameIn = (place) => (typeof place === 'object' ? Object.values(place)[0] : null);
+
+/** Whether `part` can have this place: on the screen, or on parts that are there and do not hang on `part` themselves. */
+function stands(place, part, parts) {
+  const seen = new Set([part.name]);
+  for (let at = place; ;) {
+    const name = nameIn(at);
+    if (!name) return at !== 'off';
+    const next = parts.find((other) => other.name === name);
+    if (!next || seen.has(name)) return false;
+    seen.add(name);
+    at = next.place;
+  }
+}
+
+/** Where a part goes whose neighbour is off, or that hangs on itself in a circle: home, or else to the home of what is gone. */
+function homeOf(part, parts, given) {
+  const seen = new Set();
+  for (let one = part; one && !seen.has(one.name);) {
+    seen.add(one.name);
+    const home = one.home ?? one.place;
+    if (stands(home, part, parts)) return home;
+    one = given.find(({ name }) => name === nameIn(home));
+  }
+  return 'top';
+}
+
 /**
  * Puts parts on a screen of `w` x `h`. A part is { name, place, size, node, make, held }: `make()` gives its tree at
  * the size M, `held` parts are under a thumb all the time and are placed first, clear of the edges. `safe` is what a notch
@@ -238,16 +266,7 @@ export function placeParts(layout, given, { w, h, safe = [0, 0, 0, 0] }) {
   const edge = (i, least) => Math.max(least, safe[i]);
   const room = { t: edge(0, 10), r: edge(1, 14), b: edge(2, 12), l: edge(3, 14) };
   const parts = given.filter(({ place }) => place !== 'off').map((part) => ({ ...part, size: part.size ?? 'M' }));
-  // A part that hangs on one that is off, or on itself in a circle, stands by itself.
-  for (const part of parts) {
-    const seen = new Set();
-    for (let one = part; one && typeof one.place === 'object';) {
-      const next = parts.find(({ name }) => name === Object.values(one.place)[0]);
-      if (!next || seen.has(one.name)) { part.place = part.home ?? 'top'; break; }
-      seen.add(one.name);
-      one = next;
-    }
-  }
+  for (const part of parts) if (!stands(part.place, part, parts)) part.place = homeOf(part, parts, given);
   const groups = new Map();
   for (const part of parts) if (typeof part.place === 'string') groups.set(part.place, [...(groups.get(part.place) ?? []), part]);
   // First what is held, then the corners, then the rest.

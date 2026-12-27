@@ -92,6 +92,9 @@ describe('places', () => {
     assert.deepEqual(placed.parts.map(({ name }) => name), ['b', 'c', 'd']);
     assert.ok(placed.parts.every((part) => part.box.every(Number.isFinite)));
     assert.ok(boxes(placed).b[0] < 100);
+    // Its home is gone too: then it takes the place of what is off.
+    const [bar] = place([box('speed', 'off', 100, 40, { home: { under: 'pause' } }), box('bar', { under: 'speed' }, 100, 40, { home: { under: 'speed' } }), box('pause', 'top_right')]).parts;
+    assert.ok(bar.box[0] > 600 && bar.box[1] > 40, String(bar.box));
   });
 
   test('a text breaks into lines, then gets smaller, then is cut and says so', () => {

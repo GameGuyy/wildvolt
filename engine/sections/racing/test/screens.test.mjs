@@ -4,7 +4,9 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import section from '../../../dist/racing.section.mjs';
 import { compile } from '../rules/lang.mjs';
-import { STYLES } from '../ui/styles.mjs';
+import { placeScreen } from '../../../core/kit/screens.mjs';
+import { buildersOf } from '../kit/screens.mjs';
+import { SCREENS, STYLES } from '../ui/styles.mjs';
 import { files } from './sample.mjs';
 
 const withLines = (text) => [...files, { name: 'style.wv', text }];
@@ -68,6 +70,28 @@ test('no complete style has a finding, with the sample and with the starter', ()
     for (const all of [withLines(style.text), [...section.starter('A Rather Long Name for a Game'), style]]) {
       const { game } = compile(all);
       assert.deepEqual(section.screens(game, all).findings, [], base);
+    }
+  }
+});
+
+test('any part may be off while any other has a place or a size, in every style and both ways', () => {
+  for (const base of Object.keys(STYLES)) {
+    const { game } = made(`style { base: ${base} }`);
+    for (const name of ['menu', 'playing']) {
+      const parts = Object.entries(SCREENS[name].parts);
+      for (const [off] of parts.filter(([, stays]) => !stays)) {
+        for (const [other] of parts.filter(([part]) => part !== off)) {
+          for (const own of [{ size: 'L' }, { size: 'S' }, { place: 'left' }, { place: { under: off } }, { place: { beside: off }, size: 'L' }]) {
+            game.screens[name].places = { [off]: { place: 'off', size: null }, [other]: { place: null, size: null, ...own } };
+            for (const size of [[800, 360], [360, 800]]) {
+              const { placed } = placeScreen(game, name, buildersOf(game, false)[name], size);
+              const what = `${base} ${name} { ${off}: off, ${other}: ${JSON.stringify(own)} } ${size}`;
+              assert.ok(placed.parts.every(({ box }) => box?.every(Number.isFinite)), what);
+              assert.ok(!placed.parts.some((part) => part.name === off), what);
+            }
+          }
+        }
+      }
     }
   }
 });
