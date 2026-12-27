@@ -185,8 +185,8 @@ own that starts with `FRAME` and reads, besides the four above:
 | `uWalls` | The stack from `paintStack`, a `sampler2DArray`. The light of `lit.js` needs it, with at least `[LAYER.plain, plain]` |
 | `uReflect`, `uSkyArt`, `uFar` | What wet and shiny things mirror, the sky, and the horizon |
 
-Layers 0 to 6 of the stack are in `LAYER`; a section's own are 7 to 23, as the pictures of the kit use 24 for shadows. A painter is `(g, rnd, words, accent) => (x, y) => shine`: it draws on `g`, and
-gives how much each place shines by itself, from 0 to 1.
+Layers 0 to 6 of the stack are in `LAYER`; a section's own are 7 to 23, as the pictures of the kit use 24 for shadows. A painter is `(g, rnd,
+words, accent) => (x, y) => shine`: it draws on `g`, and gives how much each place shines by itself, from 0 to 1.
 
 ### The air: `airOf(look)`
 

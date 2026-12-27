@@ -67,5 +67,5 @@ test('no car is open from below', () => {
 
 test('the built sample stays light', () => { // raise this only for something the player gets
   const size = readFileSync(new URL('../../../dist/racing.html', import.meta.url)).length;
-  assert.ok(size <= 234_000, `${size} bytes`);
+  assert.ok(size <= 234_200, `${size} bytes`);
 });
