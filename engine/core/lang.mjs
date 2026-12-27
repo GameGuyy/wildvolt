@@ -184,7 +184,7 @@ export class Reader {
     const block = { type, name: '', line, values: {}, lines: {}, ...this.extras(type) };
     if (!this.language.nameless.includes(type)) {
       if (this.now.type === 'string' || this.now.type === 'word') block.name = this.take().value.trim();
-      if (!block.name) this.report(line, `Give the ${type} a name, as in ${type} "Comet" { ... }.`);
+      if (!block.name) this.report(line, `Give the ${type} a name, as in ${type} ${this.language.example.match(/".*?"/)} { ... }.`);
       this.checkName(block.name, line);
     }
     this.skipLines();
@@ -330,7 +330,7 @@ export function named(made, type, wanted, block, key, reportIn) {
   return null;
 }
 
-/** Finds places in a game that compiles: at('car', 'Comet', 'speed') gives { file, line }. */
+/** Finds places in a game that compiles: at('level', 'First Light', 'speed') gives { file, line }. */
 export function findLines(blocks) {
   const found = new Map();
   for (const block of blocks) {
