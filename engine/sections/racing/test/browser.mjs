@@ -681,6 +681,17 @@ describe('racing page', { concurrency: 4 }, () => {
     assert.equal(await page.evaluate(() => window.wvr.hooks.progress.settings.sound), true, 'the phone keeps what was chosen');
   });
 
+  test('a jump in time leaves no word from before it, and the word at the end stands alone', async (t) => {
+    const page = await open(t);
+    await race(page);
+    const words = () => page.evaluate(() => Object.fromEntries(['big', 'say'].map((id) => [id, document.getElementById(id).getAnimations().length])));
+    await toGo(page);
+    assert.equal((await words()).big, 0, 'Go! is over');
+    await driver(page, 'careful');
+    await skip(page, 'me.finishedAt > 0');
+    assert.equal((await words()).big, 1, 'the word at the end is there');
+  });
+
   test('a phone test that is stopped says so and leads back to the garage', async (t) => {
     const page = await open(t);
     const ways = {

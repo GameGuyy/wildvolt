@@ -100,6 +100,15 @@ describe('colours', () => {
     // One that is lost on the panel has an edge.
     const style = wholeStyle({ stars: '#401060', panel: '#0b0d14' }, bases);
     assert.ok(shapesOf({ kind: 'stars', all: 3, won: 1, box: [0, 0, 60, 20] }, { style, p: paletteOf(style), unit: 1 }).stars[0].some(({ stroke }) => stroke));
+    // Where even that is not enough it is filled lighter too, but stays the colour that was asked for. Paper has its ink.
+    const fillOn = (surface, panel, stars = '#8a3ffc') => paletteOf(wholeStyle({ stars, panel }, { one: { surface, usual: { ...STYLE, second: '#2f7fc4', accent: null } } })).gold;
+    for (const surface of ['glass', 'metal']) {
+      const fill = fillOn(surface, '#1746c9');
+      const [r, g, b] = [1, 3, 5].map((i) => parseInt(fill.slice(i, i + 2), 16));
+      assert.ok(contrast(fill, '#1746c9') >= 2 && b > r && r > g, `${surface} ${fill}`);
+      assert.equal(fillOn(surface, '#0b0d14'), '#8a3ffc');
+    }
+    assert.equal(fillOn('paper', '#ffffff', '#ffe95c'), '#ffe95c');
   });
 
   test('a panel is only as clear as its text allows, over a white and a black game', () => {

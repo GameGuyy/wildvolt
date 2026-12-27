@@ -109,6 +109,7 @@ const life = new Life(page, { stage, camera, quality, sound, menu }, {
     skip(most, test = () => false) {
       let n = 0;
       while (n < most) { n++; run.step(); if (test(state.race, state.race.cars[0])) break; }
+      if (!run.hud.over) run.hud.still('big');
       return n;
     },
   },

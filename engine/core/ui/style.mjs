@@ -124,6 +124,8 @@ const GOLD = '#ffcf33';
 const CLEAREST = { glass: 0, paper: 0.94, metal: 0.9 };
 /** What an accent fills must stand out by this much from the panel. */
 const SEEN = 3;
+/** Stars that differ from the panel by less than this are filled lighter, or darker on a light one. */
+const LOST = 2;
 /** An accent nearer to the panel than this is no colour of its own any more: then it is the ink. */
 const SAME = 1.25;
 /** Words in the accent may be so much brighter than it on a dark panel, or they lose its colour. */
@@ -226,7 +228,7 @@ export function paletteOf(style, glow = '#35e0ff') {
     accent, button, seam: contrast(asked ?? accent, panel) < SEEN - 0.1 ? ink : null, onAccent: button.ink, second: style.second, panel, see, padSee: Math.min(1, padSee), ink, quiet, grounds, ruled,
     stops, saidSee: Math.min(1, saidSee),
     dim: readable(blend(ink, panel, 0.3), onQuiet, ink), accentInk: lit && asked && contrast(inAccent, asked) > PALER ? ink : inAccent,
-    gold: named ?? (contrast(GOLD, panel) > 2.4 ? GOLD : '#e09400'), starSeam: named && contrast(named, panel) < SEEN ? ink : null, edge: blend(panel, ink, 0.3), dark: inks[1], light: inks[0],
+    gold: named ? (surface === 'paper' ? named : readable(named, [panel], ink, LOST)) : (contrast(GOLD, panel) > 2.4 ? GOLD : '#e09400'), starSeam: named && contrast(named, panel) < SEEN ? ink : null, edge: blend(panel, ink, 0.3), dark: inks[1], light: inks[0],
     unlit: ['#8a93a0', '#55606e', '#c5ccd4'].find((one) => contrast(one, panel) >= 1.7),
   };
 }

@@ -9,6 +9,7 @@ const WALL = 1.1;
 const MOST_ASIDE = 0.5;
 const LOOK = 1.08; // metres over the car, and
 const AHEAD = 7; // metres before the car at which the eye looks
+const SLOW = 7.6; // metres: a car that stands or is slow is that high on the screen, for the eye is close to it then
 const SHOWN = 0.3; // seconds of the shake that shows a player the setting
 
 const HALF = { long: 2.3, wide: 1.05 }; // metres of a car, each way from its middle
@@ -30,11 +31,14 @@ export class Chase extends Camera {
   /** One short shake, as strong as the setting. */
   showShake() { this.showing = SHOWN; }
 
-  /** How high above the car it looks from close by, so that the lower edge of the car stays where it is at the usual distance: the car grows upwards, and what stands under it stays clear. */
-  lookFor(high, far) {
+  /**
+   * How high above the car it looks from close by, so that the lower edge of the car stays where it is at the usual
+   * distance: the car grows upwards, and what stands under it stays clear. `least`: as if it stood at least that far away.
+   */
+  lookFor(high, far, least) {
     const { long } = HALF;
     const down = (h, back) => Math.atan((h - 0.25) / (back - long));
-    const [h, back] = [high / far, this.back / far];
+    const [h, back] = [high / far, Math.max(least, this.back / far)];
     const lower = down(high, this.back) - down(h, back);
     return high - Math.tan(Math.atan((h - LOOK) / (back + AHEAD)) + lower) * (this.back + AHEAD);
   }
@@ -79,7 +83,7 @@ export class Chase extends Camera {
     if (standing) this.back = Math.max(mix(back, 6.6, aside), this.room(sweep));
     else if (!crashed) this.stayOnRoad(view, this.back);
     const high = (1.72 + (air ? 0.35 : 0) + (tall ? 0.7 : 0)) * far;
-    this.aim(sweep, this.back, mix(high, tall ? 3.7 : 1.6, aside), mix(far < 1 ? this.lookFor(high, far) : LOOK, tall ? 0.3 : 0.62, aside), mix(AHEAD, 0.3, soft(0, 0.1, sweep)));
+    this.aim(sweep, this.back, mix(high, tall ? 3.7 : 1.6, aside), mix(far < 1 ? this.lookFor(high, far, tall ? 0 : mix(SLOW, 6.3, Math.min(1, speed))) : LOOK, tall ? 0.3 : 0.62, aside), mix(AHEAD, 0.3, soft(0, 0.1, sweep)));
     // Trembling: a little from speed, more from nitro, most from hits.
     this.shake *= Math.exp(-4.2 * dt);
     this.showing = Math.max(0, this.showing - dt);

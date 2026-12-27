@@ -46,7 +46,12 @@ export class Hud extends Callouts {
     const big = el === this.words.big;
     const { parts } = this.screens.shown.get('hud').placed;
     const boxes = parts.filter(({ name }) => name !== 'hint' || (big && performance.now() < this.hintUntil)).map(({ box }) => box);
-    this.screens.sign(el, (about) => (big ? countWord(about, text) : saidWord(about, text, colour)), (w, h, about) => saidAt(boxes, w, h, about, big));
+    this.screens.sign(el, (about) => (big ? countWord(about, text) : saidWord(about, text, colour)), (w, h, about) => {
+      const y = saidAt(boxes, w, h, about, big);
+      // Nothing is read under the word at the end.
+      if (big) for (const { box: [px, py, pw, ph], el: part, held } of parts) if (!held) part.style.opacity = this.over && py < y + h && py + ph > y && px < (about.w + w) / 2 && px + pw > (about.w - w) / 2 ? 0 : '';
+      return y;
+    });
   }
 
   still(name) { super.still(name); if (name === 'hint') this.hintUntil = 0; }

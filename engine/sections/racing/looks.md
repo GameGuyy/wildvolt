@@ -20,10 +20,11 @@ Do what is asked, only that, and at once. Say in one short line what you changed
 | change the colour to pink | `style { accent: #ff5fa8 }` |
 | make the stars purple | `style { stars: #8a3ffc }` |
 | i want blue and yelow | `style { accent: #2fb4ff, second: #ffd23f }` |
+| black and gold | `style { accent: #d9a520, panel: #0b0b0d }`, and `glow: #d9a520` in each `look` of `game.wv`: the edges and signs of the track |
 | boxes are to dark | `style { panel: #f2f4f8 }` |
 | cant see the road behind the boxes | `style { panel_see: 0.6 }` |
 | other font, more round | `style { letters: round }` |
-| i dont like this font | the next of `letters`, and nothing else: narrow, round, wide, hand, stencil, thin |
+| i dont like this font | the next of `letters`, and nothing else: narrow (street), round, wide (chrome), hand (paper), stencil, thin |
 | text biger in the menu | `style { text: L }` |
 | no slanted stuff, make it round | `style { slant: no, corners: round }` |
 | less jumpy menus | `style { motion: fade }` |

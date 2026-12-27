@@ -260,6 +260,29 @@ test('the camera obeys: further, slower, and still when it should be', () => {
   assert.deepEqual(after({ shake: 1 }, true).eye, after({ shake: 0 }, true).eye);
 });
 
+test('at the start line the closest camera shows the car above the speed number, and drives on without a jump', () => {
+  const road = { forward: [0, 0, 1], up: [0, 1, 0], right: [-1, 0, 0] };
+  const view = { pos: [0, 0, 0], travel: [0, 0, 1], road };
+  /** How far down the screen the lower edge of the car is, from 0 to 1. */
+  const lower = ({ eye, forward, up, wide }) => {
+    const to = [0, 0.25, -2.3].map((v, i) => v - eye[i]);
+    const along = (way) => to.reduce((sum, v, i) => sum + v * way[i], 0);
+    return 0.5 - (0.5 * along(up)) / along(forward) / wide;
+  };
+  const run = (feel) => {
+    const camera = new Chase();
+    Object.assign(camera.feel, feelOf(feel, false), { shake: 0 });
+    camera.jump(view);
+    const seen = [];
+    for (let i = 0; i < 400; i++) { camera.follow(view, { speed: Math.max(0, (i - 100) / 300), nitro: 0, slide: 0, sweep: 0, standing: i < 100 }, 1 / 60, false, false); seen.push(lower(camera)); }
+    return seen;
+  };
+  const seen = run({ camera_distance: 0, camera_lag: 0 });
+  const top = 1 - (12 + 50 * 1.35 + 5) / 360; // of the number, at 800 x 360
+  assert.ok(Math.max(...seen.slice(60)) <= top + 0.005, `${Math.max(...seen.slice(60))} ${top}`);
+  assert.ok(seen.slice(61).every((v, i) => Math.abs(v - seen[60 + i]) < 0.02), 'no jump');
+});
+
 test('what a player tuned is kept, moved to another phone, and cleaned of what makes no sense', () => {
   const steers = ['buttons', 'drag', 'tilt'];
   const tune = { size: 'L', see: 0, left: true, steer: 'buttons', turn: 3, distance: 4, shake: 1, accent: ACCENTS.length };
