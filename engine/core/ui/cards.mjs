@@ -35,7 +35,7 @@ function shownOf({ key, at, all, name }, { p, style, glow }) {
     const colours = [style.own ?? glow, ...ACCENTS];
     return { kind: 'drawing', w, h: 24, shapes: (wide, high) => colours.flatMap((fill, i) => {
       const [x, y, r] = [(wide * (i + 0.5)) / all, high / 2, wide / all / 2];
-      return i === at ? [{ d: circle(x, y, r * 1.5), fill: p.ink }, { d: circle(x, y, r * 1.12), fill }] : [{ d: circle(x, y, r * 0.72), fill }];
+      return i === at ? [{ d: circle(x, y, r * 1.28), fill: p.ink }, { d: circle(x, y, r * 0.92), fill }] : [{ d: circle(x, y, r * 0.62), fill }];
     }) };
   }
   // No shaking is an empty bar, but the smallest button still has a size.
@@ -48,7 +48,7 @@ function shownOf({ key, at, all, name }, { p, style, glow }) {
  * choiceOf in tune.mjs. It lies at the top, so that the car and the buttons under it are seen.
  */
 export function tuneCard(about, { rows, notice = '' }) {
-  const { words, tall } = about;
+  const { words, tall, style } = about;
   const step = (key, text, by, sign, on) => iconButton(`turn:${key}:${by}`, sign, `${text}, ${by < 0 ? words.less : words.more}`, { size: 44, skin: 'quiet', off: !on });
   const line = ({ key, text, ...one }) => {
     const round = one.name || key === 'accent';
@@ -59,7 +59,7 @@ export function tuneCard(about, { rows, notice = '' }) {
   const foot = pair(button('normal', words.to_normal, { h: 44 }), button('close', words.done, { skin: 'main', h: 44 }));
   const cells = rows.map(line);
   const more = notice ? [note(notice, { lines: 2 })] : [];
-  const body = tall ? [say(words.tune, 'head', { tag: 'h2' }), ...cells, ...more, foot]
+  const body = tall ? [say(words.tune, 'head', { tag: 'h2', align: style.surface === 'metal' ? 'center' : 'start' }), ...cells, ...more, foot]
     : [...cells, foot].reduce((lines, cell, i) => (i % 2 ? [...lines.slice(0, -1), [...lines.at(-1), cell]] : [...lines, [cell]]), [])
       .map((two) => row([...two, ...(two.length < 2 ? [{ h: 1 }] : [])].map((cell) => ({ ...cell, grow: 1 })), { gap: 24 })).concat(more);
   return { shade: null, parts: [{ name: 'card', place: 'top', fixed: true, make: () => col(body, { skin: 'card', w: tall ? 326 : 700, pad: tall ? [15, 20, 14, 20] : [8, 20, 10, 20], gap: tall ? 3 : 4 }) }] };

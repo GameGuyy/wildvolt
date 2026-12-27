@@ -349,12 +349,12 @@ export function placeParts(layout, given, { w, h, safe = [0, 0, 0, 0], keep = nu
   return { parts, unit: u, clashes, taken: done.filter((one) => !one.keep).map(({ box }) => box) };
 }
 
-/** How far down a box of `w` x `h` must stand to be clear of `boxes`: from `y`, or lower. */
-export function clearOf(boxes, [x, y, w, h]) {
+/** How far down a box of `w` x `h` must stand to be clear of `boxes`: from `y`, or lower; with `up`, or higher. */
+export function clearOf(boxes, [x, y, w, h], up = false) {
   for (let i = 0; i <= boxes.length; i++) {
     const hit = boxes.find((other) => overlap([x, y, w, h], other, 6));
     if (!hit) break;
-    y = hit[1] + hit[3] + 8;
+    y = up ? hit[1] - h - 8 : hit[1] + hit[3] + 8;
   }
   return y;
 }

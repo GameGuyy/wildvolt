@@ -150,10 +150,14 @@ export const countWord = ({ style }, text) => (style.surface === 'glass' ? say(t
   : col([say(text, 'count', { least: 0.35, scale: text.length > 3 ? 0.62 : 1, tight: true, align: 'center' })], { skin: 'said', pad: style.surface === 'paper' ? [8, 34, 18, 34] : [16, 40, 24, 40] }));
 /**
  * How far from the top a word flashes up that is `w` x `h`: clear of `boxes`, what the screen shows, but never lower than
- * the car. `big`: a count.
+ * the car: where there is no room above the car, it goes higher up. `big`: a count.
  */
 export function saidAt(boxes, w, h, ctx, big = false) {
   const from = ctx.h * (big ? 0.24 : ctx.tall ? 0.2 : 0.26);
   const least = ctx.h * CAR[ctx.tall ? 'tall' : 'wide'][1] - h;
-  return Math.max(10, Math.min(least, clearOf(boxes, [(ctx.w - w) / 2, from, w, h])));
+  const box = [(ctx.w - w) / 2, from, w, h];
+  const below = clearOf(boxes, box);
+  if (below <= least) return below;
+  const above = clearOf(boxes, box, true);
+  return above >= 6 ? above : Math.max(10, least);
 }

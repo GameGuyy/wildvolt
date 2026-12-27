@@ -14,6 +14,7 @@ import { buildersOf } from '../kit/screens.mjs';
 import { Chase } from '../page/chase.js';
 import { clean, emptyProgress, fromLine, toLine } from '../page/save.js';
 import { STYLES } from '../ui/styles.mjs';
+import { saidAt } from '../ui/playing.mjs';
 import { files, game as sample } from './sample.mjs';
 
 const withLines = (text) => [...files, { name: 'mine.wv', text }];
@@ -99,6 +100,25 @@ test('faint buttons fade behind words that can still be read, and strong ones ge
       assert.deepEqual(section.screens(made(text).game, withLines(text)).findings, [], text);
     }
     assert.ok(faint.ink.halo && !usual.ink.halo, 'a dark edge round the word');
+  }
+});
+
+test('words on faint buttons are told of with the line that makes them clearer, and do not hold a game up', () => {
+  const all = withLines('style { base: paper }\ncontrols { buttons: S, buttons_see: 0.15 }');
+  const { findings, notes } = section.screens(compile(all).game, all);
+  assert.deepEqual(findings, []);
+  assert.match(notes.map(({ text }) => text).join('\n'), /thin on a button so faint\. For clearer words set buttons_see to 0\.5.*"mine\.wv" line 2/);
+});
+
+test('a word that flashes up covers nothing, also where large buttons send the speed up', () => {
+  for (const base of Object.keys(STYLES)) for (const size of [[667, 320], [800, 360], [360, 640], [360, 800]]) for (const how of ['', 'buttons: L', 'buttons: L, left_handed: yes']) {
+    const screen = playing(made(`style { base: ${base} }\ncontrols { ${how || 'buttons: M'} }`).game, size);
+    const boxes = screen.placed.parts.filter(({ name }) => name !== 'hint').map(({ box }) => box);
+    for (const w of [120, 190]) {
+      const [x, y, h] = [(size[0] - w) / 2, saidAt(boxes, w, 46, { w: size[0], h: size[1], tall: size[1] > size[0] }), 46];
+      const hit = boxes.filter(([bx, by, bw, bh]) => x < bx + bw && bx < x + w && y < by + bh && by < y + h);
+      assert.deepEqual(hit, [], `${base} ${size} ${how} ${w} at ${y}`);
+    }
   }
 });
 

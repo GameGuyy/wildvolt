@@ -194,5 +194,7 @@ function* textFindings(node, skins, about, held) {
     const key = skins.some((box) => box.skin === 'main') ? 'style accent' : 'style panel';
     yield { key, once: key, text: `${words} is hard to read: the contrast is ${(Math.floor(worst * 10) / 10).toFixed(1)}, and 4.5 is needed. Use a clearly lighter or darker colour` };
   }
-  if (halo && (stemOf(font) / 1000) * node.px < STROKE) yield { key: 'style letters', once: 'stroke', text: `${words} is written so thin that it is lost over the game. Choose other letters: narrow, round or wide` };
+  if (!halo || (stemOf(font) / 1000) * node.px >= STROKE) return;
+  if (skins.some(({ skin }) => skin === 'pad')) yield { key: 'controls buttons_see', note: true, once: 'faint', text: `${words} is thin on a button so faint. For clearer words set buttons_see to 0.5, or the letters of the style to round` };
+  else yield { key: 'style letters', once: 'stroke', text: `${words} is written so thin that it is lost over the game. Choose other letters: narrow, round or wide` };
 }
