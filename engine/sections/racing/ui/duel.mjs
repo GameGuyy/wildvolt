@@ -29,7 +29,8 @@ export function raceParts({ style, tall, p }, { goal, gap }) {
   return [
     ...(goal ? [{ name: 'goal', place: where[0], home: 'left', make: () => tag([
       // The tags of metal are dark.
-      goalMark(metal ? { ink: '#ffffff', accentInk: '#ffffff' } : p, goal.state), say(goal.text, 'note', { id: 'goalNow', lines: metal ? 3 : 2, most: tall ? 130 : 118, least: 0.8, ink: goal.state === 'ready' ? 'accentInk' : lost ? 'dim' : undefined }),
+      goalMark(metal ? { ink: '#ffffff', accentInk: '#ffffff' } : p, goal.state),
+      say(goal.text, 'note', { id: 'goalNow', lines: metal ? 3 : 2, most: tall ? 130 : 118, least: 0.8, ink: goal.state === 'ready' ? 'accentInk' : lost ? 'dim' : undefined }),
       ...(goal.count ? [say(goal.count, 'button', { id: 'goalCount' })] : []),
     ], 'goalTag') }] : []),
     ...(gap ? [{ name: 'rival', place: where[1], home: 'left', make: () => tag([

@@ -32,7 +32,7 @@ const AGAIN = 4; // seconds in which only one of the two is said to have passed 
 
 const counts = new Map();
 /** Lets the number in the element `id` run from one value to another, and calls `each` now and then. `ms` 0: it is there at once. */
-export function countTo(id, from, to, ms, { digits = 0, each = () => {} } = {}) {
+function countTo(id, from, to, ms, { digits = 0, each = () => {} } = {}) {
   const began = performance.now();
   counts.set(id, began);
   let shown = null;
@@ -138,7 +138,9 @@ export class Rewards {
       this.named = seen;
       const { name, colour } = this.rival;
       tag.textContent = name;
-      tag.style.cssText = `position:absolute;left:0;top:0;padding:2px 9px;font:13px wv-text,sans-serif;white-space:nowrap;background:${p.panel};color:${p.ink};border-left:4px solid ${colour};border-radius:${{ glass: 0, paper: 4, metal: 12 }[style.surface]}px;opacity:${seen ? 0.92 : 0};transition:opacity .2s`;
+      const round = { glass: 0, paper: 4, metal: 12 }[style.surface];
+      tag.style.cssText = `position:absolute;left:0;top:0;padding:2px 9px;font:13px wv-text,sans-serif;white-space:nowrap;background:${p.panel};color:${p.ink};border-left:4px solid ${colour};border-radius:${round}px;`
+        + `opacity:${seen ? 0.92 : 0};transition:opacity .2s`;
     }
     if (seen) tag.style.transform = `translate(${(0.5 + along(camera.right) / far / camera.wide / camera.aspect / 2) * innerWidth}px,${(0.5 - along(camera.up) / far / camera.wide / 2) * innerHeight}px) translate(-50%,-100%)`;
   }
@@ -199,7 +201,8 @@ export class Rewards {
         const coin = a.cloneNode(true);
         Object.assign(coin.style, { position: 'fixed', left: `${p.x}px`, top: `${p.y}px`, width: `${p.width}px`, height: `${p.height}px`, zIndex: 9 });
         const [x, y] = [q.x - p.x, q.y - p.y];
-        coin.animate([{ opacity: 1 }, { transform: `translate(${x * 0.3 + k * 12 - 24}px,${y * 0.3 + 14}px) scale(1.5)`, offset: 0.4 }, { transform: `translate(${x}px,${y}px)` }], { duration: 380, delay: k * 35, easing: 'ease-in-out', fill: 'backwards' }).onfinish = () => coin.remove();
+        coin.animate([{ opacity: 1 }, { transform: `translate(${x * 0.3 + k * 12 - 24}px,${y * 0.3 + 14}px) scale(1.5)`, offset: 0.4 }, { transform: `translate(${x}px,${y}px)` }],
+          { duration: 380, delay: k * 35, easing: 'ease-in-out', fill: 'backwards' }).onfinish = () => coin.remove();
         document.body.append(coin);
       }
     }
@@ -340,7 +343,8 @@ export class Rewards {
       menu.write(false);
       this.refit();
     };
-    app.cards.open((about) => shelfScreen(about, this.goods(), game.screens.menu.places), { name: 'menu', label: game.words[kind], back: done, press: { done, pick: (id) => this.pick(id), buy: (id) => { this.shelf.picked = id; this.pick(id); } } });
+    app.cards.open((about) => shelfScreen(about, this.goods(), game.screens.menu.places), { name: 'menu', label: game.words[kind], back: done,
+      press: { done, pick: (id) => this.pick(id), buy: (id) => { this.shelf.picked = id; this.pick(id); } } });
     this.wear();
   }
 

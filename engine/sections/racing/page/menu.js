@@ -97,7 +97,8 @@ export class Menu extends Menus {
       again: () => { app.sound.play('go2'); app.again(); },
       next: () => { app.sound.play('go2'); app.nextRace(); },
     };
-    app.cards.open((about) => finishScreen(about, { place, seconds, stars, race: race.name, news, hasNext, podium, pay }, app.game.screens.finish.places), { name: 'finish', label: written(texts.came, { place: placeText(texts, place) }), press: app.rewards?.leaving(press, unlocked) ?? press });
+    app.cards.open((about) => finishScreen(about, { place, seconds, stars, race: race.name, news, hasNext, podium, pay }, app.game.screens.finish.places),
+      { name: 'finish', label: written(texts.came, { place: placeText(texts, place) }), press: app.rewards?.leaving(press, unlocked) ?? press });
     if (pay) app.rewards.count();
     for (let i = 0; i < stars; i++) setTimeout(() => app.sound.play('star', 0.8, 1 + i * 0.12), (BUILD.star + i * BUILD.each) * 1000 + 60);
   }

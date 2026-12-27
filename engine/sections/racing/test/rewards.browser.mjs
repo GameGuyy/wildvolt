@@ -99,7 +99,8 @@ describe('rewards', { concurrency: 4 }, () => {
           const coins = [...document.body.children].filter(({ tagName }) => tagName === 'svg');
           if (coins.length < 5) { requestAnimationFrame(look); return; }
           const { left, top, width } = [...window.seen('coins').querySelectorAll('svg')].at(-1).getBoundingClientRect();
-          done({ goal: [left, top], wide: width, ends: coins.map((coin) => { const { e, f } = new DOMMatrix(coin.getAnimations()[0].effect.getKeyframes().at(-1).transform); return [parseFloat(coin.style.left) + e, parseFloat(coin.style.top) + f]; }) });
+          done({ goal: [left, top], wide: width, ends: coins.map((coin) => { const { e, f } = new DOMMatrix(coin.getAnimations()[0].effect.getKeyframes().at(-1).transform);
+            return [parseFloat(coin.style.left) + e, parseFloat(coin.style.top) + f]; }) });
         };
         look();
       }));

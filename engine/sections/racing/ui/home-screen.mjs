@@ -30,7 +30,8 @@ export function homeScreen(ctx, facts, places, { chooser, carNote, map, won, bes
       const panel = (kids, w) => col(kids, { skin: 'panel', w: wide(w), gap: 7, pad: [9, 12, 11, 14] });
       return { shade: { way: 'down', stops: [[0, 0.62], [0.32, 0], [0.55, 0], [1, 0.4]] }, parts: placedAs([
         // Upright there is not room for both.
-        ...(tall && (facts.notice || facts.felt) ? [] : [{ name: 'name', place: 'top_left', make: () => say(facts.title, 'name', { id: 'name', tag: 'h2', from: 'game', w: tall ? 262 : undefined, lines: tall ? 2 : 1, least: 0.6, ink: 'bright', tight: true }) }]),
+        ...(tall && (facts.notice || facts.felt) ? [] : [{ name: 'name', place: 'top_left', make: () => say(facts.title, 'name',
+          { id: 'name', tag: 'h2', from: 'game', w: tall ? 262 : undefined, lines: tall ? 2 : 1, least: 0.6, ink: 'bright', tight: true }) }]),
         settings,
         { name: 'stars', place: { under: 'name' }, home: 'top_left', make: () => total('tag', { h: 46 }) },
         { name: 'coins', place: { beside: 'stars' }, make: () => coins({ h: 46 }) },
@@ -55,11 +56,13 @@ export function homeScreen(ctx, facts, places, { chooser, carNote, map, won, bes
         { name: 'race', place: tall ? { under: 'car' } : { over: 'go' }, gap: 8, make: () => sheet([
           race(), row([map(78, 42), col([won(23), best()], { gap: 2, align: 'start' })], { gap: 14, justify: 'center' }), inside('goal'), inside('rival'), inside('why'),
         ], tall ? 0.6 : 0.8) },
-        { name: 'go', place: tall ? { under: 'race' } : 'bottom_right', make: () => ({ ...go({ h: tall ? 56 : 58, w: tall ? 230 : 210, type: 'large' }, facts.need || /\p{P}$/u.test(words.race) ? undefined : `${words.race}!`), tilt: tiltOf(style, tall ? -1.4 : -3) }) },
+        { name: 'go', place: tall ? { under: 'race' } : 'bottom_right', make: () => ({ ...go({ h: tall ? 56 : 58, w: tall ? 230 : 210, type: 'large' }, facts.need || /\p{P}$/u.test(words.race) ? undefined : `${words.race}!`),
+          tilt: tiltOf(style, tall ? -1.4 : -3) }) },
         settings, { name: 'stars', place: { beside: 'settings' }, make: () => ({ ...total('tag', { h: 46 }), tilt: tiltOf(style, 1.5) }) },
         { name: 'coins', place: tall ? { under: 'settings' } : { beside: 'stars' }, make: () => ({ ...coins({ h: 46 }), tilt: tiltOf(style, -1.5) }) },
         ...doors({ beside: 'coins' }),
-        ...(tall || places.name ? [{ name: 'name', place: 'top_left', make: () => ({ ...col([say(facts.title, 'button', { id: 'name', tag: 'h2', from: 'game', lines: 2, most: 150, align: 'center', least: 0.8 })], { skin: 'tag', pad: [12, 14] }), tilt: tiltOf(style, -2) }) }] : []),
+        ...(tall || places.name ? [{ name: 'name', place: 'top_left', make: () => ({ ...col([say(facts.title, 'button', { id: 'name', tag: 'h2', from: 'game', lines: 2, most: 150, align: 'center', least: 0.8 })],
+          { skin: 'tag', pad: [12, 14] }), tilt: tiltOf(style, -2) }) }] : []),
         ...apart(), ...said(tall ? 'top' : { over: 'car' }, tall ? 312 : 278),
       ], places) };
     },
@@ -75,7 +78,8 @@ export function homeScreen(ctx, facts, places, { chooser, carNote, map, won, bes
         { name: 'coins', place: { beside: 'stars' }, make: () => coins({ h: 46 }) },
         ...(places.name ? [{ name: 'name', place: tall ? 'top' : { under: 'stars' }, make: () => say(facts.title, 'note', { id: 'name', tag: 'h2', from: 'game', most: 150, lines: 2, ink: 'bright', least: 0.8 }) }] : []),
         { name: 'car', place: 'top', wide: tall, make: () => col([
-          say(facts.car, 'name', { id: 'carName', from: `car ${facts.car}`, tag: 'b', align: 'center', ink: 'bright', least: 0.5, w: tall ? 320 : 270, attr: { 'aria-live': 'polite' } }), { skin: 'title', h: 3, w: 150 }, carNote({ ink: facts.need ? 'goldBright' : 'bright', w: 270 }),
+          say(facts.car, 'name', { id: 'carName', from: `car ${facts.car}`, tag: 'b', align: 'center', ink: 'bright', least: 0.5, w: tall ? 320 : 270, attr: { 'aria-live': 'polite' } }), { skin: 'title', h: 3, w: 150 },
+            carNote({ ink: facts.need ? 'goldBright' : 'bright', w: 270 }),
         ], { align: 'center', gap: 4 }) },
         // They hang from the top, clear of what is below.
         { name: 'back', place: { under: 'stars' }, home: 'left', make: () => side('carBack', 'back', words.car_before) },
@@ -84,7 +88,8 @@ export function homeScreen(ctx, facts, places, { chooser, carNote, map, won, bes
         { name: 'race', place: tall ? 'bottom' : { beside: 'go' }, make: () => col([
           chooser('race', facts.race, row([won(14), facts.round > 1 ? say(words.second_round, 'note', { id: 'raceNote', ink: 'accentInk' }) : best()], { gap: 6, justify: 'center' })), inside('goal'), inside('rival'), inside('why'),
         ], { skin: 'panel', w: tall ? 326 : 312, gap: 5, pad: [9, 14, 11, 16] }) },
-        { name: 'go', place: tall ? { under: 'race' } : 'bottom_right', make: () => (tall ? go({ h: 62, w: 326 }) : col([go(large.length > 6 ? { w: 140, h: 84, pad: 6 } : { round: true, w: 104, h: 104, pad: large.length > 5 ? 12 : 19 })], { pad: [20, 0, 0, 0] })) },
+        { name: 'go', place: tall ? { under: 'race' } : 'bottom_right', make: () => (tall ? go({ h: 62, w: 326 })
+          : col([go(large.length > 6 ? { w: 140, h: 84, pad: 6 } : { round: true, w: 104, h: 104, pad: large.length > 5 ? 12 : 19 })], { pad: [20, 0, 0, 0] })) },
         { name: 'gauges', place: tall ? { over: 'race' } : 'bottom_left', make: () => inside('upgrades') ?? { w: 1, h: 1 } },
         ...apart(), ...said(facts.felt && !tall ? { over: 'gauges' } : 'top', 312),
       ], places) };

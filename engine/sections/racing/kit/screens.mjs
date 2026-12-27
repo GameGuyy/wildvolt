@@ -56,7 +56,8 @@ const shelfWith = (game, kind, picked) => {
   const { progress, keys } = richPlayer(game);
   return ['menu', (about) => shelfScreen(about, shelfOf(game, keys, progress, 0, kind, picked), game.screens.menu.places)];
 };
-const shelves = (game) => (game.rewards ? [...(game.rewards.shop ? ['flame.1', 'smoke.3', 'rival.3'].map((id) => shelfWith(game, 'shop', id)) : []), ...['', `${keyOf(game.races.at(-1).name)}.1`].map((id) => shelfWith(game, 'paint', id))] : []);
+const shelves = (game) => (game.rewards ? [...(game.rewards.shop ? ['flame.1', 'smoke.3', 'rival.3'].map((id) => shelfWith(game, 'shop', id)) : []),
+  ...['', `${keyOf(game.races.at(-1).name)}.1`].map((id) => shelfWith(game, 'paint', id))] : []);
 
 /** The finish as the page would show it, with what the race pays in a game with rewards. */
 const endOf = (game, about, end, race = 0, car = 0) => {

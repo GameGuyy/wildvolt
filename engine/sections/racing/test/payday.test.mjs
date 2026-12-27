@@ -41,7 +41,11 @@ test('the large button leads on and says why: the next step when there are coins
   assert.deepEqual([lost[0], lost[1]], ['again', 'Again']);
   assert.match(lost[2], /^Engine 2: \d+ coins to go$/);
   // A star is there, but what comes next is this race again: no button goes nowhere.
-  const same = lead({ place: 3, met: false, change: (progress, keys) => { for (const key of keys) { progress.races[key] = { stars: 3, best: 70 }; progress.purse.again[key] = { stars: 3, best: 70 }; } for (const key of keys.slice(1)) progress.purse.goals[key] = 3; progress.purse.steps = { engine: 3, tyres: 3, nitro: 3 }; } });
+  const same = lead({ place: 3, met: false, change: ({ races, purse }, keys) => {
+    for (const key of keys) races[key] = purse.again[key] = { stars: 3, best: 70 };
+    for (const key of keys.slice(1)) purse.goals[key] = 3;
+    purse.steps = { engine: 3, tyres: 3, nitro: 3 };
+  } });
   assert.equal(same[0], 'again');
   assert.match(same[2], /goal/);
 });
@@ -107,7 +111,8 @@ test('the name of a won car, coins, pay, goal and rival of the finish can be mov
   const bits = { coins: /^4321$/, pay: /Clean driving/, goal: /One perfect nitro/, rival: /Vex/, new_car: /^Halcyon$/ };
   assert.deepEqual(Object.keys(SCREENS.finish.parts).sort(), Object.keys(bits).sort());
   for (const base of Object.keys(STYLES)) for (const [name, sign] of Object.entries(bits)) {
-    const show = (line) => { const game = made(base, line ? `screen finish { ${name}: ${line} }` : ''); return name === 'new_car' ? placeScreen(game, 'finish', (about) => wonScreen(about, 'Halcyon', game.screens.finish.places), [800, 360]) : finish(game, ended(game, { coins: 4321 })); };
+    const show = (line) => { const game = made(base, line ? `screen finish { ${name}: ${line} }` : '');
+      return name === 'new_car' ? placeScreen(game, 'finish', (about) => wonScreen(about, 'Halcyon', game.screens.finish.places), [800, 360]) : finish(game, ended(game, { coins: 4321 })); };
     const seen = (screen) => boxes(screen).filter(({ text }) => sign.test(String(text ?? '')));
     assert.equal(seen(show('')).length, 1, `${base} ${name}`);
     assert.equal(seen(show('off')).length, 0, `${base} ${name} off`);

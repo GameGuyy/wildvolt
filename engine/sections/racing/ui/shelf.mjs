@@ -49,7 +49,8 @@ function pictureOf({ kind, colour, finish }, size, edge) {
     const path = ([x, y, a, b, c, d, e, f, g, h, i, j, k, l, m, n]) => ['M', x, y, 'Q', a, b, c, d, 'Q', e, f, g, h, 'Q', i, j, k, l, 'Q', m, n, x, y, 'Z'];
     return { kind: 'drawing', w: size, h: size, shapes: (w) => [{ d: path(drop(w, 1)), fill: colour }, { d: path(drop(w, 0.5)), fill: '#ffffff', alpha: 0.85 }, { d: path(drop(w, 1)), stroke: edge, width: w * 0.05, alpha: 0.8 }] };
   }
-  if (kind === 'smoke') return { kind: 'drawing', w: size, h: size, shapes: (w) => [...SMOKE.map(([x, y, r]) => ({ d: circle(x * w, y * w, r * w), stroke: edge, width: w * 0.08 })), ...SMOKE.map(([x, y, r]) => ({ d: circle(x * w, y * w, r * w), fill: colour }))] };
+  if (kind === 'smoke') return { kind: 'drawing', w: size, h: size, shapes: (w) => [...SMOKE.map(([x, y, r]) => ({ d: circle(x * w, y * w, r * w), stroke: edge, width: w * 0.08 })),
+    ...SMOKE.map(([x, y, r]) => ({ d: circle(x * w, y * w, r * w), fill: colour }))] };
   return paintSpot({ colour, finish }, size, edge);
 }
 
@@ -63,7 +64,8 @@ export function shelfScreen(ctx, { kind, coins, items, now }, places) {
       // What is not to be had yet is pale; a ring is round the one that the car wears now.
       item.has || item.can ? picture : { ...picture, shapes: (w) => picture.shapes(w).map((one) => ({ ...one, alpha: (one.alpha ?? 1) * 0.4 })) },
       ...(item === now ? [{ kind: 'drawing', w: 46, h: 46, shapes: (w) => [{ d: circle(w / 2, w / 2, w * 0.46), stroke: p.accentInk, width: w * 0.06 }] }] : []),
-      ...(item.worn ? [{ kind: 'drawing', w: 16, h: 16, at: [0.94, 0.94], shapes: (w) => [{ d: circle(w / 2, w / 2, w / 2), fill: p.ink }, { d: ['M', w * 0.26, w * 0.52, 'L', w * 0.44, w * 0.7, 'L', w * 0.75, w * 0.32], stroke: p.panel, width: w * 0.14 }] }] : []),
+      ...(item.worn ? [{ kind: 'drawing', w: 16, h: 16, at: [0.94, 0.94], shapes: (w) => [{ d: circle(w / 2, w / 2, w / 2), fill: p.ink },
+        { d: ['M', w * 0.26, w * 0.52, 'L', w * 0.44, w * 0.7, 'L', w * 0.75, w * 0.32], stroke: p.panel, width: w * 0.14 }] }] : []),
     ],
   }; };
   const line = (list) => row(list.map(thing), { gap: 3 });
@@ -72,7 +74,8 @@ export function shelfScreen(ctx, { kind, coins, items, now }, places) {
   const group = (what) => (some(what).length ? [col([tiny(words[what], { ink: 'dim' }), line(some(what))], { gap: 0 })] : []);
   const others = items.filter((item) => item.kind !== 'flame' && item.kind !== 'smoke');
   const done = button('done', words.done, has ? { skin: 'main' } : {});
-  const deal = button(`buy:${now.id}`, [say(words.buy, words.buy.length > 5 ? 'button' : 'main', { least: 0.5, grow: 1, align: 'end' }), coin(16), say(String(price), 'main', { grow: 1 })], { skin: 'main', off: !can, id: 'buy', pad: 4, gap: 4 });
+  const deal = button(`buy:${now.id}`, [say(words.buy, words.buy.length > 5 ? 'button' : 'main', { least: 0.5, grow: 1, align: 'end' }), coin(16), say(String(price), 'main', { grow: 1 })],
+    { skin: 'main', off: !can, id: 'buy', pad: 4, gap: 4 });
   const card = () => ({ ...col([
     row([say(words[kind], 'item', { tag: 'h2', grow: 1 }), purseOf(ctx, coins)], { gap: 8 }),
     ...(kind === 'shop' ? [row([...group('flame'), ...group('smoke')], { gap: tall ? 8 : 18 })] : []),

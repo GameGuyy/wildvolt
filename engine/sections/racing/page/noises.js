@@ -34,7 +34,8 @@ export const NOISES = {
   shift: () => { const f = dull(); return make(0.12, (t, k, n) => f(n, 0.3) * 0.6 * fall(t, 32) + Math.sin(TAU * 95 * t) * 0.4 * fall(t, 30)); },
   '[coins:on': 0,
   coin: () => make(0.22, (t) => bell(t, 1760, 16) * 0.2 + (t > 0.035 ? bell(t - 0.035, 2637, 18) * 0.22 : 0)),
-  buy: () => { const f = dull(); return make(0.8, (t, k, n) => f(n, 0.5) * 0.7 * fall(t, 30) + Math.sin(TAU * (130 - 60 * k) * t) * 0.5 * fall(t, 12) + [523, 784, 1047].reduce((sum, pitch, i) => (t > 0.05 + i * 0.07 ? sum + bell(t - 0.05 - i * 0.07, pitch, 6) * 0.2 : sum), 0)); },
+  buy: () => { const f = dull(); return make(0.8, (t, k, n) => f(n, 0.5) * 0.7 * fall(t, 30) + Math.sin(TAU * (130 - 60 * k) * t) * 0.5 * fall(t, 12)
+    + [523, 784, 1047].reduce((sum, pitch, i) => (t > 0.05 + i * 0.07 ? sum + bell(t - 0.05 - i * 0.07, pitch, 6) * 0.2 : sum), 0)); },
   /** Horns: three short notes and a long one. */
   fanfare: () => make(1.7, (t) => [[0, 392], [0.13, 523], [0.26, 659], [0.39, 784]].reduce((sum, [from, pitch], i) => {
     const at = t - from;

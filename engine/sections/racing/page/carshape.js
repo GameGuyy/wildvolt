@@ -376,7 +376,8 @@ function details(shape, { body, back, front, floor, deck, hip, wide, lift, peak 
   const pipeY = body.open ? 0.62 + lift : low + 0.16;
   const pipes = { middle: [-0.12, 0.12], sides: [-0.58, 0.58], one: [body.open ? 0 : 0.5] }[body.pipes];
   const [round, long] = [1 + engine * 0.27, engine * 0.028];
-  for (const x of pipes) turned(shape, [x * (1 + (Math.abs(x) < 0.2 ? engine * 0.27 : 0)), pipeY, back], [[0.02, 0], [-0.03 - long, 0.05], [-0.075 - long, 0.057], [-0.07 - long, 0.066], [0.1, 0.066]].map(([z, r]) => [z, r * round]), 10, (_, j) => (j < 2 ? DARK : METAL));
+  for (const x of pipes) turned(shape, [x * (1 + (Math.abs(x) < 0.2 ? engine * 0.27 : 0)), pipeY, back],
+    [[0.02, 0], [-0.03 - long, 0.05], [-0.075 - long, 0.057], [-0.07 - long, 0.066], [0.1, 0.066]].map(([z, r]) => [z, r * round]), 10, (_, j) => (j < 2 ? DARK : METAL));
   if (body.scoop === 'bonnet') {
     shape.box([0, deck(1.15) + 0.05, 1.12], [0.24, 0.07, 0.38], PAINT, { taper: 0.82 });
     shape.box([0, deck(1.45) + 0.045, 1.49], [0.19, 0.045, 0.02], DARK);
@@ -397,7 +398,8 @@ function spoiler(shape, car, body, deck, hip, near, nitro) {
   const w = body.open ? 0.6 : 0.86;
   if (kind === 'lip') {
     const y = Math.max(deck(back + 0.1), hip(back + 0.1));
-    shape.grid([-1, -0.5, 0, 0.5, 1].map((x) => [[x * w, y - 0.03, back + 0.42], [x * w, y + 0.09 + nitro * 0.035, back - 0.04 - nitro * 0.02], [x * w, y + 0.075 + nitro * 0.035, back - 0.07 - nitro * 0.02], [x * w, y - 0.03, back - 0.02]]).reverse(), PAINT);
+    shape.grid([-1, -0.5, 0, 0.5, 1].map((x) => [[x * w, y - 0.03, back + 0.42], [x * w, y + 0.09 + nitro * 0.035, back - 0.04 - nitro * 0.02], [x * w, y + 0.075 + nitro * 0.035, back - 0.07 - nitro * 0.02],
+      [x * w, y - 0.03, back - 0.02]]).reverse(), PAINT);
     return;
   }
   const tall = kind === 'tall';

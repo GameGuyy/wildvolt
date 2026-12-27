@@ -57,7 +57,8 @@ export function menuScreen(ctx, facts, places = {}) {
   const best = (more) => say(facts.best, 'note', { id: 'raceBest', ...more });
   const go = (more = {}, text = need ? words.locked : words.race) => button('go', text, { id: 'go', skin: 'main', off: need > 0, ...more });
   const settings = { name: 'settings', place: 'top_right', make: () => iconButton('openSettings', 'settings', words.settings, { id: 'openSettings' }) };
-  const total = (skin, more) => ({ ...row([stars(words, 1, 1, 19), say(`${facts.have} / ${facts.all}`, 'button')], { gap: 5, id: 'total', skin, h: 34, pad: [0, 12], attr: { 'aria-label': written(words.stars_of, { n: facts.have, all: facts.all }) }, ...more }) });
+  const total = (skin, more) => ({ ...row([stars(words, 1, 1, 19), say(`${facts.have} / ${facts.all}`, 'button')],
+    { gap: 5, id: 'total', skin, h: 34, pad: [0, 12], attr: { 'aria-label': written(words.stars_of, { n: facts.have, all: facts.all }) }, ...more }) });
   const told = () => col([say(facts.notice, 'note', { id: 'notice', tag: 'p', w: tall ? 280 : 300, lines: 3, align: 'center', attr: { role: 'status' } })], { skin: 'tag', pad: [7, 16] });
   const notice = facts.notice ? [{ name: 'notice', place: 'top', make: told }] : [];
   if (facts.steps) return homeScreen(ctx, facts, places, { arrow, chooser, carNote, map, won, best, go, settings, total });

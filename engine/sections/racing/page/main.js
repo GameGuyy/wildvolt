@@ -40,7 +40,8 @@ function tune() {
 camera.feel = screens.now.feel;
 input.sharp = screens.now.sharp;
 
-const rewards = game.rewards ? new Rewards({ game, progress, sound, stage, buzz: page.buzz, save: () => life.save(), refit: () => Object.assign(racers.shown[0], rewards.look(state.at === 'menu' ? menu.car : progress.car), { flash: progress.settings.calm ? 0.2 : 0.7 }) }) : null;
+const rewards = game.rewards ? new Rewards({ game, progress, sound, stage, buzz: page.buzz, save: () => life.save(),
+  refit: () => Object.assign(racers.shown[0], rewards.look(state.at === 'menu' ? menu.car : progress.car), { flash: progress.settings.calm ? 0.2 : 0.7 }) }) : null;
 
 const app = {
   ...page, sound, rewards,

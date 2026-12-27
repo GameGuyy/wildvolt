@@ -64,7 +64,7 @@ const colourOf = (game, keys, purse, car) => {
 // ---- What it looks like ----
 
 /** A coin: gold with a bright edge. */
-export const coinShapes = (w) => {
+const coinShapes = (w) => {
   const [c, r] = [w / 2, w / 2 - w * 0.04];
   return [
     { d: circle(c, c, r), fill: '#a86400' }, { d: circle(c, c - w * 0.03, r * 0.93), fill: { from: [0, 0], to: [w, w], stops: [[0, '#ffe98f'], [0.5, '#ffc21f'], [1, '#e39400']] } },
@@ -81,7 +81,12 @@ export const paintSpot = ({ colour, finish }, size, edge) => ({ kind: 'drawing',
 } });
 
 /** A drop of paint, for the button that opens the paints. */
-const dropOf = (paint, size, edge) => { const spot = paintSpot(paint, size, edge); return { ...spot, shapes: (w) => spot.shapes(w).map((one, i, all) => (one.d === all[0].d ? { ...one, d: ['M', w * 0.5, w * 0.03, 'Q', w * 0.86, w * 0.44, w * 0.86, w * 0.62, 'Q', w * 0.86, w * 0.97, w * 0.5, w * 0.97, 'Q', w * 0.14, w * 0.97, w * 0.14, w * 0.62, 'Q', w * 0.14, w * 0.44, w * 0.5, w * 0.03, 'Z'] } : { ...one, d: bow(w * 0.5, w * 0.62, w * 0.22, 3.4, 4.7) })) }; };
+const DROP = ['M', 0.5, 0.03, 'Q', 0.86, 0.44, 0.86, 0.62, 'Q', 0.86, 0.97, 0.5, 0.97, 'Q', 0.14, 0.97, 0.14, 0.62, 'Q', 0.14, 0.44, 0.5, 0.03, 'Z'];
+const dropOf = (paint, size, edge) => {
+  const spot = paintSpot(paint, size, edge);
+  const drop = (w) => DROP.map((v) => (typeof v === 'number' ? v * w : v));
+  return { ...spot, shapes: (w) => spot.shapes(w).map((one, i, all) => ({ ...one, d: one.d === all[0].d ? drop(w) : bow(w * 0.5, w * 0.62, w * 0.22, 3.4, 4.7) })) };
+};
 
 /** The smallest text. On metal `small` is in capitals, and these are sentences. */
 export const tiny = (text, more) => say(text, 'note', { scale: 0.93, least: 0.9, ...more });
@@ -94,7 +99,8 @@ const BAG = [poly([[4.5, 8.5], [19.5, 8.5], [18, 20.5], [6, 20.5]]), ['M', 8.5, 
 const sign = (lines, size, ink) => ({ kind: 'drawing', w: size, h: size, shapes: (w) => lines.map((d) => ({ d: d.map((v) => (typeof v === 'number' ? (v * w) / 24 : v)), stroke: ink, width: w * 0.11 })) });
 
 /** How many coins there are. The tag has room for `full` of them. */
-export const purseOf = ({ words }, coins, more, full = coins) => ({ ...row([coin(20), say(String(coins), 'button', { id: 'coinCount', sample: '0'.repeat(String(full).length) })], { gap: 6, id: 'coins', skin: 'tag', h: 34, pad: [0, 12], attr: { 'aria-label': `${words.coins}: ${coins}` }, ...more }) });
+export const purseOf = ({ words }, coins, more, full = coins) => ({ ...row([coin(20), say(String(coins), 'button', { id: 'coinCount', sample: '0'.repeat(String(full).length) })],
+  { gap: 6, id: 'coins', skin: 'tag', h: 34, pad: [0, 12], attr: { 'aria-label': `${words.coins}: ${coins}` }, ...more }) });
 
 /** The mark before a goal: a flag, a tick when it is met or `ready`, a cross when it is `lost`. */
 export const goalMark = (p, state) => (state === 'lost' ? sign(CROSS, 14, p.ink) : sign(state ? TICK : FLAG, 16, state ? p.accentInk : p.ink));
@@ -140,7 +146,8 @@ function tile(ctx, step, value, w, dial) {
   const { line, name, plus = '' } = step;
   const how = Math.min(1, value * 0.8 + step.n * 0.067);
   const gauge = dial ? { kind: 'dial', value: how, w: dial, h: dial, face: true, id: `how-${line}` } : { kind: 'bar', value: how, pieces: 8, h: 8, w: w - 18, keep: true, id: `how-${line}` };
-  const kids = [...(dial ? [gauge] : []), say(name, 'note', { align: 'center', lines: 2, least: 0.85 }), ...(dial ? [] : [gauge]), tiny(plus, { align: 'center' }), col([priceOf(ctx, step, dial)], { justify: 'center', align: 'center', h: 33 })];
+  const kids = [...(dial ? [gauge] : []), say(name, 'note', { align: 'center', lines: 2, least: 0.85 }), ...(dial ? [] : [gauge]), tiny(plus, { align: 'center' }),
+    col([priceOf(ctx, step, dial)], { justify: 'center', align: 'center', h: 33 })];
   return button(`step:${line}`, kids, { id: `step-${line}`, dir: 'col', gap: 2, w, h: undefined, pad: [7, dial ? 2 : 4, 6, dial ? 2 : 4], ...(dial ? { skin: 'panel' } : {}) });
 }
 
@@ -150,7 +157,8 @@ export const upgrades = (ctx, { steps, stats }, w, dial) => ({ ...row(LOOK.map((
 
 /** A button for the paints with the colour of the car, and one for the shop, with a mark when something can be bought. */
 export const paintButton = ({ p, words }, { paint }) => ({ dir: 'over', tag: 'button', press: 'paints', id: 'paints', skin: 'icon', touch: true, w: 46, h: 46, kids: [dropOf(paint, 27, p.ink)], attr: { 'aria-label': words.paint } });
-export const shopButton = ({ p, words }, { sale }) => ({ dir: 'over', tag: 'button', press: 'shop', id: 'shop', skin: 'icon', touch: true, w: 46, h: 46, kids: [sign(BAG, 26, p.ink), ...(sale ? [{ ...coin(15), at: [0.92, 0.08] }] : [])], attr: { 'aria-label': words.shop } });
+export const shopButton = ({ p, words }, { sale }) => ({ dir: 'over', tag: 'button', press: 'shop', id: 'shop', skin: 'icon', touch: true, w: 46, h: 46,
+  kids: [sign(BAG, 26, p.ink), ...(sale ? [{ ...coin(15), at: [0.92, 0.08] }] : [])], attr: { 'aria-label': words.shop } });
 
 /** How many places the numbers of a change need. */
 export const placesOf = ({ now, then }) => (Number.isInteger(now) && Number.isInteger(then) ? 0 : 2);

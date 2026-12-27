@@ -27,7 +27,8 @@ export function fillPage(page, title, data, letters = '') {
  * `/*! [coins:on *\/ ... /*! ]coins:on *\/`. This takes out what the game never shows, and all marks.
  */
 export function onlyUsed(page, { style = PLAIN, screens = {}, rewards } = {}) {
-  const used = { coins: rewards ? 'on' : 'off', surface: style.surface, icons: style.icons, letters: style.letters, motion: style.motion, taps: style.taps, ...Object.fromEntries(Object.entries(screens).map(([name, { arrange }]) => [name, arrange])) };
+  const used = { coins: rewards ? 'on' : 'off', surface: style.surface, icons: style.icons, letters: style.letters, motion: style.motion, taps: style.taps,
+    ...Object.fromEntries(Object.entries(screens).map(([name, { arrange }]) => [name, arrange])) };
   const kept = (_, kind, way, code) => (used[kind] && used[kind] !== way ? '' : cut(code));
   const cut = (text) => text.replace(/"\[(\w+):(\w+)":0,([^]*?)"\]\1:\2":0,?/g, kept);
   return cut(page.replace(/\/\*! \[(\w+):(\w+) \*\/([^]*?)\/\*! \]\1:\2 \*\//g, kept));

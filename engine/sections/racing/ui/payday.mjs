@@ -68,12 +68,14 @@ export function payScreen(ctx, end, places, { place, won, times, steps }) {
   const last = still ? 0 : pace.last;
   const { inside, apart } = pieces(places, {
     goal: () => late({ ...goalLine(ctx, pay.goal), id: 'goalSaid' }, pace.goal),
-    pay: () => row(rows.map(([name, n], i) => late({ ...col([tiny(name, { ink: 'dim', align: 'center' }), row([coin(15), say(`+${n}`, 'button')], { gap: 4, justify: 'center' })], { gap: 0, grow: 1 }), id: `pay${i}` }, pace.pay + i * pace.each)), { gap: 6 }),
+    pay: () => row(rows.map(([name, n], i) => late({ ...col([tiny(name, { ink: 'dim', align: 'center' }), row([coin(15), say(`+${n}`, 'button')], { gap: 4, justify: 'center' })], { gap: 0, grow: 1 }), id: `pay${i}` },
+      pace.pay + i * pace.each)), { gap: 6 }),
     rival: () => rivalLine(ctx, pay.rival),
   });
   const news = pay.told ?? end.news[0] ?? (end.stars ? '' : words.no_stars);
   const told = () => (news ? say(news, 'note', { id: 'told', cls: 'news', align: 'center', lines: 2, ink: end.stars || pay.told ? 'accentInk' : 'dim' }) : null);
-  const lead = (more) => button(main.press, [col([say(main.text, main.text.length > 25 ? 'body' : 'main', { least: 0.5, lines: main.text.length > 25 ? 2 : 1, most: align === 'start' ? 204 : undefined }), main.why ? tiny(main.why, { id: 'why' }) : null], { gap: 1, align })], { skin: 'main', h: style.surface === 'paper' ? 68 : 62, justify: align, ...more });
+  const lead = (more) => button(main.press, [col([say(main.text, main.text.length > 25 ? 'body' : 'main', { least: 0.5, lines: main.text.length > 25 ? 2 : 1, most: align === 'start' ? 204 : undefined }),
+    main.why ? tiny(main.why, { id: 'why' }) : null], { gap: 1, align })], { skin: 'main', h: style.surface === 'paper' ? 68 : 62, justify: align, ...more });
   const others = pay.others.map(([press, text]) => button(press, text));
   const full = still ? pay.coins : rows.reduce((sum, [, n]) => sum + n, pay.coins);
   const purse = { name: 'coins', place: ctx.arrange === 'side' && !tall ? 'top_left' : 'top_right', make: () => purseOf(ctx, pay.coins, { h: 40 }, full) };
