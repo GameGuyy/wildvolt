@@ -1,13 +1,16 @@
-// Keeps the race smooth on slow phones: first by drawing fewer pixels, then
+// Keeps the game smooth on slow phones: first by drawing fewer pixels, then
 // by leaving things out in a fixed order.
 
 import { clamp } from './gl.js';
 
-/** Each level leaves out a little more than the one before. */
+/**
+ * Each level leaves out a little more than the one before: how far things are drawn, shares of rain and smoke, metres
+ * within which shapes have all their detail, how many far strips, and the glow of lamps.
+ */
 export const LEVELS = [
   { name: 'everything', reach: 1, rain: 1, smoke: 1, detail: 34, far: 2, shine: true },
   { name: 'less rain and smoke', reach: 0.9, rain: 0.6, smoke: 0.6, detail: 26, far: 2, shine: true },
-  { name: 'simpler cars, nearer props', reach: 0.7, rain: 0.4, smoke: 0.5, detail: 20, far: 2, shine: true },
+  { name: 'simpler shapes, nearer things', reach: 0.7, rain: 0.4, smoke: 0.5, detail: 20, far: 2, shine: true },
   { name: 'one far strip, no lamp glow', reach: 0.55, rain: 0.3, smoke: 0.35, detail: 16, far: 1, shine: false },
   { name: 'no weather', reach: 0.42, rain: 0, smoke: 0.2, detail: 16, far: 1, shine: false },
 ];

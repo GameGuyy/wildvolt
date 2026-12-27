@@ -1,18 +1,21 @@
-// Holds the picture: makes it in steps, draws each frame, and makes it again
-// when a phone takes it away.
+// The picture of a race: makes everything it is drawn with in steps, dresses a
+// track in its look, and draws each frame.
 
 import { roadAir } from './air.js';
 import * as art from './art.js';
 import { groundPicture, reflectPicture, skyPicture } from '../../../core/page/bake.js';
+import { copyMeshes, drawCopies } from '../../../core/page/copies.js';
 import { farPicture } from '../../../core/page/far.js';
+import { Stage } from '../../../core/page/stage.js';
 import { finishStack } from '../../../core/page/stack.js';
-import { FRAME_FLOATS, PICTURE_PLACES, hashText, useTexture, viewMatrix } from '../../../core/page/gl.js';
-import { drawSky, fillFrame, makeSkyShapes, startSkyPrograms } from '../../../core/page/sky.js';
+import { PICTURE_PLACES, hashText, useTexture } from '../../../core/page/gl.js';
+import { drawSky, makeSkyShapes, startSkyPrograms } from '../../../core/page/sky.js';
 import { drawCars, makeCar, makeWheels, startCarPrograms } from './cars.js';
 import { pipesOf } from './carshape.js';
 import { buildLand, landMesh, placeOf } from './land.js';
 import { drawGround, drawRoads, makeWorld, startWorldPrograms } from './world.js';
-import { drawProps, placeProps, propMeshes, startPropPrograms } from './scenery.js';
+import { placeProps, startPropPrograms } from './scenery.js';
+import { PROPS } from './props.js';
 import { Effects, startEffectPrograms } from '../../../core/page/effects.js';
 import { LEVELS } from '../../../core/page/quality.js';
 
@@ -20,22 +23,7 @@ const LAMP_SHINE = [-2.3, 7.6, 0, 1.9];
 const SIGN_SHINE = [-5.2, 8, 0, 5];
 const LAMP_TONE = [1, 0.72, 0.4];
 
-export class Stage {
-  constructor(canvas, game) {
-    this.canvas = canvas;
-    this.game = game;
-    this.view = new Float32Array(16);
-    this.frame = new Float32Array(FRAME_FLOATS);
-    this.stats = { calls: 0, triangles: 0 };
-    this.world = null;
-    this.ready = false;
-  }
-
-  open() {
-    this.gl = this.canvas.getContext('webgl2', { alpha: false, antialias: true, powerPreference: 'high-performance' });
-    return Boolean(this.gl);
-  }
-
+export class RaceStage extends Stage {
   /** What every race shares. `step` is called between parts of the work. */
   async prepare(step) {
     const { gl, game } = this;
@@ -57,15 +45,10 @@ export class Stage {
     this.sky = makeSkyShapes(gl);
     if (this.effects) this.effects.remake(gl);
     else this.effects = new Effects(gl);
-    this.numbers = gl.createBuffer();
-    gl.bindBuffer(gl.UNIFORM_BUFFER, this.numbers);
-    gl.bufferData(gl.UNIFORM_BUFFER, FRAME_FLOATS * 4, gl.DYNAMIC_DRAW);
-    gl.bindBufferBase(gl.UNIFORM_BUFFER, 0, this.numbers);
+    this.makeNumbers();
     this.programs = Object.assign({}, ...waiting.map((ready) => ready()));
     await step();
-    if (gl.isContextLost()) throw new Error('lost');
-    const wrong = gl.getError();
-    if (wrong) throw new Error(`drawing refused (${wrong})`);
+    this.check();
   }
 
   /** Makes the place for a track. Does nothing when it is already there. */
@@ -85,7 +68,7 @@ export class Stage {
     await step();
     const placed = placeProps(track, look, this.air, land, seed);
     await step();
-    propMeshes(gl, this.props, Object.keys(placed.packed));
+    copyMeshes(gl, this.props, PROPS, Object.keys(placed.packed));
     this.world = { name, parts, placed, place, track };
     this.effects.clear();
     await step();
@@ -116,31 +99,12 @@ export class Stage {
     await step();
   }
 
-  /** Asks the graphics chip to finish, so that waiting for it counts as loading. */
-  settle() { this.gl.readPixels(0, 0, 1, 1, this.gl.RGBA, this.gl.UNSIGNED_BYTE, new Uint8Array(4)); }
-
-  resize(width, height) {
-    if (this.canvas.width !== width) this.canvas.width = width;
-    if (this.canvas.height !== height) this.canvas.height = height;
-  }
-
   /** `scene`: camera, views, time, dt, blur, rush, velocity, and floor, the height of the road. */
   draw(scene, level) {
-    const { gl, programs, air, world, look, canvas, view, stats, effects } = this;
+    const { gl, programs, air, world, look, view, stats, effects } = this;
     const { camera } = scene;
     const keep = LEVELS[level];
-    stats.calls = 0; stats.triangles = 0;
-    viewMatrix(view, camera, canvas.width / canvas.height);
-    fillFrame(this.frame, view, camera.eye, scene.time, air, scene.blur, world.parts.lampGap);
-    gl.bindBuffer(gl.UNIFORM_BUFFER, this.numbers);
-    gl.bufferData(gl.UNIFORM_BUFFER, this.frame, gl.DYNAMIC_DRAW);
-    gl.viewport(0, 0, canvas.width, canvas.height);
-    gl.enable(gl.DEPTH_TEST);
-    gl.enable(gl.CULL_FACE);
-    gl.disable(gl.BLEND);
-    gl.depthMask(true);
-    gl.depthFunc(gl.LEQUAL);
-    gl.clear(gl.DEPTH_BUFFER_BIT | gl.COLOR_BUFFER_BIT);
+    this.begin(camera, scene.time, air, scene.blur, world.parts.lampGap);
     useTexture(gl, PICTURE_PLACES.uOwnArt, this.road);
     useTexture(gl, PICTURE_PLACES.uGroundArt, this.ground);
     useTexture(gl, PICTURE_PLACES.uWalls, look.walls, gl.TEXTURE_2D_ARRAY);
@@ -150,7 +114,7 @@ export class Stage {
 
     drawCars(gl, programs, this.garage, this.wheels, scene.views, keep.detail, stats);
     drawRoads(gl, programs, world.parts, air, view, camera.eye, 1500 * keep.reach, stats);
-    drawProps(gl, programs.prop.program, this.props, world.placed, view, camera.eye, keep.reach, stats);
+    drawCopies(gl, programs.prop.program, this.props, world.placed, view, camera.eye, keep.reach, stats);
     drawGround(gl, programs, world.parts, air, world.place.paved, view, stats);
     drawSky(gl, programs, this.sky, this.farTone, keep.far, stats);
     effects.drawGround(gl, programs, stats);

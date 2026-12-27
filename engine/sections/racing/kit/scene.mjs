@@ -6,7 +6,8 @@ import { carShape, pipesOf, wheelShape, wheelsOf } from '../page/carshape.js';
 import { clamp, crossInto, hashText, light, mix, normalise, random, soft } from '../../../core/page/gl.js';
 import { buildLand, landMesh, placeOf } from '../page/land.js';
 import { PROPS } from '../page/props.js';
-import { PLACE_FLOATS, placeProps } from '../page/scenery.js';
+import { placeProps } from '../page/scenery.js';
+import { COPY_FLOATS } from '../../../core/page/copies.js';
 import { LAMP_GAP, roadAir } from '../page/air.js';
 import { BOOST_LENGTH, BOOST_WIDTH, frameAt, newFrame, rampHeight } from '../rules/track.mjs';
 import { CORNER, Raster } from '../../../core/kit/raster.mjs';
@@ -487,8 +488,8 @@ export class Scene extends Studio {
     const wide = raster.width / raster.height;
     for (const [name, { places }] of Object.entries(this.props)) {
       const [near, far, crease, change, end] = PROPS[name];
-      for (let n = 0; n < places.length; n += PLACE_FLOATS) {
-        const [x, y, z, heading, sx, sy, sz, slope, tr, tg, tb, own] = places.subarray(n, n + PLACE_FLOATS);
+      for (let n = 0; n < places.length; n += COPY_FLOATS) {
+        const [x, y, z, heading, sx, sy, sz, slope, tr, tg, tb, own] = places.subarray(n, n + COPY_FLOATS);
         const [dx, dy, dz] = [x - eye[0], y - eye[1], z - eye[2]];
         const away = Math.hypot(dx, dz);
         if (away > end) continue;
