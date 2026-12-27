@@ -10,8 +10,11 @@ import { finishScreen, menuFacts, menuScreen, playingScreen } from '../ui/screen
 import { roadOf } from './playtest.mjs';
 import { Scene } from './scene.mjs';
 
-/** The start, the garage, the race, the pause, the finish and the settings, as the page would build them. */
-function buildersOf(game, longest) {
+/**
+ * The start, the garage, the race, the pause, the finish and the settings, as the page would build them. `longest`: with
+ * the longest names. `have`: what the player has.
+ */
+export function buildersOf(game, longest, have = { stars: Math.min(7, game.races.length * 3), won: 2, best: 0 }) {
   const { track } = roadOf(game, game.races[0]);
   const cars = game.races[0].rivals + 1;
   const dots = ({ paint, w, h, about }) => {
@@ -22,7 +25,6 @@ function buildersOf(game, longest) {
       paint([{ d: ['M', x - r, y, 'Q', x - r, y - r, x, y - r, 'Q', x + r, y - r, x + r, y, 'Q', x + r, y + r, x, y + r, 'Q', x - r, y + r, x - r, y, 'Z'], fill: i ? (about.style.surface === 'glass' ? '#ff5a4d' : about.p.ink) : about.p.accent }]);
     });
   };
-  const have = { stars: Math.min(7, game.races.length * 3), won: 2, best: 0 };
   // The garage with the longest names, because those must fit too.
   const longestOf = (all) => all.reduce((best, { name }, i) => (name.length > all[best].name.length ? i : best), 0);
   const [car, race] = longest ? [longestOf(game.cars), longestOf(game.races)] : [Math.max(0, game.cars.findIndex(({ name }) => name === game.startCar)), 0];
@@ -88,6 +90,10 @@ function behind(game, scene, track, middle, kind, [w, h], fine) {
   }
   const me = spot(Math.min(34, track.length / 4), 0);
   const camera = new Chase();
+  if (kind === 'end') {
+    camera.circle({ pos: me.pos, baseForward: me.forward, baseUp: me.up }, 2.9, tall ? 9 : 7.2, 1.9, tall ? 0.6 : 0.46, 10, tall ? -0.6 : 0.4, tall ? 0 : 1 - middle[0] * 2);
+    return { width: half[0], height: half[1], bytes: scene.picture(...half, camera, [me]) };
+  }
   const [x, y] = middle;
   camera.circle({ pos: me.pos, baseForward: me.forward, baseUp: me.up }, 2.5, tall ? 7 : 7.4, tall ? 2 : 1.35, tall ? 0.86 : 0.36, 10, (tall ? 3.4 : 2.4) * (y - 0.5) - 0.15, clamp(1 - x * 2, -1, 1));
   return { width: half[0], height: half[1], bytes: scene.picture(...half, camera, [me]) };
@@ -101,9 +107,9 @@ function drawScreens(game, size, until) {
   const [w, h] = SIZES[size];
   const pictures = {};
   const drawn = placed(game, buildersOf(game, false), size).map((screen) => {
-    const kind = ['playing', 'pause', 'finish'].includes(screen.name) ? 'race' : 'garage';
-    const key = kind === 'race' ? kind : screen.name === 'settings' ? 'menu' : screen.name;
-    pictures[key] ??= behind(game, scene, track, openMiddle(screen.placed.taken, w, h), kind, [w, h], fine);
+    const kind = { playing: 'race', pause: 'race', finish: 'end' }[screen.name] ?? 'garage';
+    const key = kind !== 'garage' ? kind : screen.name === 'settings' ? 'menu' : screen.name;
+    pictures[key] ??= behind(game, scene, track, openMiddle(screen.placed.taken, w, h, kind === 'end' ? 0.5 : 0), kind, [w, h], fine);
     return { name: screen.name, ...drawScreen(screen, pictures[key], size === 'wide' ? 0.95 : 0.7) };
   });
   return { png: screenSheet(drawn, size === 'wide' ? 2 : 6), whole: true, about: `start, menu, playing, pause, finish and settings with the phone held ${size === 'wide' ? 'sideways' : 'upright'}, in the game's own letters` };

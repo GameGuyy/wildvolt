@@ -124,7 +124,7 @@ export class Screens {
   boxOf(into, part) { return this.shown.get(into).placed.parts.find(({ name }) => name === part)?.box ?? [0, 0, 0, 0]; }
 
   /** The middle of what a screen leaves free, from 0 to 1 each way. */
-  middle(into) { const one = this.shown.get(into); return one ? one.middle ??= openMiddle(one.placed.taken, innerWidth, innerHeight) : [0.5, 0.5]; }
+  middle(into, high) { const one = this.shown.get(into); return one ? one.middle ??= openMiddle(one.placed.taken, innerWidth, innerHeight, high) : [0.5, 0.5]; }
 
   write(into) {
     const one = this.shown.get(into);

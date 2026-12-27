@@ -63,7 +63,7 @@ export function startScreen({ style, tall, h, unit, arrange = 'poster' }, { titl
       const room = Math.min(420, (h / unit) * 0.6);
       return { shade: shade.down(0.05, 0.74), parts: [
         { name: 'title', place: tall ? 'bottom' : 'bottom_left', make: () => row([{ skin: 'title', w: 8, h: 8, align2: 'fill' }, words({ w: tall ? 306 : 560, scale: (long ? 0.7 : 1.3) * (room > 200 ? 1 : 0.9) })], { gap: 14, align: 'center' }) },
-        { name: 'start', place: { under: 'title' }, make: () => ({ dir: 'over', pad: [8, 0, tall ? 40 : 10, 0], kids: [{ ...wait, at: [0, 0.5] }, go({ ...button('start', touch, { id: 'start', skin: 'tag', type: 'item', h: 50, pad: [0, 30] }), at: [0, 0.5] })] }) },
+        { name: 'start', place: { under: 'title' }, make: () => ({ dir: 'over', pad: [8, 0, tall ? 40 : 10, 0], kids: [{ ...wait, at: [0, 0.5] }, go({ ...button('start', touch, { id: 'start', skin: 'main', h: 52, w: 320 }), at: [0, 0.5] })] }) },
       ] };
     },
     ']start:poster': 0,

@@ -52,7 +52,7 @@ const app = {
   nextRace() { menu.race = (state.raceIndex + 1) % game.races.length; startRace(menu.race, progress.car); },
 };
 const menu = new Menu(app);
-const run = new Run({ stage, camera, racers, sound, hud, input, quality, settings: progress.settings, whenFinished, tall: () => innerHeight > innerWidth });
+const run = new Run({ stage, camera, racers, sound, hud, input, quality, settings: progress.settings, whenFinished, tall: () => innerHeight > innerWidth, aside: () => (state.at === 'end' ? 1 - screens.middle('cards', 0.5)[0] * 2 : 0) });
 
 const life = new Life(page, { stage, camera, quality, sound, menu }, {
   playing: 'race',
@@ -206,7 +206,11 @@ function whenFinished(place, seconds) {
     clearInterval(wait);
     life.ended();
     $('flash').hidden = true;
-    const podium = [...which.cars].sort((a, b) => a.place - b.place).slice(0, 3).map((car) => ({ name: car.car.name, me: car === which.cars[0] }));
+    const podium = [...which.cars].sort((a, b) => a.place - b.place).slice(0, 3).map((car, i, all) => {
+      // Two rivals may drive the same car.
+      const twin = all.slice(0, i).some((other) => other !== which.cars[0] && other.car.name === car.car.name);
+      return { name: car.car.name + (twin ? ' 2' : ''), me: car === which.cars[0] };
+    });
     menu.finish({ podium, place, seconds, stars, better, unlocked, race, hasNext: state.raceIndex + 1 < game.races.length });
   }, 100);
 }

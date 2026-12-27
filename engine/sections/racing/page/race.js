@@ -14,7 +14,7 @@ const TRICKS = { flat: 'spin', roll: 'roll', flip: 'flip' };
 const TIMES = ['', '', 'Double ', 'Triple '];
 
 export class Run {
-  /** `parts`: stage, racers, camera, sound, hud, input, settings, and what to do at the end. */
+  /** `parts`: stage, racers, camera, sound, hud, input, settings, what to do at the end, and `aside()`, where a card leaves room. */
   constructor(parts) {
     Object.assign(this, parts);
     this.scene = { camera: this.camera, views: [], time: 0, dt: 0, blur: 0, rush: 0, floor: 0, velocity: [0, 0, 0] };
@@ -35,6 +35,7 @@ export class Run {
     this.slow = 1;
     this.slowFor = 0;
     this.ended = 0;
+    this.beside = 0; // how far left of the middle the winner's car is seen
     this.rush = 0;
     this.last = false;
     this.fireAt = 0;
@@ -100,7 +101,7 @@ export class Run {
     if (this.ended > 0 && this.time - this.ended > 1.1) {
       // Round the winner's car, wherever it rolls.
       const since = this.time - this.ended - 1.1;
-      camera.circle(view, 2.5 + since * (calm ? 0.08 : 0.2), tall ? 9 : 7.2, 1.9, tall ? 0.6 : 0.46, dt, tall ? -0.6 : 0.4, tall ? 0 : 0.3);
+      camera.circle(view, 2.5 + since * (calm ? 0.08 : 0.2), tall ? 9 : 7.2, 1.9, tall ? 0.6 : 0.46, dt, tall ? -0.6 : 0.4, this.beside += ((tall ? 0 : this.aside()) - this.beside) * ease(2.2, dt));
     } else {
       follow.speed = share;
       follow.nitro = me.burst ? 0.45 + me.burst * 0.185 : me.pad > 0 ? 0.35 : 0;

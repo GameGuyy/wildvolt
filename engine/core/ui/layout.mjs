@@ -299,8 +299,11 @@ export function placeParts(layout, given, { w, h, safe = [0, 0, 0, 0] }) {
   return { parts, unit: u, clashes, taken: done.map(({ box }) => box) };
 }
 
-/** The middle of the largest free part of the picture, from 0 to 1 each way: where the car should stand. */
-export function openMiddle(taken, w, h) {
+/**
+ * The middle of the largest free part of the picture, from 0 to 1 each way: where the car should stand. `high`: how much
+ * of the height that part must have.
+ */
+export function openMiddle(taken, w, h, high = 0) {
   const n = 24;
   const free = Array.from({ length: n * n }, (_, i) => {
     const [x, y] = [((i % n) + 0.5) * (w / n), (Math.floor(i / n) + 0.5) * (h / n)];
@@ -315,7 +318,7 @@ export function openMiddle(taken, w, h) {
       for (let x = 0; x <= n; x++) {
         if (x < n && (open[x] &&= free[bottom * n + x])) { run++; continue; }
         const area = run * (bottom - top + 1);
-        if (area > best[0]) best = [area, (x - run / 2) / n, (top + bottom + 1) / 2 / n];
+        if (area > best[0] && bottom - top + 1 >= high * n) best = [area, (x - run / 2) / n, (top + bottom + 1) / 2 / n];
         run = 0;
       }
     }

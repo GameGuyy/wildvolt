@@ -9,6 +9,9 @@ import { chromium } from 'playwright-core';
 import { compile } from '../rules/lang.mjs';
 import { buildGame } from '../page.mjs';
 import { drive } from '../rules/drivers.mjs';
+import { STYLES } from '../ui/styles.mjs';
+import { placeScreen } from '../../../core/kit/screens.mjs';
+import { buildersOf } from '../kit/screens.mjs';
 import { CAR_LENGTH, CAR_WIDTH, createRace, fingerprint, stepRace } from '../rules/sim.mjs';
 
 const dist = new URL('../../../dist/', import.meta.url);
@@ -161,7 +164,7 @@ describe('racing page', { concurrency: 4 }, () => {
     await page.waitForFunction(() => window.wvr?.ready);
     await page.tap('#start');
     await at(page, 'menu');
-    assert.match(await page.textContent('#total'), new RegExp(`★ ${stars} / 24`));
+    assert.match(await page.textContent('#total'), new RegExp(`^${stars} / 24`));
     assert.equal(await page.evaluate(() => window.wvr.result().saves), 'kept');
   });
 
@@ -290,12 +293,12 @@ describe('racing page', { concurrency: 4 }, () => {
     const line = await lineOf(page);
     assert.match(line, /^WVR-[0-9a-z._-]+$/);
     const other = await open(t, { name: 'saves' });
-    assert.match(await other.textContent('#total'), /★ 0/);
+    assert.match(await other.textContent('#total'), /^0 \//);
     await lineOf(other);
     await other.fill('.line >> nth=1', line.replace(/\.3\./, '.2.').replace(/.$/, (c) => (c === 'a' ? 'b' : 'a')));
     await other.tap('.card button:text-is("Use this line")');
     assert.match(await other.textContent('.card .note'), /isn't right/);
-    assert.match(await other.textContent('#total'), /★ 0/);
+    assert.match(await other.textContent('#total'), /^0 \//);
     await other.fill('.line >> nth=1', ` ${line.slice(0, 20)}\n${line.slice(20)} `);
     await other.tap('.card button:text-is("Use this line")');
     assert.match(await other.textContent('.card .note'), /moved/);
@@ -425,7 +428,7 @@ describe('racing page', { concurrency: 4 }, () => {
     assert.match(await page.inputValue('.line'), /^WVR v7 fps=\d+ p95=\d+ ready=\d+\.\ds size=\d+x\d+\/\d saves=(new|kept) gl=ok audio=ok$/);
     await page.tap('#cards .main');
     await at(page, 'menu');
-    assert.match(await page.textContent('#total'), /★ 0/, 'a test wins no stars');
+    assert.match(await page.textContent('#total'), /^0 \//, 'a test wins no stars');
   });
 
   test('a phone test that is stopped says so and leads back to the garage', async (t) => {
@@ -694,6 +697,40 @@ describe('racing page', { concurrency: 4 }, () => {
     const page = await open(t, { name: 'corners', init: () => { delete CanvasRenderingContext2D.prototype.roundRect; } });
     await race(page);
   });
+
+  for (const base of Object.keys(STYLES)) {
+    test(`the style ${base} is whole on both ways to hold a phone, and stands where the kit draws it`, async (t) => {
+      const { game: styled } = compile([...files, { name: 'style.wv', text: `style { base: ${base} }` }]);
+      const page = await open(t, { of: styled, name: `style-${base}`, size: { width: 800, height: 360 } });
+      assert.deepEqual(await page.evaluate(() => [...document.fonts].map(({ family, status }) => `${family} ${status}`).sort()), ['wv-display loaded', 'wv-text loaded']);
+      for (const [width, height] of [[800, 360], [360, 800]]) {
+        await page.setViewportSize({ width, height });
+        await page.waitForTimeout(300);
+        await layout(page, `${base} garage ${width}x${height}`);
+        const onPage = await page.evaluate(() => window.wvr.hooks.screens.shown.get('menu').placed.parts.map(({ name, box }) => [name, box]));
+        const inKit = placeScreen(styled, 'menu', buildersOf(styled, false, { stars: 0, won: 0, best: 0 }).menu, [width, height]).placed.parts;
+        assert.deepEqual(onPage.map(([name]) => name).sort(), inKit.map(({ name }) => name).sort());
+        for (const [name, box] of onPage) {
+          const other = inKit.find((part) => part.name === name).box;
+          for (let i = 0; i < 4; i++) assert.ok(Math.abs(box[i] - other[i]) <= 2, `${base} ${name} ${width}x${height}: ${box} on the page, ${other} in the kit`);
+        }
+        await page.tap('#openSettings');
+        await layout(page, `${base} settings ${width}x${height}`);
+        await page.tap('#cards .main');
+      }
+      await page.setViewportSize({ width: 800, height: 360 });
+      await race(page);
+      await layout(page, `${base} race`);
+      await page.setViewportSize({ width: 360, height: 800 });
+      await page.waitForTimeout(300);
+      await layout(page, `${base} race, upright`);
+      await page.tap('#pause');
+      await layout(page, `${base} pause, upright`);
+      await page.setViewportSize({ width: 800, height: 360 });
+      await page.waitForTimeout(300);
+      await layout(page, `${base} pause`);
+    });
+  }
 
   test('the file is small', async () => {
     const size = Buffer.byteLength(buildGame(game, { gameId: 'sample', version: 1 }));
