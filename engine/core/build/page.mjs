@@ -17,11 +17,12 @@ export const guidesAsText = {
   setup: (plugin) => plugin.onLoad({ filter: /\.md$/ }, async ({ path }) => ({ contents: await read(pathToFileURL(path)), loader: 'text' })),
 };
 
-/** Shaders are long texts: drops their comments and needless spaces. */
+/** Shaders, and parts of them, are long texts that begin like this: drops their comments and needless spaces. */
+const SHADER = /`(#version|\$\{[A-Z_]+\}|\n(uniform|layout))[^`]*`/g;
 const shortShaders = {
   name: 'shaders',
   setup: (plugin) => plugin.onLoad({ filter: /[\\/]page[\\/]\w+\.js$/ }, async ({ path }) => (
-    { contents: (await read(pathToFileURL(path))).replace(/`(#version|\$\{[A-Z_]+\}|\nuniform)[^`]*`/g, shorten), loader: 'js' }
+    { contents: (await read(pathToFileURL(path))).replace(SHADER, (text) => (/void main|\bvec\d/.test(text) ? shorten(text) : text)), loader: 'js' }
   )),
 };
 function shorten(shader) {

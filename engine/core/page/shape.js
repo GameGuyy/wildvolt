@@ -14,7 +14,7 @@ export class Shape {
     this.lookAt = new Map();
   }
 
-  /** `look` is four numbers from 0 to 1 that the shader understands. */
+  /** `look` is four numbers from 0 to 1 that the shader understands, and maybe a whole one from 0 to 127. */
   mark(look) {
     const key = look.join();
     if (!this.lookAt.has(key)) {
@@ -147,6 +147,7 @@ export class Shape {
           floats[at * 7] = p[corner * 3]; floats[at * 7 + 1] = p[corner * 3 + 1]; floats[at * 7 + 2] = p[corner * 3 + 2];
           signed[at * 28 + 12] = nx; signed[at * 28 + 13] = ny; signed[at * 28 + 14] = nz;
           const look = this.looks[this.marks[t]];
+          signed[at * 28 + 15] = look[4] ?? 0;
           for (let i = 0; i < 4; i++) whole[at * 28 + 16 + i] = clamp(look[i], 0, 1) * 255 + 0.5;
           floats[at * 7 + 5] = u; floats[at * 7 + 6] = v;
         }
@@ -157,7 +158,7 @@ export class Shape {
   }
 }
 
-/** How `finish` lays out a vertex, for `describe`: place, normal, look, uv. */
+/** How `finish` lays out a vertex, for `describe`: place, normal and the look's fifth number, look, uv. */
 export const SHAPE_PARTS = [[0, 3, 'f'], [1, 4, 'b'], [2, 4, 'B'], [3, 2, 'f']];
 
 /** A smooth line through [x, y] pairs in order of x, without overshoot. */

@@ -7,14 +7,15 @@ import { groundPicture, reflectPicture, skyPicture } from '../../../core/page/ba
 import { copyMeshes, drawCopies } from '../../../core/page/copies.js';
 import { farPicture } from '../../../core/page/far.js';
 import { Stage } from '../../../core/page/stage.js';
-import { finishStack } from '../../../core/page/stack.js';
+import { paintStack } from '../../../core/page/stack.js';
 import { PICTURE_PLACES, hashText, useTexture } from '../../../core/page/gl.js';
+import { startCopyProgram } from '../../../core/page/lit.js';
 import { drawSky, makeSkyShapes, startSkyPrograms } from '../../../core/page/sky.js';
 import { drawCars, glowCars, makeCar, makeWheels, startCarPrograms } from './cars.js';
 import { numberOf, pipesOf } from './carshape.js';
 import { buildLand, landMesh, placeOf } from './land.js';
 import { drawGround, drawRoads, makeWorld, startWorldPrograms } from './world.js';
-import { cheer, placeProps, startPropPrograms } from './scenery.js';
+import { cheer, placeProps } from './scenery.js';
 import { PROPS } from './props.js';
 import { Effects, startEffectPrograms } from '../../../core/page/effects.js';
 import { LEVELS } from '../../../core/page/quality.js';
@@ -29,7 +30,7 @@ export class RaceStage extends Stage {
     const { gl, game } = this;
     this.look = null; this.world = null;
     this.props = {};
-    const waiting = [startSkyPrograms, startCarPrograms, startWorldPrograms, startPropPrograms, startEffectPrograms].map((start) => start(gl));
+    const waiting = [startSkyPrograms, startCarPrograms, startWorldPrograms, startCopyProgram, startEffectPrograms].map((start) => start(gl));
     const baking = art.startArtPrograms(gl);
     await step();
     this.bake = baking();
@@ -85,15 +86,8 @@ export class RaceStage extends Stage {
       sky: skyPicture(gl, this.bake, this.air),
       reflect: reflectPicture(gl, this.bake, this.air, place.far === 'city'),
       strip: farPicture(gl, place.far, seed),
-      walls: art.wallStack(gl),
     };
-    await step();
-    const names = Object.keys(art.LAYER);
-    for (let i = 0; i < names.length; i++) {
-      art.wallLayer(gl, this.look.walls, names[i], words, look.glow);
-      if (i % 3 === 2) await step();
-    }
-    finishStack(gl, this.look.walls);
+    this.look.walls = await paintStack(gl, art.WALLS, words, look.glow, step);
     if (old) for (const key of ['sky', 'reflect', 'strip', 'walls']) gl.deleteTexture(old[key]);
     this.farTone = place.far === 'city' ? [0.34, 0.36, 0.44] : this.air.ground.map((v) => v * 1.1 + 0.05);
     await step();
@@ -114,7 +108,7 @@ export class RaceStage extends Stage {
 
     drawCars(gl, programs, this.garage, this.wheels, scene.views, keep.detail, stats);
     drawRoads(gl, programs, world.parts, air, view, camera.eye, 1500 * keep.reach, stats);
-    drawCopies(gl, programs.prop.program, this.props, world.placed, view, camera.eye, keep.reach, stats, cheer, scene.views);
+    drawCopies(gl, programs.copies.program, this.props, world.placed, view, camera.eye, keep.reach, stats, cheer, scene.views);
     drawGround(gl, programs, world.parts, air, world.place.paved, view, stats);
     drawSky(gl, programs, this.sky, this.farTone, keep.far, stats);
     if (keep.shine) glowCars(effects, this.garage, scene.views, camera.eye, air.night);

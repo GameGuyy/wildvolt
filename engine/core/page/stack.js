@@ -1,7 +1,7 @@
 // A stack of square pictures with windows, words and patterns, drawn on small canvases. One texture holds them all,
 // so that everything that uses them can be drawn together.
 
-import { smoothing } from './gl.js';
+import { random, smoothing } from './gl.js';
 
 export const SIDE = 256;
 const FONT = 'Bahnschrift, "DIN Condensed", "Roboto Condensed", "Arial Narrow", sans-serif';
@@ -29,7 +29,7 @@ export function fitText(g, text, x, y, wide, size) {
 }
 
 /** Room for `layers` pictures of SIDE by SIDE. */
-export function pictureStack(gl, layers) {
+function pictureStack(gl, layers) {
   const texture = gl.createTexture();
   gl.activeTexture(gl.TEXTURE7);
   gl.bindTexture(gl.TEXTURE_2D_ARRAY, texture);
@@ -38,7 +38,7 @@ export function pictureStack(gl, layers) {
 }
 
 /** Draws layer `n`. `paint` draws colour, and gives a function that says how much a place shines by itself, 0 to 1. */
-export function paintLayer(gl, texture, n, paint) {
+function paintLayer(gl, texture, n, paint) {
   const g = square();
   const shines = paint(g);
   const from = new Uint32Array(g.getImageData(0, 0, SIDE, SIDE).data.buffer);
@@ -53,9 +53,20 @@ export function paintLayer(gl, texture, n, paint) {
   gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, n, SIDE, SIDE, 1, gl.RGBA, gl.UNSIGNED_BYTE, bytes);
 }
 
-/** Call once after the last layer. */
-export function finishStack(gl, texture) {
+/**
+ * Makes a stack from `walls`, a list of [layer, painter] (see painters.js). `words` are names from the game, and `accent`
+ * the look's bright colour. `step` is called between parts of the work.
+ */
+export async function paintStack(gl, walls, words, accent, step) {
+  const texture = pictureStack(gl, Math.max(...walls.map(([layer]) => layer)) + 1);
+  await step();
+  for (let i = 0; i < walls.length; i++) {
+    const [layer, painter] = walls[i];
+    paintLayer(gl, texture, layer, (g) => painter(g, random(layer * 977 + 5), words, accent));
+    if (i % 3 === 2) await step();
+  }
   gl.activeTexture(gl.TEXTURE7);
   gl.bindTexture(gl.TEXTURE_2D_ARRAY, texture);
   smoothing(gl, gl.TEXTURE_2D_ARRAY, { sharp: 2 });
+  return texture;
 }

@@ -7,11 +7,10 @@ import { clamp, crossInto, hashText, light, mix, normalise, soft } from '../../.
 import { buildLand, landMesh, placeOf } from '../page/land.js';
 import { PROPS } from '../page/props.js';
 import { placeProps } from '../page/scenery.js';
-import { COPY_FLOATS } from '../../../core/page/copies.js';
 import { LAMP_GAP, roadAir } from '../page/air.js';
 import { BOOST_LENGTH, BOOST_WIDTH, frameAt, newFrame, rampHeight } from '../rules/track.mjs';
 import { CORNER } from '../../../core/kit/raster.mjs';
-import { Mesh, SHADE, Studio, hashOf, makeRidges, noise, part, shapeOf } from '../../../core/kit/studio.mjs';
+import { Mesh, SHADE, Studio, makeRidges, noise, part, shapeOf } from '../../../core/kit/studio.mjs';
 
 /** Kinds of surface beyond the layers of the page's own art. */
 const ROAD = 20, GROUND = 21, PAVING = 22, WATER = 23, PAINT = 25;
@@ -107,8 +106,8 @@ class RoadStudio extends Studio {
 
   /** The light of one point. Patterns fade with distance, where they would only flicker. */
   shade(out, at, kind, u, v, r, g, b, glow, far) {
-    if (kind === LAYER.plain || kind === SHADE) {
-      super.shade(out, at, kind, u, v, r, g, b, glow);
+    if (kind < LAYER.barrier || kind === SHADE) {
+      super.shade(out, at, kind, u, v, r, g, b, glow, far);
       return;
     }
     const { air, accent } = this;
@@ -145,48 +144,10 @@ class RoadStudio extends Studio {
       return;
     } else if (kind === PAINT) {
       if (this.onStripe(u, v)) { const { colour } = this.stripe; out[at] = colour[0] * glow + r * 0.12; out[at + 1] = colour[1] * glow + g * 0.12; out[at + 2] = colour[2] * glow + b * 0.12; return; }
-    } else if (kind === LAYER.office || kind === LAYER.glass) {
-      const n = 8, m = kind === LAYER.office ? 8 : 16;
-      const i = Math.floor(u * n), j = Math.floor(v * m);
-      const x = part(u * n), y = part(v * m);
-      const lights = kind === LAYER.office ? hashOf(i & 7, j & 7) < 0.42 : hashOf(3, j & 15) < 0.3;
-      const pane = kind === LAYER.office ? x > 0.19 && x < 0.81 && y > 0.2 && y < 0.8 : y > 0.2 && x > 0.08;
-      const clear = clamp(1.6 - far / 260, 0, 1); // windows melt together far away
-      const wall = kind === LAYER.office ? 0.62 : 0.12, dark = kind === LAYER.office ? 0.05 : 0.24;
-      const near = pane ? (lights ? 0.6 : dark) : wall;
-      p = mix(kind === LAYER.office ? 0.4 : 0.24, near, clear);
-      q = p * (kind === LAYER.glass ? 1.35 : 1); s = p * (kind === LAYER.glass ? 1.8 : 0.96);
-      shine = mix(0.16, pane && lights ? 0.9 : 0, clear);
-    } else if (kind === LAYER.crowd) {
-      const [i, j] = [Math.floor(u * 22), Math.floor(v * 8)];
-      const h = hashOf(i & 63, j & 63);
-      if (part(v * 8) < 0.2) p = q = s = 0.1;
-      else if (h < 0.12) p = q = s = 0.03;
-      else if (h < 0.45) [p, q, s] = accent;
-      else { p = 0.1 + hashOf(i, j + 99) * 0.5; q = 0.1 + hashOf(i + 99, j) * 0.4; s = 0.1 + hashOf(i + 50, j + 50) * 0.5; }
-      shine = 0.05;
     } else if (kind === LAYER.barrier) {
       const y = 1 - part(v);
       const kerb = y < 0.19 && Math.floor(part(u) * 4) % 2 === 0;
       if (kerb || (y >= 0.19 && y < 0.35)) { [p, q, s] = accent; shine = y >= 0.19 ? 0.6 : 0; } else p = q = s = y < 0.19 ? 0.9 : y > 0.9 ? 0.3 : 0.7;
-    } else if (kind === LAYER.neon) {
-      const [i, j] = [Math.floor(u * 2), Math.floor(v * 2)];
-      const [x, y] = [part(u * 2), part(v * 2)];
-      const line = Math.max(Math.abs(x - 0.5), Math.abs(y - 0.5));
-      const sign = (line > 0.38 && line < 0.45) || (Math.abs(x - 0.5) < 0.22 && Math.abs(part(y * 4) - 0.5) < 0.2 && y > 0.2 && y < 0.8);
-      const hue = [[0.1, 0.9, 1], [1, 0.12, 0.6], [1, 0.7, 0.1], [0.5, 0.2, 1]][(i & 1) + (j & 1) * 2];
-      p = sign ? hue[0] : 0.01; q = sign ? hue[1] : 0.01; s = sign ? hue[2] : 0.02;
-      shine = sign ? 0.9 : 0;
-    } else if (kind === LAYER.board) {
-      const y = 1 - part(v);
-      const top = y < 0.5;
-      const word = Math.abs(part(y * 2) - 0.38) < 0.17 && u > 0.1 && u < 0.9 && part(u * 9) > 0.22;
-      if (word) p = q = s = top ? 0.9 : 0.02;
-      else if (top) [p, q, s] = accent;
-      else p = q = s = 0.85;
-      shine = 0.5;
-    } else if (kind === LAYER.metal) {
-      p = q = s = far < 60 ? (Math.floor(u * 32) & 1 ? 0.9 : 0.5) : 0.7;
     } else if (kind === LAYER.arrows) {
       const x = Math.abs(part(u) - 0.5) * 2;
       const y = 1 - part(v * 2);
@@ -194,9 +155,7 @@ class RoadStudio extends Studio {
       if (on) [p, q, s] = accent; else p = q = s = 0.012;
       shine = on ? 0.9 : 0.02;
     }
-    const warm = glow > 0 ? glow * shine : 0;
-    const white = glow < 0 ? -glow * shine : 0;
-    out[at] = p * (r + warm + white); out[at + 1] = q * (g + warm * 0.86 + white); out[at + 2] = s * (b + warm * 0.66 + white);
+    this.paint(out, at, p, q, s, shine, r, g, b, glow);
   }
 
   /** The page's stripes, which it paints on a picture of the car from above (upper half) and from the side. */
@@ -352,66 +311,11 @@ export class Scene extends RoadStudio {
     }
   }
 
-  /** Every prop near enough to see, as one mesh for each kind and nearness. */
-  drawProps(raster) {
-    const { eye, forward } = raster.camera;
-    const { air } = this;
-    const wide = raster.width / raster.height;
-    for (const [name, { places }] of Object.entries(this.props)) {
-      const [near, far, crease, change, end] = PROPS[name];
-      for (let n = 0; n < places.length; n += COPY_FLOATS) {
-        const [x, y, z, heading, sx, sy, sz, slope, tr, tg, tb, own] = places.subarray(n, n + COPY_FLOATS);
-        const [dx, dy, dz] = [x - eye[0], y - eye[1], z - eye[2]];
-        const away = Math.hypot(dx, dz);
-        if (away > end) continue;
-        const ahead = dx * forward[0] + dy * forward[1] + dz * forward[2];
-        const size = 14 + sx + sy + sz;
-        if (ahead < -size || away > size + ahead * Math.hypot(1, wide * raster.camera.wide) + size) continue;
-        const shape = shapeOf(away > change && near !== far ? `${name} far` : name, away > change ? far : near, crease);
-        const grown = soft(end, end * 0.86, away);
-        const [c, s, cs, sn] = [Math.cos(heading), Math.sin(heading), Math.cos(slope), Math.sin(slope)];
-        const out = new Float32Array(shape.corners.length * CORNER);
-        shape.corners.forEach(({ at, normal, look, u, v }, i) => {
-          const [px, py, pz] = [at[0] * sx, at[1] * sy * grown, at[2] * sz];
-          const turned = (a, b, d) => [c * a - s * sn * b + s * cs * d, cs * b + sn * d, s * a + c * sn * b - c * cs * d];
-          const [wx, wy, wz] = turned(px, py, pz);
-          const facing = turned(...normal);
-          const code = Math.round(look[3]);
-          const [layer, shine] = [code >> 3, code & 3];
-          const moves = Math.floor((u + 50) / 100);
-          if (moves > 0.5 && moves < 2.5) { facing[1] += 0.55; normalise(facing); }
-          const lit = this.lit(facing);
-          const foot = mix(0.55, 1, soft(-0.4, 1.6, py));
-          const lamp = air.lamps * 0.13 * Math.exp(-Math.max(py, 0) * 0.22);
-          const tint = code & 4 ? [tr, tg, tb] : [1, 1, 1];
-          const snow = air.snow * soft(0.35, 0.8, facing[1]) * (py > -0.2 ? 0.92 : 0);
-          const n10 = i * CORNER;
-          out[n10] = x + wx; out[n10 + 1] = y + wy; out[n10 + 2] = z + wz;
-          for (let k = 0; k < 3; k++) {
-            const base = mix(look[k] * look[k] * tint[k], [0.86, 0.9, 0.96][k], snow);
-            out[n10 + 3 + k] = base * (lit[k] * foot + [1, 0.74, 0.45][k] * lamp + (shine === 3 ? mix(0.55, 3.2, air.night) : 0));
-          }
-          let [pu, pv] = [u - moves * 100, v];
-          if (layer === LAYER.office || layer === LAYER.glass) {
-            const step = sy <= 1.5 ? 0.9643 : 0;
-            const shift = Math.floor(own * 8) / 8;
-            pu = pu * (Math.max(1, sx) / 28 + step) + shift;
-            pv = pv * (Math.max(1, sy) / 28 + step) + shift;
-          }
-          out[n10 + 6] = pu; out[n10 + 7] = pv;
-          out[n10 + 8] = shine === 1 ? air.night * 1.7 : shine === 2 ? -mix(0.35, 2.1, air.night) : 0;
-          out[n10 + 9] = layer;
-        });
-        raster.draw(out, shape.indices, shape.indices.length, true);
-      }
-    }
-  }
-
   /** Draws the race seen by `camera` into bytes of red, green and blue. */
   picture(width, height, camera, cars) {
     const raster = this.raster(width, height, camera);
     // What stands in front first: points behind it are then left out.
-    this.drawProps(raster);
+    this.drawCopies(raster, PROPS, this.props);
     raster.draw(this.roads.corners, this.roads.indices);
     this.drawShade(raster, cars, ...CAR_SHADE);
     this.drawCars(raster, cars);
