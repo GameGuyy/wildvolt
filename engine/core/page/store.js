@@ -9,6 +9,8 @@ const HEAD = 'WVR';
 
 /** `tune`: what was chosen on the Tune card, see core/ui/tune.mjs. */
 export const SETTINGS = { sound: true, music: true, vibration: true, calm: false, tune: {} };
+/** Those of a new player. `wanted`: whether the player turned the music on or off; until then the game decides. */
+export const newSettings = (game) => ({ ...SETTINGS, music: game.music?.volume !== 0, wanted: null });
 
 /** A short name for a level, so that its result stays when others move round it. */
 export const keyOf = (name) => hashText(name).toString(36).slice(0, 5);
@@ -17,9 +19,12 @@ const check = (text) => hashText(text).toString(36).padStart(7, '0').slice(-6);
 /** A stored number as a whole one from 0 to `most`. */
 export const whole = (v, most) => (Number.isFinite(v) ? Math.max(0, Math.min(most, Math.floor(v))) : 0);
 
-/** Copies the settings that make sense from what was stored. `steers`: the section's ways to steer, the usual one first. */
+/** Copies the settings that make sense from what was stored into new ones. `steers`: the section's ways to steer, the usual one first. */
 export function takeSettings(into, stored, steers = []) {
-  for (const flag of FLAGS) if (typeof stored[flag] === 'boolean') into[flag] = stored[flag];
+  // Before `wanted` was stored, music that is off had been turned off.
+  const wanted = stored.wanted === undefined && stored.music === false ? false : stored.wanted;
+  for (const flag of FLAGS) if (flag !== 'music' && typeof stored[flag] === 'boolean') into[flag] = stored[flag];
+  if (typeof wanted === 'boolean') into.music = into.wanted = wanted;
   into.tune = cleanTune(stored.tune, steers);
 }
 

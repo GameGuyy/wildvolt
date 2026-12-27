@@ -9,7 +9,10 @@ import { TEXTS, written } from '../../../core/ui/texts.mjs';
 import { fontsFor } from '../../../core/kit/fonts.mjs';
 import { widthOf } from '../../../core/kit/letters.mjs';
 import { titleIn } from '../../../core/lang.mjs';
-import { buildersOf, wordScreens } from '../kit/screens.mjs';
+import { fallingShapes } from '../../../core/ui/confetti.mjs';
+import { tuned } from '../../../core/ui/tune.mjs';
+import { buildersOf, judgeScreens, wordScreens } from '../kit/screens.mjs';
+import { makeFinder } from '../kit/source.mjs';
 import { STYLES } from '../ui/styles.mjs';
 import { OURS, WORDS } from '../ui/words.mjs';
 import { CAST_WORDS, REWARD_WORDS } from '../ui/reward-words.mjs';
@@ -166,6 +169,36 @@ test('a speed is in the unit that the game writes beside it, on every screen and
   assert.deepEqual([top.now, top.faster], [Math.round(now[0].value * 0.621371), `${Math.round(then[0].value * 0.621371) - top.now} mph faster`]);
   assert.deepEqual([to.name, to.now, to.faster], [`0 to ${Math.round(now[1].to * 0.621371)}`, now[1].value, null]);
   assert.match(gainText(sample.words, now[0], then[0]).faster, /^\d+ km\/h faster$/);
+});
+
+test('larger text in the menus, and none of it is cut off or lies on another', () => {
+  for (const base of ['street', 'paper', 'chrome']) {
+    const [usual, large] = ['M', 'L'].map((text) => made(`style { base: ${base}, text: ${text} }`).game);
+    const sizes = (game, name) => textsOf(placeScreen(game, name, buildersOf(game)[name], [800, 360], '#35e0ff')).map(({ px }) => px);
+    const more = (name) => { const [a, b] = [usual, large].map((game) => sizes(game, name)); return b.filter((px, i) => px > a[i] * 1.1).length / a.length; };
+    assert.ok(more('settings') > 0.6 && more('menu') > 0.4, `${base} ${more('settings')} ${more('menu')}`);
+    assert.deepEqual(sizes(usual, 'playing'), sizes(large, 'playing'));
+    const { findings } = judgeScreens(large, makeFinder([...files, { name: 'style.wv', text: `style { base: ${base}, text: L }` }]));
+    assert.deepEqual(findings, []);
+  }
+});
+
+test('who made it stands on the start, in every style, and nothing does without a word for it', () => {
+  for (const base of ['street', 'paper', 'chrome']) for (const size of [[800, 360], [360, 800]]) {
+    const start = (more) => { const { game } = made(`style { base: ${base} } ${more}`); return placeScreen(game, 'start', buildersOf(game).start, size, '#35e0ff'); };
+    assert.ok(!start('').placed.parts.some(({ name }) => name === 'by'));
+    const screen = start('words { made_by: "Made by Raj" }');
+    assert.ok(textsOf(screen).some(({ text }) => text === 'Made by Raj'));
+    assert.deepEqual(screen.placed.clashes, []);
+  }
+});
+
+test('confetti falls only where the game asks for it, and never with less movement', () => {
+  assert.equal(tuned(sample).feel.confetti, 0);
+  const { game } = made('feel { confetti: 1 }');
+  assert.deepEqual([tuned(game).feel.confetti, tuned(game, { calm: true }).feel.confetti], [1, 0]);
+  assert.ok(fallingShapes(1, ['#ff0000'], 800, 360).length > 60);
+  assert.equal(fallingShapes(0, ['#ff0000'], 800, 360).length, 0);
 });
 
 test('words that leave out what the game puts in are told of', () => {

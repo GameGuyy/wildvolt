@@ -24,6 +24,7 @@ Do what is asked, only that, and at once. Say in one short line what you changed
 | cant see the road behind the boxes | `style { panel_see: 0.6 }` |
 | other font, more round | `style { letters: round }` |
 | i dont like this font | the next of `letters`, and nothing else: narrow, round, wide, hand, stencil, thin |
+| text biger in the menu | `style { text: L }` |
 | no slanted stuff, make it round | `style { slant: no, corners: round }` |
 | less jumpy menus | `style { motion: fade }` |
 | buttons too small | `controls { buttons: L }` |
@@ -41,7 +42,11 @@ Do what is asked, only that, and at once. Say in one short line what you changed
 | call nitro turbo | `words { nitro: "Turbo" }` |
 | start button should say vroom | `words { race: "Vroom!" }` |
 | when i win it should say you are the king | `words { win: "You are king" }` |
+| make it feel more fast | `feel { speed_lines: 1, camera_distance: 0.3, camera_lag: 0.7, shake: 0.7 }` |
+| confeti when i win | `feel { confetti: 1 }` |
 | speed in mph | `words { speed_unit: "mph" }`: the numbers change with it |
+| made by Raj on the start | `words { made_by: "Made by Raj" }` |
+| music off for everyone | `volume: 0` in the `music` block of `game.wv`; quieter is 0.4 |
 | put it in spanish | every word of the list below in a `words` block, such as `words { race: "Correr", settings: "Ajustes" }` |
 | no map | `screen playing { map: off }` |
 | speed at the top | `screen playing { speed: top }` |
@@ -83,6 +88,7 @@ style {
 | `panel` | the colour of boxes and buttons. The kit chooses the colour of the words on it. A colour that you name is kept: where it is hard to see, it gets an edge |
 | `panel_see` | 0.2 to 1: how solid the boxes are |
 | `letters` | narrow, wide, round, thin, stencil, hand |
+| `text` | M or L: how large the words in menus and cards are. For the race it is the sizes of `screen playing` |
 | `corners` | cut, round, square, pill |
 | `border` | 0 to 6: the edge of boxes |
 | `slant` | yes or no |
@@ -111,7 +117,7 @@ words { race: "Go!", garage: "My cars", nitro: "Boost", hint_nitro: "Hit {nitro}
 
 Every word that a player reads can be changed. When one is too long, the game keeps its usual word, and the kit says how many letters fit. `{nitro}` stands for the game's own word, `{nitro:small}` for the same in the middle of a sentence; words with `{n}`, `{all}`, `{time}`, `{place}` or `{car}` need them.
 
-- **Start and pause:** touch, getting_ready, pause, paused, go_on, start_again
+- **Start and pause:** touch, made_by (empty, so not shown), getting_ready, pause, paused, go_on, start_again
 - **Garage:** garage, race, locked, speed, grip, nitro, drift, stars_of, car_before, next_car, race_before, next_race, first_race, car_of, need_star, need_stars, one_lap, laps, sprint, day, dusk, night, rain, dust, snow, best, one_rival, rivals
 - **Racing:** lap, speed_unit, first, second, third, later, go, last_lap, win, finish, perfect, near_miss, crash, knockout, knocked_out, spin, roll, flip, trick, double, triple
 - **Hints:** hint_buttons, hint_drag, hint_tilt, hint_drift, hint_nitro, hint_again, no_tilt
@@ -145,9 +151,9 @@ controls { steer: buttons, buttons: M, buttons_see: 0.5, left_handed: no }
 ## Feel
 
 ```wv
-feel { shake: 0.5, slow_motion: 0.5, buzz: 0.5, sparks: 0.5, speed_lines: 0.5, camera_distance: 0.5, camera_lag: 0.5 }
+feel { shake: 0.5, slow_motion: 0.5, buzz: 0.5, sparks: 0.5, speed_lines: 0.5, camera_distance: 0.5, camera_lag: 0.5, confetti: 0 }
 ```
 
-Each goes from 0 to 1, and 0.5 is the usual game. `shake`, `slow_motion`, `buzz` (the phone's vibration), `sparks` and `speed_lines` are off at 0 and twice as strong at 1. `camera_distance`: 0 is close, 1 far. `camera_lag`: 0 follows at once, 1 swings wide in bends.
+Each goes from 0 to 1, and 0.5 is the usual game; only `confetti`, paper that falls after a win, is usually 0. `shake`, `slow_motion`, `buzz` (the phone's vibration), `sparks` and `speed_lines` are off at 0 and twice as strong at 1; `speed_lines` opens the view more at speed too. `camera_distance`: 0 is close, 1 far. `camera_lag`: 0 follows at once, 1 swings wide in bends.
 
 Nothing here changes a race: rivals, times and stars stay as they are. "Less movement" in the settings of a phone wins over all of it.

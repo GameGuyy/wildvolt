@@ -26,12 +26,16 @@ export const isTall = (w, h) => h > w;
 
 const sides = (pad = 0) => (Array.isArray(pad) ? (pad.length === 2 ? [pad[0], pad[1], pad[0], pad[1]] : pad) : [pad, pad, pad, pad]);
 
-/** Lays out trees. `measure(face, text)` gives the width of a text of size 1. */
+/** Texts of this size are large enough for everybody. */
+const LARGE = 24;
+
+/** Lays out trees. `measure(face, text)` gives the width of a text of size 1; `larger` is from largerOn in style.mjs. */
 export class Layout {
-  constructor(style, unit, measure) {
+  constructor(style, unit, measure, larger = 1) {
     this.style = style;
     this.unit = unit;
     this.measure = measure;
+    this.larger = larger;
   }
 
   widthOf(node, given, px) {
@@ -43,7 +47,7 @@ export class Layout {
   /** A text that has at most `most` points: broken into lines, then made smaller, if need be than its `least`, and last cut short. `short`: it may be cut before it gets that small. */
   text(node, most) {
     const look = node.look = typeOf(this.style, node.type ?? 'body', node.ink === 'bright' || node.ink === 'goldBright');
-    const full = Math.max(SMALLEST, look.px * this.unit * (node.scale ?? 1));
+    const full = Math.max(SMALLEST, look.px * this.unit * (look.px < LARGE ? this.larger : 1) * (node.scale ?? 1));
     const said = String(node.sample ?? node.text ?? '');
     const text = look.caps ? said.toUpperCase() : said;
     const lines = node.lines ?? 1;

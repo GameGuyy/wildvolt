@@ -45,6 +45,9 @@ button:disabled { cursor: default; }
 @keyframes stamp { from { opacity: 0; scale: 2.4; } }
 .needle { transition: transform .12s linear; }
 
+.falling { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.falling i { position: absolute; top: 0; }
+
 /* What lies under a card. */
 [inert] > .part, [inert] > .zone { opacity: .18; }
 [inert] > .hint { visibility: hidden; }

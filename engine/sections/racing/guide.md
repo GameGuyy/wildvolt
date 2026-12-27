@@ -57,7 +57,7 @@ car "Tern" { stars: 0 }
 ```
 
 - `start_car` must have `stars: 0`.
-- `mood`: driving, bright, dark, dreamy, fierce. `tempo`: 60 to 200. `key`: a note with `_major` or `_minor`, such as `c_major`, `b_flat_minor`.
+- `mood`: driving, bright, dark, dreamy, fierce. `tempo`: 60 to 200. `key`: a note with `_major` or `_minor`, such as `c_major`, `b_flat_minor`. `volume`: 0 to 1; at 0 the music is off until a player turns it on.
 
 ### Looks
 

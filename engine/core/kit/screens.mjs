@@ -4,7 +4,7 @@ import { isTall, Layout, placeParts, reachOf, SWIPE, TOUCH, unitFor, walk } from
 import { dialMiddle, iconOf, inkOf, needleAngle, shapesOf } from '../ui/paint.mjs';
 import { partOf, poly } from '../ui/lines.mjs';
 import { heldAs, tuned } from '../ui/tune.mjs';
-import { contrast, paletteOf, READABLE } from '../ui/style.mjs';
+import { contrast, largerOn, paletteOf, READABLE } from '../ui/style.mjs';
 import { Painting } from './draw.mjs';
 import { fontsFor, measurer } from './fonts.mjs';
 import { missingIn, stemOf } from './letters.mjs';
@@ -22,7 +22,7 @@ export function placeScreen(game, name, build, [w, h], glow, settings) {
   const asked = game.screens[name];
   const about = { style, words: game.words, see: now.see, near: 1 / now.feel.far, p: paletteOf(style, glow), w, h, tall: isTall(w, h), unit: unitFor(w, h), arrange: asked?.arrange, places: asked?.usual ?? {} };
   const { shade, parts, keep } = build(about);
-  return { name, about, shade, keep, placed: placeParts(new Layout(style, about.unit, measurer(fontsFor(style))), heldAs(parts, now), { w, h, keep }) };
+  return { name, about, shade, keep, placed: placeParts(new Layout(style, about.unit, measurer(fontsFor(style)), largerOn(name, style)), heldAs(parts, now), { w, h, keep }) };
 }
 
 // ---- Drawing ----
@@ -61,11 +61,12 @@ function drawNode(painting, node, skins, about, fonts) {
   if (node.tilt) painting.back();
 }
 
-/** One screen over `behind`, { width, height, bytes } of any size, as { width, height, bytes }. */
-export function drawScreen({ about, shade, placed }, behind, scale = 1) {
+/** One screen over `behind`, { width, height, bytes } of any size, as { width, height, bytes }. `between`: shapes that lie on the game, under the screen. */
+export function drawScreen({ about, shade, placed }, behind, scale = 1, between = []) {
   const { w, h, style } = about;
   const painting = new Painting(w, h, scale);
   spread(behind, painting);
+  for (const shape of between) painting.shape(shape);
   if (shade) {
     const [x, y] = shade.way === 'down' ? [0, h] : [w, 0];
     painting.shape({ d: ['M', 0, 0, 'L', w, 0, 'L', w, h, 'L', 0, h, 'Z'], fill: { from: [0, 0], to: [x, y], stops: shade.stops.map(([at, much]) => [at, '#06080e', much]) } });

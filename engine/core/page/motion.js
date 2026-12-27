@@ -1,5 +1,7 @@
 // How things move, in each kind of motion: parts that come in, words that flash up, a count.
 
+import { FALLING, piecesOf } from '../ui/confetti.mjs';
+
 /** From which side a part comes: the edge that it is nearest to. */
 function side([x, y, w, h], wide, high) {
   const far = [x, wide - x - w, y, high - y - h];
@@ -94,6 +96,21 @@ export function comeIn(motion, parts, wide, high) {
     const from = held ? 'none' : way.from(side(box, wide, high));
     el.animate?.([{ opacity: 0, pointerEvents: 'none', transform: (from === 'none' ? '' : from) + rest || 'none' }, { opacity: 1, offset: 0.4 }, { opacity: 1, transform: rest || 'none' }], { duration: way.ms, delay: after ? after * 1000 : i * way.gap, easing: way.easing, fill: 'backwards' });
   });
+}
+
+/** Lets paper fall over the game, under the open card. See core/ui/confetti.mjs. */
+export function letFall(much, colours) {
+  const all = document.createElement('div');
+  all.className = 'falling';
+  all.setAttribute('aria-hidden', 'true');
+  for (const { x, wide, high, colour, after, takes, sway, turn } of piecesOf(much, colours)) {
+    const el = document.createElement('i');
+    Object.assign(el.style, { left: `${x * 100}%`, width: `${wide}px`, height: `${high}px`, background: colour });
+    el.animate([{ transform: 'translateY(-20px)' }, { transform: `translate(${sway}px, ${innerHeight + 20}px) rotate3d(.4,.3,1,${turn}deg)` }], { duration: takes * 1000, delay: after * 1000, fill: 'both' });
+    all.append(el);
+  }
+  document.getElementById('cards').before(all);
+  setTimeout(() => all.remove(), FALLING * 1000);
 }
 
 /** How long a word that flashes up is seen, in ms. */

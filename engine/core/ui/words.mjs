@@ -3,7 +3,7 @@
 import { dial, fillOrUsual, onlyBlock, place, quote, suggest, text, word, yesNo } from '../lang.mjs';
 import { styleFields, styleNotes, wholeStyle } from './style.mjs';
 import { TEXTS } from './texts.mjs';
-import { MIDDLE } from './tune.mjs';
+import { MIDDLE, usualFeel } from './tune.mjs';
 
 const BUTTONS = { S: 'S', M: 'M', L: 'L', small: 'S', medium: 'M', big: 'L', large: 'L' };
 /** `steers`: the ways to steer, the usual one first. */
@@ -17,7 +17,7 @@ const controlFields = (steers) => ({
  */
 export const ownFields = ({ texts, feels, steers }) => ({
   ...(steers ? { controls: controlFields(steers) } : {}),
-  feel: Object.fromEntries(feels.map((key) => [key, dial(0, 1, MIDDLE)])),
+  feel: Object.fromEntries(feels.map((key) => [key, dial(0, 1, usualFeel(key))])),
   words: wordFields({ ...TEXTS, ...texts }),
 });
 /** What is put in while the game runs is needed; the name of another word, as in {nitro}, is not. */

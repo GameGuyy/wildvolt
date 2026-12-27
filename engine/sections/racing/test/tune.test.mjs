@@ -9,6 +9,7 @@ import { placeScreen } from '../../../core/kit/screens.mjs';
 import { walk } from '../../../core/ui/layout.mjs';
 import { inkOf, shapesOf } from '../../../core/ui/paint.mjs';
 import { ACCENTS, choiceOf, cleanTune, feelOf, packTune, tuned, turnTune, unpackTune } from '../../../core/ui/tune.mjs';
+import { Sound } from '../../../core/page/sound.js';
 import { sealLine } from '../../../core/page/store.js';
 import { buildersOf } from '../kit/screens.mjs';
 import { Chase } from '../page/chase.js';
@@ -27,9 +28,10 @@ const padOf = (screen, id) => screen.placed.parts.flatMap(({ node }) => [...walk
 
 test('both blocks may be left out, and in the middle everything is as it was', () => {
   assert.deepEqual(sample.controls, { steer: 'buttons', buttons: 'M', buttons_see: 0.5, left_handed: false });
-  assert.deepEqual(new Set(Object.values(sample.feel)), new Set([0.5]));
+  const { confetti, ...others } = sample.feel;
+  assert.deepEqual([confetti, ...new Set(Object.values(others))], [0, 0.5]);
   const { feel } = tuned(sample);
-  assert.deepEqual(feel, { shake: 1, slow_motion: 1, buzz: 1, sparks: 1, speed_lines: 1, far: 1, quick: 1 });
+  assert.deepEqual(feel, { shake: 1, slow_motion: 1, buzz: 1, sparks: 1, speed_lines: 1, confetti: 0, opens: 1, far: 1, quick: 1 });
   const { game } = made('controls { }\nfeel { shake: 0.5 }');
   for (const size of SIZES) assert.deepEqual(playing(game, size).placed.parts.map(({ box }) => box), playing(sample, size).placed.parts.map(({ box }) => box));
 });
@@ -166,6 +168,21 @@ test('the line to another phone carries the Tune card, and old lines and saves s
   assert.deepEqual(fromLine(sealLine(['1', '0', (23).toString(36), '0'], 'g'), 'g', sample).settings.tune, { steer: 'drag' });
   assert.deepEqual(clean({ settings: { steering: 'tilt' } }, sample).settings.tune, { steer: 'tilt' });
   assert.deepEqual(clean({ settings: { steering: 'buttons' } }, sample).settings.tune, {}, 'the usual way was never chosen');
+});
+
+test('a game may start without music, until the player turns it on, and a new file with other music counts', () => {
+  const loud = (volume) => compile(files.map(({ name, text }) => ({ name, text: text.replace('music { ', `music { volume: ${volume}, `) }))).game;
+  const silent = loud(0);
+  assert.deepEqual([emptyProgress(sample).settings.music, emptyProgress(silent).settings.music], [true, false]);
+  const again = (settings, game) => clean(JSON.parse(JSON.stringify({ settings })), game).settings.music;
+  // Kept from when the game had music, and from before `wanted` was kept.
+  assert.equal(again(emptyProgress(sample).settings, silent), false);
+  assert.equal(again({ music: true }, silent), false);
+  assert.equal(again({ music: false }, sample), false);
+  assert.equal(again(emptyProgress(silent).settings, sample), true);
+  assert.equal(again({ ...emptyProgress(silent).settings, music: true, wanted: true }, silent), true);
+  const sound = (game) => new Sound(game, {}).loud;
+  assert.deepEqual([sound(sample), sound(silent), sound(loud(0.4))], [1, 1, 0.4]);
 });
 
 test('each row of the card steps through what there is', () => {

@@ -4,19 +4,22 @@
 /** The middle of everything that goes from 0 to 1: the game as its style draws it. */
 export const MIDDLE = 0.5;
 /** All words of `feel`. A section names those that it obeys. */
-export const FEELS = ['shake', 'slow_motion', 'buzz', 'sparks', 'speed_lines', 'camera_distance', 'camera_lag'];
+export const FEELS = ['shake', 'slow_motion', 'buzz', 'sparks', 'speed_lines', 'camera_distance', 'camera_lag', 'confetti'];
+/** Where each stands when the author says nothing: all in the middle, but no confetti. */
+export const usualFeel = (key) => (key === 'confetti' ? 0 : MIDDLE);
 
 /**
  * How much of each effect there is, 1 being the game as it was made: `far` is the distance of the camera, `quick` how
- * fast it follows. A player who asked for less movement never gets more of anything.
+ * fast it follows, and `opens` how far its view widens with speed. A player who asked for less movement never gets more of anything.
  */
 export function feelOf(feel = {}, calm = false) {
-  const at = (key) => feel[key] ?? MIDDLE;
+  const at = (key) => feel[key] ?? usualFeel(key);
   const much = (key) => (calm ? Math.min(1, at(key) * 2) : at(key) * 2);
   const v = at('camera_distance');
   const far = v < MIDDLE ? 0.8 + 0.4 * v : 1 + 0.7 * (v - MIDDLE);
   return {
     shake: much('shake'), slow_motion: much('slow_motion'), buzz: much('buzz'), sparks: much('sparks'), speed_lines: much('speed_lines'),
+    confetti: calm ? 0 : at('confetti'), opens: calm ? 1 : 0.4 + 1.2 * at('speed_lines'),
     far: calm ? Math.max(1, far) : far, quick: calm ? 1 : 2.4 ** (1 - 2 * at('camera_lag')),
   };
 }

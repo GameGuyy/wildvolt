@@ -7,7 +7,7 @@
  * in the middle of a sentence.
  */
 export const TEXTS = {
-  touch: ['Touch to start', 20], getting_ready: ['Getting ready', 24],
+  touch: ['Touch to start', 20], made_by: ['', 40], getting_ready: ['Getting ready', 24],
   pause: ['Pause', 12], paused: ['Paused', 12], go_on: ['Go on', 14], start_again: ['Start again', 14],
   settings: ['Settings', 14], sound: ['Sound', 12], music: ['Music', 12], vibration: ['Vibration', 12], less_movement: ['Less movement', 18],
   tune: ['Make it yours', 18], button_size: ['Button size', 18], button_strength: ['Button strength', 18], left_handed: ['Left-handed', 18],

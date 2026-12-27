@@ -34,7 +34,7 @@ test('a section gets its blocks, its own words and the usual values', () => {
   const { game, problems } = compile(files(GOOD));
   assert.deepEqual(problems, []);
   assert.deepEqual(game.rooms, [{ name: 'Hall', look: 'Plain', size: 5, doors: ['Cellar', 'Attic'] }, { name: 'Cellar', look: 'Plain', size: 4, doors: [] }]);
-  assert.deepEqual([game.first, game.wasFine, game.music], ['Hall', true, { mood: 'driving', tempo: 124, key: 'd_minor' }]);
+  assert.deepEqual([game.first, game.wasFine, game.music], ['Hall', true, { mood: 'driving', tempo: 124, key: 'd_minor', volume: 1 }]);
 });
 
 test('mistakes name the words of the section and nothing of another', () => {

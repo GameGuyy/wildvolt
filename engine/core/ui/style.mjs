@@ -7,7 +7,7 @@ export const styleFields = (bases) => ({
   base: word(Object.keys(bases), Object.keys(bases)[0]),
   accent: colour(null), second: colour(null), stars: colour(null), panel: colour(null), panel_see: dial(0.2, 1, null),
   letters: word(['narrow', 'wide', 'round', 'thin', 'stencil', 'hand'], null),
-  corners: word(['cut', 'round', 'square', 'pill'], null),
+  text: word(['M', 'L'], null), corners: word(['cut', 'round', 'square', 'pill'], null),
   border: dial(0, 6, null), slant: yesNo(null), icons: word(['line', 'solid'], null),
   motion: word(['snap', 'slide', 'bounce', 'fade', 'none'], null),
   taps: word(['click', 'soft', 'chime', 'metal', 'none'], null),
@@ -22,7 +22,7 @@ export function wholeStyle(given, bases) {
   const { usual, surface } = bases[base];
   const own = Object.fromEntries(Object.entries(given ?? {}).filter(([, value]) => value !== null && value !== undefined));
   // A second colour that the author names is that of the stars too, until those have one of their own.
-  return { ...usual, stars: own.second ?? null, ...own, base, surface };
+  return { text: 'M', ...usual, stars: own.second ?? null, ...own, base, surface };
 }
 
 /** For a page whose section has no styles of its own. */
@@ -74,6 +74,9 @@ const TYPES = {
 /** Where a surface needs another size. */
 const SIZES = { glass: {}, paper: { said: 36, speed: 36, clock: 17.5, count: 96 }, metal: { said: 52, place: 62, speed: 46, clock: 22, count: 124 } };
 const CAPS = { glass: ['title', 'name', 'main'], paper: [], metal: ['title', 'name', 'main', 'small'] };
+
+/** How much larger the texts of a screen are that the style wants large. What is read while playing has sizes of its own. */
+export const largerOn = (screen, style) => (style.text === 'L' && !['', 'playing', 'flash'].includes(screen) ? 1.22 : 1);
 
 /** { px, face, track, caps } of a kind of text, before the size of the screen. `open`: it stands on the game itself. */
 export function typeOf(style, type, open = false) {

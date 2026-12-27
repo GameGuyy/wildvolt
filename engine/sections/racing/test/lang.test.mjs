@@ -43,7 +43,7 @@ test('the small game gets every usual value', () => {
     name: 'Comet', body: 'wedge', paint: '#d8342c', trim: '#15161c', spoiler: 'none', stripe: 'none', height: 'normal',
     speed: 300, pull: 0.5, grip: 0.5, drift: 0.5, nitro: 0.5, stars: 0,
   });
-  assert.deepEqual(small.music, { mood: 'driving', tempo: 124, key: 'd_minor' });
+  assert.deepEqual(small.music, { mood: 'driving', tempo: 124, key: 'd_minor', volume: 1 });
   assert.deepEqual(small.tracks[0].pieces[1], {
     kind: 'turn', length: 282.74, side: 'right', degrees: 180, radius: 90, climb: 0, bank: 0, height: 0, spin: 'none',
     width: 14, boosts: [], scenery: 'none',

@@ -109,8 +109,8 @@ describe('colours', () => {
 
   test('what a game does not say comes from the complete style', () => {
     const bases = { one: { surface: 'glass', usual: { panel: '#111111', border: 0 } }, two: { surface: 'paper', usual: { panel: '#eeeeee', border: 2 } } };
-    assert.deepEqual(wholeStyle(null, bases), { base: 'one', surface: 'glass', stars: null, panel: '#111111', border: 0 });
-    assert.deepEqual(wholeStyle({ base: 'two', border: 5, panel: null }, bases), { base: 'two', surface: 'paper', stars: null, panel: '#eeeeee', border: 5 });
+    assert.deepEqual(wholeStyle(null, bases), { base: 'one', surface: 'glass', text: 'M', stars: null, panel: '#111111', border: 0 });
+    assert.deepEqual(wholeStyle({ base: 'two', border: 5, panel: null }, bases), { base: 'two', surface: 'paper', text: 'M', stars: null, panel: '#eeeeee', border: 5 });
   });
 });
 

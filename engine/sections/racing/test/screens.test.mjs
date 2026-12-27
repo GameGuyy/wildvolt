@@ -236,7 +236,7 @@ test('the screens are drawn fast, and the same each time', () => {
 });
 
 // Bytes of a finished game. Raise this only for something the player gets.
-const MOST = { 'without rewards': 300_000, 'with rewards': 325_000 };
+const MOST = { 'without rewards': 306_000, 'with rewards': 325_000 };
 test('a game is one file and stays light, with any style', () => {
   for (const base of Object.keys(STYLES)) {
     for (const [what, all] of [['without rewards', plain], ['with rewards', files]]) {

@@ -7,7 +7,7 @@ import { Life, openPage } from '../../../core/page/life.js';
 import { Menus } from '../../../core/page/menus.js';
 import { Quality } from '../../../core/page/quality.js';
 import { Sound } from '../../../core/page/sound.js';
-import { SETTINGS, keyOf, openLine, packSettings, sealLine, takeSettings, unpackSettings, whole } from '../../../core/page/store.js';
+import { keyOf, newSettings, openLine, packSettings, sealLine, takeSettings, unpackSettings, whole } from '../../../core/page/store.js';
 import { STEP, createRound, driverOf, isWon, stepRound } from '../rules/sim.mjs';
 import { placeOf } from './shapes.js';
 import { LanternStage } from './stage.js';
@@ -17,9 +17,9 @@ const $ = (id) => document.getElementById(id);
 
 // ---- What this phone keeps: which levels are won ----
 
-const empty = () => ({ opens: 0, won: [], settings: { ...SETTINGS } });
+const empty = (game) => ({ opens: 0, won: [], settings: newSettings(game) });
 function clean(data, game) {
-  const progress = empty();
+  const progress = empty(game);
   if (!data || typeof data !== 'object') return progress;
   progress.opens = whole(data.opens, 1e6);
   progress.won = game.levels.map(({ name }) => keyOf(name)).filter((key) => Array.isArray(data.won) && data.won.includes(key));

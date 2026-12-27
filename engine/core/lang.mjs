@@ -49,6 +49,7 @@ export const MUSIC = {
   mood: word(['driving', 'bright', 'dark', 'dreamy', 'fierce'], 'driving'),
   tempo: number(60, 200, 124),
   key: word(NOTES.flatMap((n) => [`${n}_major`, `${n}_minor`]), 'd_minor'),
+  volume: dial(0, 1, 1),
 };
 
 // ---- Words ----

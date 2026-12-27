@@ -6,7 +6,7 @@ import { dialMiddle, iconOf, inkOf, needleAngle, shapesOf } from '../ui/paint.mj
 import { startScreen } from '../ui/parts.mjs';
 import { heldAs, tuned } from '../ui/tune.mjs';
 import { marks, poly } from '../ui/lines.mjs';
-import { paletteOf, PLAIN } from '../ui/style.mjs';
+import { largerOn, paletteOf, PLAIN } from '../ui/style.mjs';
 import { answer, comeIn } from './motion.js';
 
 const $ = (id) => document.getElementById(id);
@@ -188,7 +188,7 @@ export class Screens {
     const one = this.shown.get(into);
     const about = this.about(one.name);
     const { shade, parts, keep } = one.build(about);
-    const layout = new Layout(this.style, about.unit, measure);
+    const layout = new Layout(this.style, about.unit, measure, largerOn(one.name, this.style));
     one.placed = placeParts(layout, heldAs(parts, this.now), { w: about.w, h: about.h, safe: this.notch(), keep });
     one.middle = null;
     one.about = about;

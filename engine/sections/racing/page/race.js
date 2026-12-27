@@ -2,6 +2,8 @@
 // happens in it into sound, sparks, shaking, slow motion and words.
 
 import { clamp, ease, light } from '../../../core/page/gl.js';
+import { letFall } from '../../../core/page/motion.js';
+import { paperColours } from '../../../core/ui/confetti.mjs';
 import { cloud, groundCar, sparks, trailCar } from './racers.js';
 import { openingSweep } from './chase.js';
 import { LEVELS } from '../../../core/page/quality.js';
@@ -231,6 +233,8 @@ export class Run {
     this.buzz([60, 40, 120]);
     this.slowly(0.6);
     this.hud.last(me.place === 1 ? this.game.words.win : this.game.words.finish);
+    const { confetti } = this.feel();
+    if (me.place === 1 && confetti) letFall(confetti, paperColours(this.hud.screens.p));
     if (!this.trial) this.whenFinished(me.place, me.finishedAt);
   }
 

@@ -11,12 +11,14 @@ const now = repliesOf(section);
 
 test('an old project compiles to the same game, and what is new in it is all as usual', () => {
   const { style, screens, words, controls, feel, ...rest } = now.game;
-  assert.deepEqual(rest, before.game);
+  const { volume, ...music } = rest.music;
+  assert.equal(volume, 1);
+  assert.deepEqual({ ...rest, music }, before.game);
   assert.equal(style.base, 'street');
   assert.ok(Object.values(screens).every(({ places }) => !Object.keys(places).length));
   assert.deepEqual(words, Object.fromEntries(Object.keys({ ...TEXTS, ...WORDS }).map((key) => [key, words[key]])));
   assert.deepEqual(controls, { steer: 'buttons', buttons: 'M', buttons_see: 0.5, left_handed: false });
-  assert.ok(Object.values(feel).every((much) => much === 0.5));
+  assert.ok(Object.entries(feel).every(([key, much]) => much === (key === 'confetti' ? 0 : 0.5)));
 });
 
 test('an old project gets the same replies, word for word', () => {

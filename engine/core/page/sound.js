@@ -14,6 +14,7 @@ export class Sound {
   constructor(game, settings, noises = {}) {
     this.game = game;
     this.settings = settings;
+    this.loud = game.music?.volume || 1; // at 0 it starts turned off, and a player who turns it on hears it as usual
     this.make = { ...NOISES, ...TAPS[game.style?.taps], ...noises };
     this.audio = null;
     this.noises = {}; // name: plain numbers until there is something to play them on
@@ -168,7 +169,7 @@ export class Sound {
     for (const g of [left, right]) to(g.gain, 0.95);
     to(extra.gain, mode === 'fast' ? 0.9 : 0, mode === 'fast' ? 0.05 : 0.4);
     to(muffle.frequency, playing ? 10000 : mode === 'end' ? 3000 : 1500, 0.3);
-    to(this.tunes.gain, !this.settings.music || mode === 'off' ? 0 : playing ? 0.46 : 0.42, 0.2);
+    to(this.tunes.gain, !this.settings.music || mode === 'off' ? 0 : (playing ? 0.46 : 0.42) * this.loud, 0.2);
   }
 
   /** After the player changed a setting. */

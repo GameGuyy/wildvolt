@@ -2,12 +2,12 @@
 // the line that carries them to another phone.
 
 import { STEERS } from '../ui/steers.mjs';
-import { SETTINGS, keyOf, openLine, packSettings, sealLine, takeSettings, unpackSettings, whole } from '../../../core/page/store.js';
+import { keyOf, newSettings, openLine, packSettings, sealLine, takeSettings, unpackSettings, whole } from '../../../core/page/store.js';
 import { cleanPurse, joinPurses, newPurse, noteMiss, noteWin, packPurse, unpackPurse } from '../rules/purse.mjs';
 
 
 export function emptyProgress(game) {
-  const progress = { opens: 0, car: Math.max(0, game.cars.findIndex((car) => car.name === game.startCar)), races: {}, settings: { ...SETTINGS } };
+  const progress = { opens: 0, car: Math.max(0, game.cars.findIndex((car) => car.name === game.startCar)), races: {}, settings: newSettings(game) };
   if (game.rewards) progress.purse = newPurse();
   return progress;
 }

@@ -1,9 +1,10 @@
 // The screens of a racing game, with an example of what a player has, over pictures of its own first race.
 import { clamp } from '../../../core/maths.mjs';
+import { fallingShapes, paperColours } from '../../../core/ui/confetti.mjs';
 import { drawScreen, JUDGED, placeScreen, screenFindings, screenSheet, SIZES } from '../../../core/kit/screens.mjs';
 import { openMiddle } from '../../../core/ui/layout.mjs';
 import { moveCard, noPictureCard, testedCard, testStoppedCard, tuneCard } from '../../../core/ui/cards.mjs';
-import { pauseScreen, settingsScreen, startScreen } from '../../../core/ui/parts.mjs';
+import { col, pauseScreen, settingsScreen, startScreen } from '../../../core/ui/parts.mjs';
 import { written } from '../../../core/ui/texts.mjs';
 import { tuned } from '../../../core/ui/tune.mjs';
 import { Chase } from '../page/chase.js';
@@ -120,10 +121,10 @@ export function judgeScreens(game, find) {
 /** The eye behind a car, where the page's camera settles, also for a phone held upright. */
 function follow({ pos, forward, up, right, speed }, tall, feel) {
   const camera = new Chase();
-  camera.feel = feel;
+  camera.feel = { ...feel, shake: 0 };
   const view = { pos, travel: forward, road: { forward, up, right } };
   camera.jump(view);
-  for (let i = 0; i < 40; i++) camera.follow(view, { speed: clamp(speed / 80, 0, 1), nitro: 0, slide: 0, air: false, sweep: 0, crashed: false }, 0.1, tall, true);
+  for (let i = 0; i < 40; i++) camera.follow(view, { speed: clamp(speed / 80, 0, 1), nitro: 0, slide: 0, air: false, sweep: 0, crashed: false }, 0.1, tall, false);
   return camera;
 }
 
@@ -150,7 +151,21 @@ function behind(game, scene, track, middle, kind, [w, h], fine) {
   return { width: half[0], height: half[1], bytes: scene.picture(...half, camera, [me]) };
 }
 
-/** The six screens for one way to hold the phone, side by side: { png, about, whole }. Less fine with little time, and without any only the first. */
+/** The air that rushes past at speed, as the page has it: `much` 1 is the usual game. */
+function rushing(much, w, h) {
+  const part = (i, by) => (i * by) % 1;
+  return Array.from({ length: Math.round(34 * much) }, (_, i) => {
+    const angle = part(i, 0.618034) * Math.PI * 2;
+    const [from, long] = [0.5 + part(i, 0.37) * 0.45, 0.1 + part(i, 0.73) * 0.16];
+    const at = (far) => [w / 2 + (Math.cos(angle) * far * w) / 1.6, h * 0.45 + (Math.sin(angle) * far * h) / 1.6];
+    return { d: ['M', ...at(from), 'L', ...at(from + long)], stroke: '#ffffff', width: 1.6, alpha: Math.min(0.5, 0.2 * much) };
+  });
+}
+
+/** What only a picture of a moment shows: the word after a win. */
+const momentsOf = (game) => ({ win: (about) => ({ shade: null, parts: [{ name: 'said', place: 'top', make: () => col([countWord(about, game.words.win)], { pad: [about.h * 0.2, 0, 0, 0] }) }] }) });
+
+/** The screens for one way to hold the phone, side by side: { png, about, whole }. Less fine with little time, and without any only the first. */
 function drawScreens(game, size, until) {
   const left = until - Date.now();
   const fine = left > 5000 ? 0.8 : left > 1500 ? 0.4 : 0.25;
@@ -158,19 +173,21 @@ function drawScreens(game, size, until) {
   const scene = new Scene(game, def, track);
   const [w, h] = SIZES[size];
   const pictures = {};
-  const all = placed(game, Object.entries(buildersOf(game, false)), SIZES[size]);
+  const all = placed(game, Object.entries({ ...buildersOf(game, false), ...momentsOf(game) }), SIZES[size]);
+  const { feel } = tuned(game);
   const drawn = [];
   for (const screen of all) {
     if (drawn.length && Date.now() > until) break;
-    const kind = { playing: 'race', pause: 'race', finish: 'end' }[screen.name] ?? 'garage';
+    const kind = { playing: 'race', pause: 'race', finish: 'end', win: 'end' }[screen.name] ?? 'garage';
     const key = kind !== 'garage' ? kind : screen.name === 'settings' ? 'menu' : screen.name;
     pictures[key] ??= behind(game, scene, track, openMiddle(screen.placed.taken, w, h, kind === 'end' ? 0.5 : 0), kind, [w, h], fine);
-    drawn.push({ name: screen.name, ...drawScreen(screen, pictures[key], size === 'wide' ? 0.95 : 0.7) });
+    const between = kind === 'end' ? fallingShapes(feel.confetti, paperColours(screen.about.p), w, h) : kind === 'race' ? rushing(feel.speed_lines, w, h) : [];
+    drawn.push({ name: screen.name, ...drawScreen(screen, pictures[key], size === 'wide' ? 0.95 : 0.7, between) });
   }
   const whole = drawn.length === all.length;
   const names = drawn.map(({ name }) => name);
   const said = names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0];
-  return { png: screenSheet(drawn, size === 'wide' ? 2 : 6), whole, about: `${said} with the phone held ${size === 'wide' ? 'sideways' : 'upright'}, in the game's own letters${whole ? '' : '; no time for more'}` };
+  return { png: screenSheet(drawn, size === 'wide' ? 2 : 8), whole, about: `${said} with the phone held ${size === 'wide' ? 'sideways' : 'upright'}, in the game's own letters${whole ? '' : '; no time for more'}` };
 }
 
 /** The pictures of the screens, as `play` wants them. */

@@ -26,7 +26,7 @@ export class Chase extends Camera {
   follow(view, state, dt, tall, calm) {
     this.time += dt;
     const { speed, nitro, slide, air, sweep, standing, crashed } = state;
-    const { shake, far, quick: follows } = this.feel;
+    const { shake, far, quick: follows, opens = 1 } = this.feel;
     const quick = ease(crashed ? 2 : 9, dt);
     for (let i = 0; i < 3; i++) {
       const to = view.travel[i] - view.road.right[i] * slide * 0.12;
@@ -40,7 +40,7 @@ export class Chase extends Camera {
     const back = (5.1 + speed * 1.25 + this.kick * 1.15 + (air ? 0.9 : standing || tall ? 0.9 : 0)) * far;
     this.back += (back - this.back) * ease(5 * follows, dt);
     const half = tall ? 0.63 : 0.47;
-    const wide = half + speed * speed * (calm ? 0.05 : 0.135) + this.kick * (calm ? 0.03 : 0.15);
+    const wide = half + speed * speed * (calm ? 0.05 : 0.135 * opens) + this.kick * (calm ? 0.03 : 0.15 * opens);
     this.wide += (wide - this.wide) * ease(6, dt);
     // Before the start it stands off to the side, far enough to show the whole car. Upright
     // that is beyond the wall, so it looks over it.

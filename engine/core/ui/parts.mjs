@@ -39,11 +39,12 @@ export const tiltOf = (style, much) => (style.surface === 'paper' ? much : 0);
 // ---- The start ----
 
 /** `ready`: loaded, and waiting for a touch. */
-export function startScreen({ style, words: { touch, getting_ready: getting }, tall, h, unit, arrange = 'poster' }, { title, ready = true }) {
+export function startScreen({ style, words: { touch, getting_ready: getting, made_by: by }, tall, h, unit, arrange = 'poster' }, { title, ready = true }) {
   const long = title.length > 18;
   const name = (more) => say(title, 'title', { tag: 'h1', from: 'game', lines: tall || long ? 4 : 2, tight: true, scale: long ? 0.62 : 1, least: 0.4, ...more });
   const wait = { kind: 'bar', id: 'progress', w: 220, h: 7, value: 0.6, cls: 'load', hide: ready, attr: { role: 'progressbar', 'aria-label': getting, 'aria-valuemin': 0, 'aria-valuemax': 100 } };
   const go = (node) => ({ ...node, hide: !ready });
+  const maker = by ? [{ name: 'by', place: !tall ? 'bottom_right' : arrange === 'poster' ? { under: 'start' } : 'top', make: () => say(by, 'button', { ink: 'bright', align: 'center', w: tall ? 306 : undefined, lines: 2 }) }] : [];
   // A game's file holds only the arrangements that it uses: see onlyUsed in core/fill.mjs.
   const ways = {
     '[start:badge': 0,
@@ -72,7 +73,8 @@ export function startScreen({ style, words: { touch, getting_ready: getting }, t
     },
     ']start:poster': 0,
   };
-  return ways[arrange]();
+  const { shade: dark, parts } = ways[arrange]();
+  return { shade: dark, parts: [...parts, ...maker] };
 }
 
 // ---- Cards ----

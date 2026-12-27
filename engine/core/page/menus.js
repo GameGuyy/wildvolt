@@ -54,7 +54,7 @@ export class Menus {
       unkept: this.words || this.unkept(), rows: Object.entries(switches).map(([key, text]) => ({ key, text, on: settings[key] })),
     }), { name: 'settings', label: texts.settings, back: close, press: {
       close, move: () => this.moveProgress(), test: () => { app.cards.close(); app.testPhone(); },
-      turn: (key) => { settings[key] = !settings[key]; changed(); },
+      turn: (key) => { settings[key] = !settings[key]; if (key === 'music') settings.wanted = settings.music; changed(); },
       tune: () => { app.sound.play('click'); this.tune(); },
     } });
   }
