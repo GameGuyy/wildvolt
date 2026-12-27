@@ -12,7 +12,7 @@ SECTIONS
 
 Not ready yet: COMING.
 
-- Pick the section that fits what the person asked for, then read that section's guide, all of it, and only that one.
+- Pick the section that fits what the person asked for, then read that section's guide, all of it, and only that one. Racing has a second page, `node wildvolt.mjs guide racing looks`, for style, words, buttons and feeling.
 - **If the person wants a kind that is not ready, say so plainly.** Offer a ready one and let them choose. Never make a racing game and call it a shooter, a puzzle or anything else.
 - If the idea is vague, ask at most one question, such as "Where should it take place?" Then decide the rest yourself.
 

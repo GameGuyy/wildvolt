@@ -50,7 +50,9 @@ export async function buildKit({ dist = DIST, list = path('sections/index.mjs') 
   const odd = ready.find((kind) => !/^[a-z][a-z0-9]*$/.test(kind));
   if (odd) throw new Error(`"${odd}" cannot be the name of a section: its folder is named as its kind, one word of small letters and digits, as in game "Name" { kind: racing }.`);
   if (kinds.join() !== ready.join()) throw new Error(`Each section takes its own guide.md in. Sections: ${ready.join(', ')}. Guides: ${kinds.join(', ')}.`);
-  const guides = await Promise.all(kinds.map(async (kind) => ({ name: `wildvolt/guides/${kind}.md`, data: Buffer.from(await text(`sections/${kind}/guide.md`)) })));
+  // A section may have more pages beside its guide: looks.md of racing goes along as guides/racing-looks.md.
+  const pages = Object.keys(metafile.inputs).map((name) => name.match(/sections\/([^/]+)\/(\w+)\.md$/)).filter((found) => found && kinds.includes(found[1])).sort((a, b) => a.index - b.index);
+  const guides = await Promise.all(pages.map(async ([, kind, page]) => ({ name: `wildvolt/guides/${kind}${page === 'guide' ? '' : `-${page}`}.md`, data: Buffer.from(await text(`sections/${kind}/${page}.md`)) })));
   await writeFile(new URL('wildvolt.zip', dist), writeZip([
     { name: 'wildvolt/SKILL.md', data: Buffer.from(await text('core/kit/SKILL.md')) },
     { name: 'wildvolt/wildvolt.mjs', data: program },

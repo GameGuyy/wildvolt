@@ -3,11 +3,13 @@ import { compile } from './rules/lang.mjs';
 import { buildGame } from './page.mjs';
 import { judge } from './kit/checks.mjs';
 import guide from './guide.md';
+import looks from './looks.md';
 import { MOST_MAPS, carSheet, drivingSheet, mapSheet } from './kit/pictures.mjs';
 import { LONGEST, STYLES, middle, playtest, starsFor } from './kit/playtest.mjs';
 import { judgeScreens, screenPictures } from './kit/screens.mjs';
 import { compileAll, makeFinder, mistakesIn } from './kit/source.mjs';
 import { starter } from './kit/starter.mjs';
+import { aboutStyle } from './kit/style.mjs';
 
 const q = (text) => JSON.stringify(text);
 const count = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
@@ -101,8 +103,10 @@ export default {
   kind: 'racing',
   about: '3D arcade racing: cars, ramps, drifts, nitro, shortcuts, knockouts, rivals, stars and a garage',
   guide,
+  pages: { looks },
   words: { name: 'Neon Coast', file: 'tracks.wv', topic: 'ramps', tested: 'The races are done now', part: 'one track' },
   starter,
+  aboutStyle,
   mistakes: mistakesIn,
   compile: compileAll,
   describe: (game) => [

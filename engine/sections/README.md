@@ -38,8 +38,10 @@ The commands know nothing else about a kind.
 | `kind` | Its word, as in `new "Name" --kind racing` and `game "Name" { kind: racing }` |
 | `about` | One line that helps to choose it |
 | `guide` | The text of `guide.md` (`import guide from './guide.md'`) |
+| `pages` | `{ name: text }`: further pages of the guide, read when they are needed. `looks.md` of racing is `guide racing looks`, and `guides/racing-looks.md` in the zip. `{}` when there are none |
 | `words` | Words for replies: `name`, an example title; `file`, an example file; `topic`, an example for `inspect`; `tested`, as in "The races are done now"; `part`, as in "one track" |
-| `starter(title)` | `{ name, text }[]`: a small plain game that works |
+| `starter(title, wish)` | `{ name, text }[]`: a small plain game that works. `wish` is what the person said, which may choose its style |
+| `aboutStyle(wish)` | One line for the reply of `new`: which style that was, and how to change it. `''` for a section without styles |
 | `mistakes({ name, text })` | `{ line, text }[]`: what is wrong inside one file, whatever the others hold |
 | `compile(files)` | `{ game, problems }`: see The language. `game` is null when a problem is an error, and must have a `title` |
 | `describe(game)` | Its parts in a few words |
@@ -62,6 +64,10 @@ A section lists its blocks as `{ type: { key: rule } }`, with the rules `number`
 ready rules for what the core's sky and composer read. `compileWith(files, Reader, language, assemble, how)` reads the files, reports what is
 wrong with every line, and calls `assemble(blocks, reportIn, fine)` to make the game; `namedBlocks`, `onlyBlock`, `named` and `fill` do most of that.
 
+- Every section also has the blocks `words`, `feel` and, when parts are held while playing, `controls`: spread `ownFields(OURS)` into its fields and
+  `ownOf(blocks, OURS, reportIn)` into its game, and put `OWN` among the nameless blocks (`core/ui/words.mjs`). `OURS` is `{ texts, feels, steers }`:
+  every word that a player reads as `key: ['Usual', most letters]`, beside those in `core/ui/texts.mjs`; the words of `feel` that the game obeys; and the ways
+  to steer, the usual one first. The page then takes every word from `game.words`. Longest words are tried on every screen by the tests.
 - More than `key: value` inside a block, such as racing's pieces of road, goes in a class that extends `Reader` (`extras`, `own`, `ownWords`).
 - Every problem has a `scope`: `file` when its file alone shows it, `game` when only the whole game does. With `{ alone: true }` only the
   first kind is reported, which is all that `mistakes` needs.
@@ -116,7 +122,12 @@ life.boot(performance.now());
 - `stage` extends `Stage` (`core/page/stage.js`): `prepare(step)` calls `makeNumbers()` once, makes what every place shares and ends with `check()`; its own way in, such as
   `enter(...)`, makes a place and sets `world` and `ready`; `draw(scene, level)` starts with `begin(...)`.
 - `camera` is a `Camera`, `quality` a `Quality`, `sound` a `Sound`; extend them where the game needs more.
-- `menu` extends `Menus`: `write()` fills the menu, and `ownSettings()` gives rows of its own. Settings, moving progress, pause and the phone test are there.
+- `menu` extends `Menus`: `write()` fills the menu. Settings, the Tune card, moving progress, pause and the phone test are there. `tunes()` says which rows of
+  the Tune card the game obeys, `tuning(on)` is called when it opens and closes, so that the game behind it can show what it changes, and `turned(key)`
+  after each change.
+- `page.screens.now` is what the game's blocks `controls` and `feel` and the person's Tune card come to: `steer`, `accent` and `feel`, all as numbers that are 1 for
+  the usual game. Call `page.screens.tune(progress.settings)` in `settingsChanged`, and multiply what shakes, sparkles or slows down by `now.feel`. The core
+  does it for `page.buzz` and for all parts of a screen with `held`. None of it may reach the rules: a race or level is the same with every setting.
 - To go to a place: `await life.enter(wish, make)`. `wish` is anything that tells places apart. `make` is async and builds the place; it may return
   a function, which runs only when no newer wish has come since. Change what is on the screen there, not in `make`.
 - To start a game: `if (!life.starting()) return;`, get everything ready, `if (life.state.lost) return;`, then `life.started()`. When it is over: `life.ended()`.

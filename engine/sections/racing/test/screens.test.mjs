@@ -69,7 +69,7 @@ test('the complete styles differ in more than colour', () => {
 test('no complete style has a finding, with the sample and with the starter', () => {
   for (const base of Object.keys(STYLES)) {
     const style = { name: 'style.wv', text: `style { base: ${base} }` };
-    for (const all of [withLines(style.text), [...section.starter('A Rather Long Name for a Game'), style]]) {
+    for (const all of [withLines(style.text), [...section.starter('A Rather Long Name for a Game').filter(({ name }) => name !== 'style.wv'), style]]) {
       const { game } = compile(all);
       assert.deepEqual(section.screens(game, all).findings, [], base);
     }

@@ -22,8 +22,8 @@ Where a guide says `node wildvolt.mjs`, use that whole path. The program's own r
 1. **Continuing a game?** If a `.volt.zip` file or a Wildvolt web file is attached, run `open <file>`, then read the guide of its section, then `play`. If the person speaks of an older game and attached nothing, say plainly that a new chat has no memory of files, and ask for the project file (`.volt.zip`) or the web file.
 2. **Choose the section.** Ready: racing. Not ready yet: shooter, puzzle, arcade, horror, sports. If the person wants one of those, say that it is not ready and offer a racing game. Never pass a racing game off as something else.
 3. **Vague idea?** Ask at most one question, then decide the rest yourself.
-4. **Read the section's guide, all of it, and only that one:** [guides/racing.md](guides/racing.md), or `guide racing`.
-5. **Make it:** `new "<name>" --kind racing`, write your own files, add each with `write <file>`.
+4. **Read the section's guide, all of it, and only that one:** [guides/racing.md](guides/racing.md), or `guide racing`. For its style, words, buttons and feeling, and for a table of what people ask for in their own words, there is a second page: [guides/racing-looks.md](guides/racing-looks.md), or `guide racing looks`. Read it as soon as the person wishes for any of these.
+5. **Make it:** `new "<name>" --kind racing --wish "<what the person said>"`, which also chooses a style that fits the words, write your own files, add each with `write <file>`.
 6. **Test it:** `play`. Read every line and open the pictures it names. Fix what it reports and what looks dull. Repeat.
 7. **Hand it over:** `ship`, then give the person both files: the web file, which is the game, and the project file. Say that a new chat needs one of them to change the game later.
 

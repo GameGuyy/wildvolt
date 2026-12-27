@@ -1,0 +1,138 @@
+# Wildvolt racing: looks, words, buttons and feeling
+
+This page is for making a racing game somebody's own: how its screens look, what they say, how it is held and how it feels. Read it when the person asks for any of that, and when you start a game with a wish for a style.
+
+All blocks here may be left out, and every line in them too. Put them into a file of their own, such as `style.wv`. A number that is too high or too low is brought back with a note. The kit keeps texts readable and buttons large enough, and says what it changed.
+
+After a change: `node wildvolt.mjs write style.wv`, then `node wildvolt.mjs play screens`. That draws every screen in a few seconds, held sideways and upright. Open the pictures.
+
+## What people say
+
+Do what is asked, only that, and at once. Say in one short line what you changed. People write short and with mistakes: read what they mean.
+
+| They say | You change |
+|---|---|
+| make it cute, for my kid | `style { base: paper }` |
+| like a old luxury car, clasic | `style { base: chrome }` |
+| cool street racing look | `style { base: street }` |
+| change the colour to pink | `style { accent: #ff5fa8 }` |
+| i want blue and yelow | `style { accent: #2fb4ff, second: #ffd23f }` |
+| boxes are to dark | `style { panel: #f2f4f8 }` |
+| cant see the road behind the boxes | `style { panel_see: 0.6 }` |
+| other font, more round | `style { letters: round }` |
+| no slanted stuff, make it round | `style { slant: no, corners: round }` |
+| less jumpy menus | `style { motion: fade }` |
+| buttons too small | `controls { buttons: L }` |
+| buttons are in the way | `controls { buttons: S, buttons_see: 0.3 }` |
+| i cant see the butons | `controls { buttons_see: 0.9 }` |
+| im left handed | `controls { left_handed: yes }` |
+| steer by tilting the phone | `controls { steer: tilt }` |
+| it shakes to much, i get sick | `feel { shake: 0, speed_lines: 0.2 }` |
+| more action!! more crazy | `feel { shake: 0.8, sparks: 1, speed_lines: 0.9, slow_motion: 0.8 }` |
+| camera is too close | `feel { camera_distance: 0.8 }` |
+| i want to see my car bigger | `feel { camera_distance: 0.2 }` |
+| camera feels lazy | `feel { camera_lag: 0.2 }` |
+| stop the vibrating | `feel { buzz: 0 }` |
+| no slow motion pls | `feel { slow_motion: 0 }` |
+| call nitro turbo | `words { nitro: "Turbo" }` |
+| start button should say vroom | `words { race: "Vroom!" }` |
+| when i win it should say you are the king | `words { win: "You are king" }` |
+| put it in spanish | every word of the list below in a `words` block, such as `words { race: "Correr", settings: "Ajustes" }` |
+| no map | `screen playing { map: off }` |
+| speed at the top | `screen playing { speed: top }` |
+| brake on the left side | `screen playing { buttons: bottom_left, steering: bottom_right }` |
+| show the car big in the garage | `screen menu { arrange: big_car }` |
+| make my car green | `paint` of that car, in `cars.wv` |
+| night race, rain | `time: night, weather: rain` in the `look` of that track |
+| its too hard | `level` of the race 0.15 lower, in `races.wv` |
+| to easy, boring | `level` of the races 0.15 higher, one more of `rivals` |
+| car is slow | `speed` of that car 20 higher, in `cars.wv` |
+
+**When a wish is not clear, do not ask. Take this:**
+
+- "The colour" is `accent`. "The colour of my car" is its `paint`. "Darker" or "brighter" without more is the `look` of the track.
+- "Buttons too small" or "too big" is one size up or down: S, M, L. Already L? Then `buttons_see: 0.8`, and say that this is the largest.
+- "Too hard" or "too easy" is the race last spoken of, or else the first three.
+- "A bit" is 0.15, "more" is 0.3, "much more" is all the way to 0 or 1.
+- "I don't like it" about the looks: another `base`, nothing else.
+- "Like before" is `undo` right after a `write`; later, take the line out again.
+- A wish that no block can do, such as a photo, a voice or a new button: say so in one line, and offer the nearest thing here.
+
+Tell the person too that the game itself has a card for this: Settings, then Make it yours. Button size and strength, left-handed, steering, camera, shaking and the colour change there at once, only on their own phone.
+
+## Style
+
+```wv
+style {
+  base: street, accent: #ff3d7f, second: #ffd23f, panel: #10131f, panel_see: 0.8
+  letters: narrow, corners: cut, border: 0, slant: yes, icons: line, motion: snap, taps: click
+}
+```
+
+| Key | Values |
+|---|---|
+| `base` | street: dark glass, quick. paper: a drawn notebook, cute. chrome: a classic dashboard, luxury |
+| `accent` | the bright colour of the main button, bars and marks. Street without one takes the `glow` of each place |
+| `second` | the colour of stars and prizes |
+| `panel` | the colour of boxes and buttons. The kit chooses the colour of the words on it |
+| `panel_see` | 0.2 to 1: how solid the boxes are |
+| `letters` | narrow, wide, round, thin, stencil, hand |
+| `corners` | cut, round, square, pill |
+| `border` | 0 to 6: the edge of boxes |
+| `slant` | yes or no |
+| `icons` | line, solid |
+| `motion` | how screens come in: snap, slide, bounce, fade, none |
+| `taps` | the sound of buttons: click, soft, chime, metal, none |
+
+Choose a `base` first; it brings everything else to match. Then change one or two lines, rarely more.
+
+## Screens
+
+```wv
+screen playing { map: off, speed: top, lap: under place, buttons: bottom_right L }
+screen menu { arrange: big_car }
+```
+
+- `screen playing` has the parts place, lap, clock, map, speed, nitro_bar, pause, steering and buttons. Each takes a place: top_left, top, top_right, left, right, bottom_left, bottom, bottom_right, or `under`, `over` or `beside` another part. After it, or alone, a size: S, M, L. `off` takes a part away.
+- `arrange`: start has poster, sign, badge; menu has sides, stack, big_car; pause has side, note, band; finish has side, report, podium.
+- `play` says when parts lie on each other or on the car, and names the line.
+
+## Words
+
+```wv
+words { race: "Go!", garage: "My cars", nitro: "Boost", hint_nitro: "Hit {nitro} now!" }
+```
+
+Every word that a player reads can be changed. When one is too long, the game keeps its usual word, and the kit says how many letters fit. `{nitro}` stands for the game's own word, `{nitro:small}` for the same in the middle of a sentence; words with `{n}`, `{all}`, `{time}`, `{place}` or `{car}` need them.
+
+- **Start and pause:** touch, getting_ready, pause, paused, go_on, start_again
+- **Garage:** garage, race, locked, speed, grip, nitro, drift, stars_of, car_before, next_car, race_before, next_race, first_race, car_of, need_star, need_stars, one_lap, laps, sprint, day, dusk, night, rain, dust, snow, best, one_rival, rivals
+- **Racing:** lap, speed_unit, first, second, third, later, go, last_lap, win, finish, perfect, near_miss, crash, knockout, knocked_out, spin, roll, flip, trick, double, triple
+- **Hints:** hint_buttons, hint_drag, hint_tilt, hint_drift, hint_nitro, hint_again, no_tilt
+- **After a race:** again, your_time, you, came, new_best, new_car, no_stars
+- **Settings:** settings, sound, music, vibration, less_movement, done, back, close, tune, button_size, button_strength, left_handed, steering, by_buttons, by_drag, by_tilt, camera_distance, shaking, colour, to_normal, less, more
+- **Moving progress and the phone test:** move_progress, move_how, your_progress, copy, copied, copy_by_hand, paste_here, use_line, wrong_line, moved, not_kept, test_phone, testing, test_stopped, test_leave, test_again, runs_well, runs_badly, send_line, result, no_picture, other_browser
+
+Any language works. Where the letters of a style lack a sign, the phone shows that text in letters of its own, and `play` says so.
+
+## Controls
+
+```wv
+controls { steer: buttons, buttons: M, buttons_see: 0.5, left_handed: no }
+```
+
+- `steer`: buttons, drag (a thumb slides from side to side) or tilt.
+- `buttons`: S, M or L. Large ones get smaller where a phone has no room, and `play` says so.
+- `buttons_see`: 0 is only a hint of the buttons, 1 is solid. Below 0.35 their words are white with a dark edge.
+- `left_handed: yes` changes the sides: drift and nitro left, steering right.
+- What `screen playing` says about steering or buttons counts more than this block.
+
+## Feel
+
+```wv
+feel { shake: 0.5, slow_motion: 0.5, buzz: 0.5, sparks: 0.5, speed_lines: 0.5, camera_distance: 0.5, camera_lag: 0.5 }
+```
+
+Each goes from 0 to 1, and 0.5 is the usual game. `shake`, `slow_motion`, `buzz` (the phone's vibration), `sparks` and `speed_lines` are off at 0 and twice as strong at 1. `camera_distance`: 0 is close, 1 far. `camera_lag`: 0 follows at once, 1 swings wide in bends.
+
+Nothing here changes a race: rivals, times and stars stay as they are. "Less movement" in the settings of a phone wins over all of it.

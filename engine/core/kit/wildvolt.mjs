@@ -214,7 +214,12 @@ const COMMANDS = {
   '': ({ say }) => say(WELCOME),
 
   guide({ args, stream }) {
-    if (args[0]) stream(forHere(sectionFor(args[0]).guide));
+    if (args[0]) {
+      const { kind, guide: main, pages } = sectionFor(args[0]);
+      const page = args[1]?.toLowerCase();
+      if (page && !Object.hasOwn(pages, page)) throw new Error(`The guide of ${kind} has no page ${q(page.slice(0, 40))}. ${Object.keys(pages).length ? `It has: ${Object.keys(pages).join(', ')}.` : 'It is one page.'}`);
+      stream(forHere(page ? pages[page] : main));
+    }
     else stream(forHere(guide).replace('SECTIONS', () => sections.map(({ kind, about }) => `- \`${kind}\`: ${about}. Read \`${SELF} guide ${kind}\`.`).join('\n')).replace('COMING', () => COMING.join(', ')));
   },
 
@@ -231,15 +236,19 @@ const COMMANDS = {
   ...common(() => COMMANDS, { longestWait: 45, version: VERSION }),
 
   new({ args, dir, say }) {
-    const { value: kind, rest } = option(args, '--kind');
+    const { value: wish, rest: others } = option(args, '--wish');
+    const { value: kind, rest } = option(others, '--kind');
     need(rest.length ? rest[0] : undefined, NEW_EXAMPLE);
     if (!kind) throw new Error(`Say which kind of game with --kind, like: ${SELF} ${NEW_EXAMPLE}. Ready now: ${readyKinds.join(', ')}. Not ready yet: ${COMING.join(', ')}.`);
     const section = sectionFor(kind);
     const made = newProject(dir, rest.join(' '), { kit: VERSION, kind: section.kind });
-    const files = section.starter(made.name);
+    const wanted = `${made.name} ${wish ?? ''}`;
+    const files = section.starter(made.name, wanted);
     plainly(`start a project in ${dir}`, () => { for (const { name, text } of files) writeFileSync(join(dir, 'src', name), text); });
     say(`Started ${q(made.name)}, ${aGame(section.kind)}, in ${dir}`);
     say(`It holds a small plain starter in ${files.map(({ name }) => name).join(', ')}, so that "play" works at once. Replace all of it with the person's own game.`);
+    const style = section.aboutStyle(wanted);
+    if (style) say(style);
     say(`Next: write your own file under one of these names in the current folder, not in ${join(dir, 'src')}, then: ${SELF} write <file>`);
   },
 
@@ -338,7 +347,7 @@ const COMMANDS = {
     // A project has one kind. Without one, a word may lead to several guides, so each part says whose it is.
     const own = sectionIn(dir);
     const among = own ? [own] : sections;
-    const parts = among.flatMap(({ kind, guide: text }) => text.split(/^(?=###? )/m).slice(1).map((part) => ({ kind, part })));
+    const parts = among.flatMap(({ kind, guide: text, pages }) => [text, ...Object.values(pages)].flatMap((page) => page.split(/^(?=###? )/m).slice(1)).map((part) => ({ kind, part })));
     const whose = (kind, text) => (among.length > 1 ? `${kind}: ${text}` : text);
     const title = (text) => text.slice(0, text.indexOf('\n')).replace(/^#+ /, '');
     const about = (text) => text.toLowerCase().includes(topic.replace(/s$/, ''));

@@ -14,11 +14,17 @@ import { playtest } from '../kit/playtest.mjs';
 import { piecesOf } from '../kit/road.mjs';
 import { compileAll, makeFinder, mistakesIn } from '../kit/source.mjs';
 import { starter } from '../kit/starter.mjs';
+import { styleFor } from '../kit/style.mjs';
+import { ownFields } from '../../../core/ui/words.mjs';
+import { styleFields } from '../../../core/ui/style.mjs';
+import { SCREENS, STYLES } from '../ui/styles.mjs';
+import { OURS } from '../ui/words.mjs';
 
 const ROOT = fileURLToPath(new URL('../../../', import.meta.url));
 const OFFLINE = new URL('../../../core/test/offline.mjs', import.meta.url).href;
 const lf = (path) => readFileSync(join(ROOT, path), 'utf8').replace(/\r\n/g, '\n');
 const GUIDE = lf('sections/racing/guide.md');
+const LOOKS = lf('sections/racing/looks.md');
 /** No command may come near the limit of a chat app. */
 const SLOWEST = 45_000;
 
@@ -112,8 +118,9 @@ const has = (list, pattern) => assert.ok(list.some((line) => pattern.test(line))
 describe('texts', () => {
   test('the racing guide is short enough and every example in it compiles', () => {
     assert.ok(GUIDE.length < 20_000, `${GUIDE.length}`);
-    const examples = [...GUIDE.matchAll(/```wv\n([\s\S]*?)```/g)].map(([, text]) => text);
-    assert.ok(examples.length >= 5);
+    assert.ok(LOOKS.length < 12_000, `${LOOKS.length}`);
+    const examples = [GUIDE, LOOKS].flatMap((page) => [...page.matchAll(/```wv\n([\s\S]*?)```/g)].map(([, text]) => text));
+    assert.ok(examples.length >= 10);
     for (const text of examples) assert.deepEqual(mistakesIn({ name: 'example.wv', text }), [], text);
   });
 
@@ -132,11 +139,52 @@ describe('texts', () => {
     }
   });
 
+  test('the page of looks names every word that style, screen, words, controls and feel know', () => {
+    for (const { fields } of [{ fields: styleFields(STYLES) }, ...Object.values(ownFields(OURS)).map((one) => ({ fields: one }))]) {
+      for (const [key, rule] of Object.entries(fields)) for (const word of [key, ...(rule.words ?? []).filter((one) => !/^(small|medium|big|large)$/.test(one))]) assert.match(LOOKS, new RegExp(`\\b${word}\\b`), word);
+    }
+    for (const { arrange, parts } of Object.values(SCREENS)) for (const word of [...arrange, ...Object.keys(parts)]) assert.match(LOOKS + GUIDE, new RegExp(`\\b${word}\\b`), word);
+  });
+
+  test('what people say: at least 25 wishes, and each change does something without a complaint', () => {
+    const rows = LOOKS.split('\n').filter((line) => /^\| .* \| .*`.* \|$/.test(line) && !/^\| `/.test(line));
+    assert.ok(rows.length >= 25, `${rows.length}`);
+    const files = asFiles({ ...GAME });
+    const before = JSON.stringify(compileAll(files).game);
+    let blocks = 0;
+    for (const row of rows) {
+      const [, , change] = row.split(' | ').length === 2 ? ['', '', row.split(' | ')[1]] : row.split('|');
+      for (const [, text] of change.matchAll(/`(\w+(?: \w+)? \{[^`]*\})`/g)) {
+        const { game, problems } = compileAll([...files, { name: 'style.wv', text }]);
+        assert.deepEqual(problems, [], row);
+        if (!/base: street/.test(text)) assert.notEqual(JSON.stringify(game), before, row);
+        blocks++;
+      }
+    }
+    assert.ok(blocks >= 25, `${blocks}`);
+  });
+
+  test('a new game starts in a style that fits the words of the person, and says so in one line', async () => {
+    for (const [words, base] of [['A cute game for my kids', 'paper'], ['hand-drawn cars', 'paper'], ['a luxery classic car game', 'chrome'], ['clasic cars', 'chrome'], ['Neon Coast', 'street'], ['fast racing with police', 'street'], ['Skidmark', 'street']]) {
+      assert.equal(styleFor(words).base, base, words);
+      assert.equal(compileAll(starter('T', words)).game.style.base, base);
+    }
+    const cwd = workspace();
+    const { out } = await good(cwd, 'new', 'Berry Dash', '--kind', 'racing', '--wish', 'cute racing for my kid');
+    assert.match(out, /^Its screens have the style paper \(a drawn notebook, cute\), because of "cute"\. For another, write style\.wv with style \{ base: \.\.\. \}: street \(.*\) or chrome \(.*\)\.$/m);
+    assert.match(readFileSync(join(cwd, 'game', 'src', 'style.wv'), 'utf8'), /base: paper/);
+    assert.equal((await good(cwd, 'guide', 'racing', 'looks')).out, LOOKS.replaceAll('node wildvolt.mjs', () => (`node "${KIT}"`)));
+    assert.match((await good(cwd, 'inspect', 'controls')).out, /left_handed: yes/);
+    assert.match((await good(cwd, 'inspect', 'what people say')).out, /buttons too small/);
+  });
+
   test('the zip holds one folder with the skill, the program and the guide', () => {
-    assert.deepEqual([...ZIP.keys()].sort(), ['wildvolt/LICENSE', 'wildvolt/SKILL.md', 'wildvolt/guides/racing.md', 'wildvolt/wildvolt.mjs']);
+    assert.deepEqual([...ZIP.keys()].sort(), ['wildvolt/LICENSE', 'wildvolt/SKILL.md', 'wildvolt/guides/racing-looks.md', 'wildvolt/guides/racing.md', 'wildvolt/wildvolt.mjs']);
     const program = readFileSync(join(ROOT, 'dist', 'wildvolt.mjs'));
     assert.ok(ZIP.get('wildvolt/wildvolt.mjs').equals(program));
     assert.equal(String(ZIP.get('wildvolt/guides/racing.md')), GUIDE);
+    assert.equal(String(ZIP.get('wildvolt/guides/racing-looks.md')), LOOKS);
+    assert.match(String(ZIP.get('wildvolt/SKILL.md')), /guides\/racing-looks\.md/);
     assert.doesNotMatch(String(program), /[A-Z]:[\\/](?!\.\.\.)[\w ]+[\\/]|\/home\/\w|\/Users\/\w/);
   });
 });
@@ -465,6 +513,6 @@ describe('the program', { concurrency: 4 }, () => {
 test('nothing touched the network or the folder of the kit', () => {
   assert.ok(!existsSync(NET), existsSync(NET) ? readFileSync(NET, 'utf8') : '');
   const found = readdirSync(HOME, { recursive: true, withFileTypes: true }).filter((entry) => entry.isFile()).map(({ name }) => name).sort();
-  assert.deepEqual(found, ['LICENSE', 'SKILL.md', 'racing.md', 'wildvolt.mjs']);
+  assert.deepEqual(found, ['LICENSE', 'SKILL.md', 'racing-looks.md', 'racing.md', 'wildvolt.mjs']);
   for (const [name, data] of ZIP) assert.ok(readFileSync(join(HOME, name)).equals(data));
 });

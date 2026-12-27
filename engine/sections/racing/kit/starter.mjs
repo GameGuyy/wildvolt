@@ -1,8 +1,10 @@
 // The small game that `new` starts with. It works, and it is plain on purpose: it is there to be replaced.
 
 import { titleIn } from '../../../core/lang.mjs';
+import { styleFor } from './style.mjs';
 
-export const starter = (title) => [
+/** `wish`: what the person said about the game, for its style. That has a file of its own, so that it stays when the others are replaced. */
+export const starter = (title, wish = title) => [
   { name: 'game.wv', text: `// The game, its music and its looks. Replace everything here with your own.
 game "${titleIn(title, 'My Racing Game')}" { kind: racing, start_car: "Starter Car" }
 
@@ -37,5 +39,8 @@ car "Second Car" {
 ` },
   { name: 'races.wv', text: `race "First Race" { track: "Plain Loop", laps: 2, rivals: 4, level: 0.2 }
 race "Second Race" { track: "Plain Loop", laps: 3, rivals: 5, level: 0.65 }
+` },
+  { name: 'style.wv', text: `// How the screens look: street, paper or chrome. See: guide racing looks
+style { base: ${styleFor(wish).base} }
 ` },
 ];

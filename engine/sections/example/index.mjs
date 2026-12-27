@@ -16,6 +16,8 @@ export default {
   kind: 'example',
   about: 'touch in time to light a swinging lantern',
   guide,
+  pages: {},
+  aboutStyle: () => '',
   words: { name: 'Lantern Pier', file: 'levels.wv', topic: 'levels', tested: 'The levels are played now', part: 'one level' },
   starter,
   mistakes: ({ name, text }) => compile([{ name, text }], { alone: true }).problems.filter(({ level }) => level === 'error'),
