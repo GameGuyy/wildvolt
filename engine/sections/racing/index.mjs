@@ -32,7 +32,8 @@ function tell(game, results) {
   const races = results.races.reduce((sum, { runs }) => sum + runs.length, 0);
   const more = results.races.reduce((sum, { extra = {} }) => sum + Object.values(extra).reduce((all, list) => all + list.length, 0), 0);
   const lines = [
-    `Really raced: ${races} races with the rules and physics of the finished game. ${count(game.races.length, 'race')}, each ${count(results.rounds, 'time')} by 3 test drivers${more ? `, and ${more} more for the tables of coins below` : ''}:`,
+    `Really raced: ${races} races with the rules and physics of the finished game. `
+    + `${count(game.races.length, 'race')}, each ${count(results.rounds, 'time')} by 3 test drivers${more ? `, and ${more} more for the tables of coins below` : ''}:`,
     'careful stands for a good player, average for most people, hurried for a beginner who goes too fast.',
     ...(results.rounds === 1 ? ['This game is so large that each driver drove each race only once: a win or a loss may be luck.'] : []),
   ];

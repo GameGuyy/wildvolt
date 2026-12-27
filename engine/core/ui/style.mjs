@@ -228,7 +228,8 @@ export function paletteOf(style, glow = '#35e0ff') {
     accent, button, seam: contrast(asked ?? accent, panel) < SEEN - 0.1 ? ink : null, onAccent: button.ink, second: style.second, panel, see, padSee: Math.min(1, padSee), ink, quiet, grounds, ruled,
     stops, saidSee: Math.min(1, saidSee),
     dim: readable(blend(ink, panel, 0.3), onQuiet, ink), accentInk: lit && asked && contrast(inAccent, asked) > PALER ? ink : inAccent,
-    gold: named ? (surface === 'paper' ? named : readable(named, [panel], ink, LOST)) : (contrast(GOLD, panel) > 2.4 ? GOLD : '#e09400'), starSeam: named && contrast(named, panel) < SEEN ? ink : null, edge: blend(panel, ink, 0.3), dark: inks[1], light: inks[0],
+    gold: named ? (surface === 'paper' ? named : readable(named, [panel], ink, LOST)) : (contrast(GOLD, panel) > 2.4 ? GOLD : '#e09400'),
+    starSeam: named && contrast(named, panel) < SEEN ? ink : null, edge: blend(panel, ink, 0.3), dark: inks[1], light: inks[0],
     unlit: ['#8a93a0', '#55606e', '#c5ccd4'].find((one) => contrast(one, panel) >= 1.7),
   };
 }
@@ -239,7 +240,8 @@ export function styleNotes(style) {
   const { see, accent, ink } = paletteOf(style);
   if (see > style.panel_see + 0.005) notes.push({ about: 'panel_see', text: `panel_see ${style.panel_see} would leave text on the panels hard to read over a bright game, so ${see} is used.` });
   if (style.accent && accent !== style.accent) {
-    notes.push({ about: 'accent', text: `accent ${style.accent} is the panel colour ${style.panel} over again. The button keeps it inside an edge of ${ink}; bars and marks use ${accent}. Choose an accent or a panel much lighter or darker.` });
+    const same = `accent ${style.accent} is the panel colour ${style.panel} over again.`;
+    notes.push({ about: 'accent', text: `${same} The button keeps it inside an edge of ${ink}; bars and marks use ${accent}. Choose an accent or a panel much lighter or darker.` });
   }
   return notes;
 }

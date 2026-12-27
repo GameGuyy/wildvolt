@@ -74,7 +74,10 @@ function assertSound(race) {
 }
 
 test('the simulation uses no maths that differs between browsers', () => {
-  for (const name of ['../rules/sim', '../rules/handling', '../rules/drivers', '../rules/track', '../rules/rewards', '../rules/watch', '../rules/cast', '../rules/next', '../rules/purse', '../rules/shop', '../rules/plan', '../../../core/maths']) {
+  for (const name of [
+    '../rules/sim', '../rules/handling', '../rules/drivers', '../rules/track', '../rules/rewards', '../rules/watch',
+    '../rules/cast', '../rules/next', '../rules/purse', '../rules/shop', '../rules/plan', '../../../core/maths',
+  ]) {
     const code = readFileSync(new URL(`${name}.mjs`, import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\/|\/\/.*/g, '');
     const used = new Set([...code.matchAll(/Math\.(\w+)/g)].map((m) => m[1]));
     for (const exact of ['abs', 'ceil', 'floor', 'imul', 'max', 'min', 'round', 'sqrt']) used.delete(exact);

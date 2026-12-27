@@ -102,7 +102,9 @@ export function pauseScreen({ style, words, tall, arrange }, { home }) {
       // Three large round or square buttons side by side, with their words under them.
       const large = ([press, text, sign], main) => ({ ...col([{ dir: 'over', skin: main ? 'main' : 'quiet', round: true, w: main ? 104 : 80, h: main ? 104 : 80, kids: [icon(sign, main ? 44 : 32)] }, say(text, 'button', { align: 'center', sure: true })], { align: 'center', gap: 7 }), tag: 'button', press, cls: main ? 'main' : '', touch: true, bare: true });
       return { shade: shade.all(0.66), parts: [
-        { name: 'card', place: 'middle', fixed: true, make: () => col([{ ...head, ink: 'bright', align: 'center' }, row([large(again), large(on, true), large(leave)], { gap: 34, align: 'end' }), tune({ w: 210 })], { align: 'center', gap: 16 }) },
+        { name: 'card', place: 'middle', fixed: true, make: () => col([
+          { ...head, ink: 'bright', align: 'center' }, row([large(again), large(on, true), large(leave)], { gap: 34, align: 'end' }), tune({ w: 210 }),
+        ], { align: 'center', gap: 16 }) },
       ] };
     },
     ']pause:band': 0,

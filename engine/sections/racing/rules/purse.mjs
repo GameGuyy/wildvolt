@@ -152,7 +152,10 @@ export function unpackPurse(text) {
   const [head, ...races] = text.split('_');
   const [coins, bought, paint, round, met, won, wins, beat, goods = '0', flame, smoke] = head.split('.');
   if (!round) return null;
-  const purse = { ...newPurse(), coins: parseInt(coins, 36), steps: Object.fromEntries(LINES.map((line, i) => [line, Number(bought[i])])), paint: `${paint}.${round}`, duel: { met: Number(met), won: Number(won), beat: Number(beat) }, wins: Number(wins), goods: parseInt(goods, 36), flame: Number(flame), smoke: Number(smoke) };
+  const purse = {
+    ...newPurse(), coins: parseInt(coins, 36), steps: Object.fromEntries(LINES.map((line, i) => [line, Number(bought[i])])), paint: `${paint}.${round}`,
+    duel: { met: Number(met), won: Number(won), beat: Number(beat) }, wins: Number(wins), goods: parseInt(goods, 36), flame: Number(flame), smoke: Number(smoke),
+  };
   for (const race of races) {
     const [key, met, stars, best, missed] = race.split('.');
     if (!KEY.test(key) || !best) return null;

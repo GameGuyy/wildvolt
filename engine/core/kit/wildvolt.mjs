@@ -300,7 +300,8 @@ const COMMANDS = {
     const lines = lineCount(file.source);
     say(`OK  ${replaced ? 'replaced' : 'added'} ${q(file.name)}: ${lines} line${lines === 1 ? '' : 's'}.`);
     const lost = replaced ? lostIn(section.blocks(before), section.blocks(readFiles(dir))) : [];
-    if (lost.length) say(`Gone from the game with the old file: ${lost.slice(0, MOST_LOST).join('; ')}${lost.length > MOST_LOST ? `; and ${lost.length - MOST_LOST} more` : ''}. Not meant? "undo", then add your lines to the old file and write all of it.`);
+    const more = lost.length > MOST_LOST ? `; and ${lost.length - MOST_LOST} more` : '';
+    if (lost.length) say(`Gone from the game with the old file: ${lost.slice(0, MOST_LOST).join('; ')}${more}. Not meant? "undo", then add your lines to the old file and write all of it.`);
     together(dir, section, say);
   },
 

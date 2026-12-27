@@ -54,7 +54,8 @@ test('two rivals never have the same name: the line that repeats one is told, al
   const wrong = (text) => compile([...other, { name: 'mine.wv', text }]).problems.filter(({ level }) => level === 'error').map(({ file, line, text: told }) => `${file} ${line} ${told}`);
   assert.deepEqual(wrong(`${VEX}words { rival_2: "Vex" }`), ['mine.wv 2 rival_2 is "Vex", but so is the name of the rival in mine.wv on line 1. Give each rival a name of its own.']);
   assert.match(wrong('words { rival_2: "vEX" }')[0], /^mine\.wv 1 rival_2 is "vEX", but so is the usual name of rival_1/);
-  assert.match(wrong('rival "Bob" { }\nwords {\n  rival_1: "Bob"\n  rival_2: "BOB"\n}').join('\n'), /^mine\.wv 3 rival_1 is "Bob", but so is the name of the rival in mine\.wv on line 1\..*\nmine\.wv 4 rival_2 is "BOB", but so is .* on line 1\./);
+  const bobs = wrong('rival "Bob" { }\nwords {\n  rival_1: "Bob"\n  rival_2: "BOB"\n}').join('\n');
+  assert.match(bobs, /^mine\.wv 3 rival_1 is "Bob", but so is the name of the rival in mine\.wv on line 1\..*\nmine\.wv 4 rival_2 is "BOB", but so is .* on line 1\./);
   assert.match(wrong('words {\n  rival_1: "Bob"\n  rival_2: "BOB"\n}').join('\n'), /^mine\.wv 3 rival_2 is "BOB", but so is rival_1 on line 2\.[^\n]*$/);
   assert.match(wrong('words { rival_1: "Juno Ray" }')[0], /usual name of rival_2/);
   assert.deepEqual(wrong('words { rival_1: "Juno Ray", rival_2: "Vex" }'), []);
@@ -178,7 +179,7 @@ test('names and words in Hindi, Persian and with joined emoji are taken, counted
   const { game, problems } = made(text);
   assert.deepEqual(problems, []);
   assert.deepEqual([game.words.garage, game.words.drift, game.words.nitro], ['می\u200cروم', 'क्\u200dया', family.repeat(3)]);
-  const named = compile([...files.filter(({ name }) => name !== 'game.wv'), { name: 'game.wv', text: files.find(({ name }) => name === 'game.wv').text.replace('"Monsoon Rush"', '"राजा की रफ़्तार ❤\ufe0f\u200d🔥"') }]);
+  const named = compile(files.map((file) => ({ ...file, text: file.text.replace('"Monsoon Rush"', '"राजा की रफ़्तार ❤\ufe0f\u200d🔥"') })));
   assert.equal(named.game.title, 'राजा की रफ़्तार ❤\ufe0f\u200d🔥');
   assert.deepEqual(section.screens(named.game, files).findings, []);
   assert.equal(titleIn('می\u200cروم \u202eabc\u200b', ''), 'می\u200cروم abc');
@@ -199,7 +200,11 @@ test('a speed is in the unit that the game writes beside it, on every screen and
   assert.equal(texts('words { speed_unit: "MPH" }\nstyle { base: chrome }'), Math.round(kmh * 0.621371));
   assert.equal(texts('words { speed_unit: "KMH" }'), kmh);
   // The needle of the dial stands where it stood.
-  const needle = (text) => { const { game } = made(`style { base: chrome }\n${text}`); return placeScreen(game, 'playing', buildersOf(game).playing, [800, 360], '#35e0ff').placed.parts.flatMap(({ node }) => [...walk(node)]).find(([{ id }]) => id === 'needle')[0].value; };
+  const needle = (text) => {
+    const { game } = made(`style { base: chrome }\n${text}`);
+    const { parts } = placeScreen(game, 'playing', buildersOf(game).playing, [800, 360], '#35e0ff').placed;
+    return parts.flatMap(({ node }) => [...walk(node)]).find(([{ id }]) => id === 'needle')[0].value;
+  };
   assert.equal(needle('words { speed_unit: "mph" }'), needle(''));
   const { words } = made('words { speed_unit: "mph" }').game;
   const { now, then } = gainOf(sample, sample.cars[0], { engine: 0, tyres: 0, nitro: 0 }, 'engine');

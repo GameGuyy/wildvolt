@@ -55,7 +55,8 @@ test('the paint of a missed goal is sold once round one is done, and the goal st
   assert.equal(get(progress, id), false);
   assert.equal(earn(progress.purse, game, keys[3], { place: 1, met: true }).goal, 100, 'the goal was not met yet');
 
-  const { game: small } = compile(files.map((file) => ({ ...file, text: file.name === 'races.wv' ? file.text.split('\n').filter((line) => !/^race/.test(line) || /"(First Rain|Salt Shaker)"/.test(line)).join('\n') : file.text.replace(/stars: \d+/g, 'stars: 0') })), { kept: null });
+  const short = (text) => text.split('\n').filter((line) => !/^race/.test(line) || /"(First Rain|Salt Shaker)"/.test(line)).join('\n');
+  const { game: small } = compile(files.map((file) => ({ ...file, text: file.name === 'races.wv' ? short(file.text) : file.text.replace(/stars: \d+/g, 'stars: 0') })), { kept: null });
   const two = small.races.map(({ name }) => keyOf(name));
   const again = saves.emptyProgress(small);
   again.purse.coins = 5000;

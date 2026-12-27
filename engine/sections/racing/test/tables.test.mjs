@@ -37,7 +37,8 @@ for (const [name, files] of [...Object.entries(SIZES), ['the starter', starter('
     assert.match(text, /\+425 coins, then: engine 1/);
     assert.match(text, /Places: careful 1/);
     assert.match(text, /\n {2}A person who makes mistakes[^\n]*:\n {4}1 race 1 "(Comet|Dusk Fox)" 0-0-0, rivals at 9[5-7]%: place \d[^\n]*\n[\s\S]*Round one took \d+ finish[^\n]* It ends with \d+ stars?\./);
-    assert.match(text, /\n {2}The shop, for what never changes a race: 3 nitro flames and 3 tyre smokes at 300 each, the colours of "Vex" at 1500 after 3 wins against that rival, and the paint of a missed goal at 800 after round one\. After both rounds \d+ coins are left to the player who is always second, \d+ to the one who wins everything\.$/);
+    assert.match(text, /\n {2}The shop, for what never changes a race: 3 nitro flames and 3 tyre smokes at 300 each, the colours of "Vex" at 1500 after 3 wins against that rival, and the paint of a missed goal at 800 after round one\./);
+    assert.match(text, / after round one\. After both rounds \d+ coins are left to the player who is always second, \d+ to the one who wins everything\.$/);
     assert.equal(results.people.length, 3);
     assert.ok(text.length < 7800, `${text.length} letters`);
   });

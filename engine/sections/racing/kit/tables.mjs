@@ -31,7 +31,8 @@ function personTable(people) {
   const { finishes, stars, bare, row, stuck } = sumUp(person);
   const others = people.filter((one) => one !== person).map((one) => (sumUp(one).stuck ? 'stuck' : sumUp(one).finishes)).join(' and ');
   return [
-    `  A person who makes mistakes and tries a race again until there is a star${others ? ` (the middle one of ${people.length})` : ''}. Each finish without a star makes the rivals of that race slower, each first place in a row the next ones faster:`,
+    `  A person who makes mistakes and tries a race again until there is a star${others ? ` (the middle one of ${people.length})` : ''}. `
+    + `Each finish without a star makes the rivals of that race slower, each first place in a row the next ones faster:`,
     ...person.rows.map(({ index, car, steps, rivals, place, met, earned, buys, left }, i) => (
       `    ${i + 1} race ${index + 1} ${owned(car, steps)}, rivals at ${rivals}%: place ${place}${met ? ' and the goal' : ''}, +${earned} coins, then: ${buys.join(', ') || 'nothing'}, ${left} left.`)),
     `   ${stuck ? 'Stuck after' : 'Round one took'} ${some(finishes, 'finish')}, ${bare} without a star, never more than ${row} in a row. It ends with ${some(stars, 'star')}.${others ? ` The others: ${others} finishes.` : ''}`,
@@ -43,7 +44,8 @@ function shopLine(game) {
   const { glow, paint, rival, flames, smokes } = game.rewards.shop;
   const left = (player) => walk(game, player).at(-1).left;
   const { name } = game.rivals.find(({ main }) => main);
-  return `  The shop, for what never changes a race: ${some(flames.length, 'nitro flame')} and ${some(smokes.length, 'tyre smoke')} at ${glow} each, the colours of ${JSON.stringify(name)} at ${rival} after ${MOST_BEAT} wins against that rival, `
+  return `  The shop, for what never changes a race: ${some(flames.length, 'nitro flame')} and ${some(smokes.length, 'tyre smoke')} at ${glow} each, `
+    + `the colours of ${JSON.stringify(name)} at ${rival} after ${MOST_BEAT} wins against that rival, `
     + `and the paint of a missed goal at ${paint} after round one. After both rounds ${left('second')} coins are left to the player who is always second, ${left('first')} to the one who wins everything.`;
 }
 

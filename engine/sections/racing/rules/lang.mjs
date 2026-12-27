@@ -328,7 +328,8 @@ function assemble(blocks, reportIn, fine, kept) {
   for (const { block, value } of made.race) {
     const road = made.track.find((track) => track.value.name === value.track);
     if (value.goal === 'shortcuts' && road && !road.block.pieces.some(({ kind }) => kind === 'fork')) {
-      reportIn(block.file, block.lines.goal, `The goal of race ${quote(value.name)} is to take every shortcut, but track ${quote(value.track)} has none. Add a piece such as fork left 200 to it, or write goal: no_walls.`, 'error', scopeOf(road.block, block));
+      const why = `The goal of race ${quote(value.name)} is to take every shortcut, but track ${quote(value.track)} has none.`;
+      reportIn(block.file, block.lines.goal, `${why} Add a piece such as fork left 200 to it, or write goal: no_walls.`, 'error', scopeOf(road.block, block));
     }
     // Under its name or as a colour, it is the same paint.
     const shade = value.paint && (PAINTS[value.paint] || value.paint).toLowerCase();

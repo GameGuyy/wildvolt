@@ -95,7 +95,13 @@ describe('colours', () => {
 
   test('the colour of the stars is the second one that the author names, or their own', () => {
     const bases = { one: { surface: 'glass', usual: { ...STYLE, second: '#2f7fc4', accent: null } } };
-    const of = (given) => { const style = wholeStyle(given, bases); const { gold } = paletteOf(style); const [[{ fill }]] = shapesOf({ kind: 'stars', all: 3, won: 1, box: [0, 0, 60, 20] }, { style, p: paletteOf(style), unit: 1 }).stars; assert.equal(fill, gold); return gold; };
+    const of = (given) => {
+      const style = wholeStyle(given, bases);
+      const { gold } = paletteOf(style);
+      const [[{ fill }]] = shapesOf({ kind: 'stars', all: 3, won: 1, box: [0, 0, 60, 20] }, { style, p: paletteOf(style), unit: 1 }).stars;
+      assert.equal(fill, gold);
+      return gold;
+    };
     assert.deepEqual([of(null), of({ second: '#8a3ffc' }), of({ stars: '#ff5fa8' }), of({ second: '#8a3ffc', stars: '#ff5fa8' })], ['#ffcf33', '#8a3ffc', '#ff5fa8', '#ff5fa8']);
     // One that is lost on the panel has an edge.
     const style = wholeStyle({ stars: '#401060', panel: '#0b0d14' }, bases);

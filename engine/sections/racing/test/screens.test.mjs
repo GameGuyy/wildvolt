@@ -282,6 +282,15 @@ test('the driving buttons keep their corners whatever the author puts there, and
   }
 });
 
+test('where a number has no room beside large buttons, the buttons get smaller', () => {
+  for (const base of Object.keys(STYLES)) {
+    for (const buttons of ['S', 'M', 'L']) {
+      const { game } = compile(withLines(`style { base: ${base} }\ncontrols { buttons: ${buttons} }`));
+      for (const size of [[653, 280], [700, 280], [568, 320]]) assert.deepEqual(placeScreen(game, 'playing', buildersOf(game).playing, size).placed.clashes, [], `${base} ${buttons} ${size}`);
+    }
+  }
+});
+
 test('the buttons after a race stay in their corner for every place', () => {
   const { game } = made('style { base: chrome }');
   for (const size of [[800, 360], [844, 390], [667, 320]]) {

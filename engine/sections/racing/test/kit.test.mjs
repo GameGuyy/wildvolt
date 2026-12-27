@@ -138,14 +138,21 @@ describe('texts', () => {
   });
 
   test('the guide names every word of the language', () => {
-    for (const word of ['wedge', 'coupe', 'muscle', 'rally', 'hyper', 'buggy', 'palms', 'pines', 'towers', 'neon', 'rocks', 'stands', 'cranes', 'arches', 'tunnel', 'bridge', 'fields', 'driving', 'fierce', 'dust', 'fork', 'ramp', 'bank', 'climb', 'spoiler', 'stripe', 'tempo', 'start_car', 'rewards', 'rival', 'few', 'normal', 'many', 'main', 'says', 'says_won', 'says_lost', 'says_again', 'tag', 'help', 'shop', 'flames', 'smokes', ...Object.keys(MOODS), ...GOALS, ...Object.keys(PAINTS)]) {
+    for (const word of [
+      'wedge', 'coupe', 'muscle', 'rally', 'hyper', 'buggy', 'palms', 'pines', 'towers', 'neon', 'rocks', 'stands', 'cranes', 'arches', 'tunnel', 'bridge',
+      'fields', 'driving', 'fierce', 'dust', 'fork', 'ramp', 'bank', 'climb', 'spoiler', 'stripe', 'tempo', 'start_car', 'rewards', 'rival', 'few', 'normal', 'many',
+      'main', 'says', 'says_won', 'says_lost', 'says_again', 'tag', 'help', 'shop', 'flames', 'smokes', ...Object.keys(MOODS), ...GOALS, ...Object.keys(PAINTS),
+    ]) {
       assert.match(GUIDE, new RegExp(`\\b${word}\\b`));
     }
   });
 
   test('the page of looks names every word that style, screen, words, controls and feel know', () => {
     for (const { fields } of [{ fields: styleFields(STYLES) }, ...Object.values(ownFields(OURS)).map((one) => ({ fields: one }))]) {
-      for (const [key, rule] of Object.entries(fields).filter(([one]) => !/^(rival_[2-8]|(proud|sly|calm|friendly)_)/.test(one))) for (const word of [key, ...(rule.words ?? []).filter((one) => !/^(small|medium|big|large)$/.test(one))]) assert.match(LOOKS, new RegExp(`\\b${word}\\b`), word);
+      for (const [key, rule] of Object.entries(fields)) {
+        if (/^(rival_[2-8]|(proud|sly|calm|friendly)_)/.test(key)) continue;
+        for (const word of [key, ...(rule.words ?? []).filter((one) => !/^(small|medium|big|large)$/.test(one))]) assert.match(LOOKS, new RegExp(`\\b${word}\\b`), word);
+      }
     }
     for (const { arrange, parts } of Object.values(SCREENS)) for (const word of [...arrange, ...Object.keys(parts)]) assert.match(LOOKS + GUIDE, new RegExp(`\\b${word}\\b`), word);
   });
@@ -189,7 +196,8 @@ describe('texts', () => {
   test('it starts in a light that fits the words too: dusk when they name none, and the hour or weather before a place', async () => {
     const wishes = {
       'a racing game': 'warm_dusk', 'beach race at sun set': 'warm_dusk', 'nite racing': 'neon_night', 'cute race at night for my kid': 'neon_night',
-      'kids racing in snoww': 'snowy_day', 'ice cream trucks for kids': 'sunny_day', 'mad cars in the dessert': 'hot_desert', 'Sand Storm': 'hot_desert', 'big storm': 'rainy_evening', 'races in the rain': 'rainy_evening', 'summer beech cars': 'sunny_day',
+      'kids racing in snoww': 'snowy_day', 'ice cream trucks for kids': 'sunny_day', 'mad cars in the dessert': 'hot_desert', 'Sand Storm': 'hot_desert',
+      'big storm': 'rainy_evening', 'races in the rain': 'rainy_evening', 'summer beech cars': 'sunny_day',
     };
     for (const [words, name] of Object.entries(wishes)) assert.equal(lightFor(words).name, name, words);
     for (const { name } of LIGHTS) {

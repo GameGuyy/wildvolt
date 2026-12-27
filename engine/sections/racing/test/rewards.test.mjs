@@ -247,7 +247,10 @@ test('a goal is told in at most 28 letters', () => {
     { kind: 'time', size: 195 }, { kind: 'time', size: 58 }, { kind: 'long_drift', size: 1 }, { kind: 'long_drift', size: 24 },
     { kind: 'beat_rival', who: 0, rival: 'Vex' }, { kind: 'beat_rival', who: 0, rival: 'Maximilian of the Hills' },
   ].map((goal) => goalSays(goal, game.words));
-  assert.deepEqual(said, ['Podium, at most 1 hard hit', 'Take every shortcut', 'Take a shortcut once', 'One perfect nitro', '8 perfect nitros', 'Under 3:15', 'Under 0:58', 'One long drift', '24 long drifts', 'Finish ahead of Vex', 'Finish ahead of your rival']);
+  assert.deepEqual(said, [
+    'Podium, at most 1 hard hit', 'Take every shortcut', 'Take a shortcut once', 'One perfect nitro', '8 perfect nitros', 'Under 3:15', 'Under 0:58',
+    'One long drift', '24 long drifts', 'Finish ahead of Vex', 'Finish ahead of your rival',
+  ]);
   for (const text of [...said, ...Object.entries(game.words).filter(([key]) => key.startsWith('goal_')).map(([, text]) => text)]) assert.ok(text.length <= 28, text);
   assert.equal(goalSays({ kind: 'time', size: 60 }, { ...game.words, goal_time: 'In {n}!' }), 'In 1:00!', 'other words');
 });
@@ -284,7 +287,8 @@ test('the goal to beat the main rival, in a race where that one does not start, 
   const { game: other, problems: [told, ...more] } = compile(changed('level: 0.3', 'goal: beat_rival, level: 0.3'));
   const { kind } = other.races[1].goals[0];
   assert.deepEqual([more, told.level], [[], 'warn']);
-  assert.ok(told.text.includes(`: the main rival, "Vex", does not start in it. That one always starts in the first race, in every third race after it and in the last. The kit chose ${kind}. Write goal: ${kind}, or leave the line out.`), told.text);
+  const when = 'That one always starts in the first race, in every third race after it and in the last.';
+  assert.ok(told.text.includes(`: the main rival, "Vex", does not start in it. ${when} The kit chose ${kind}. Write goal: ${kind}, or leave the line out.`), told.text);
 });
 
 test('there is always one main rival, who comes back, and everybody has a name and a mood', () => {

@@ -332,11 +332,13 @@ export function placeParts(layout, given, { w, h, safe = [0, 0, 0, 0], keep = nu
       const smaller = all.filter((part) => part.size !== 'S' && !part.fixed);
       if (!fits && smaller.length && tries < 8) {
         const largest = smaller.sort((a, b) => 'SML'.indexOf(b.size) - 'SML'.indexOf(a.size))[0].size;
-        for (const part of all) if (part.size === largest && !part.fixed) { part.shrunk ??= part.size; part.off ||= large && around.some((one) => one.whole && box[0] < one.box[0] + one.box[2] && box[0] + tw > one.box[0]); part.size = SMALLER[part.size]; }
+        const off = large && around.some((one) => one.whole && box[0] < one.box[0] + one.box[2] && box[0] + tw > one.box[0]);
+        for (const part of all) if (part.size === largest && !part.fixed) { part.shrunk ??= part.size; part.off ||= off; part.size = SMALLER[part.size]; }
         continue;
       }
-      // Two that are held share the width: where the second has no room at all, the first gets smaller too.
-      const beside = held && !fits && done.find((one) => one.held && overlap(box, one.box) && one.held.some(({ size, fixed }) => size !== 'S' && !fixed));
+      // Two that are held share the width: where the second has no room at all, the first gets smaller too. The same for
+      // anything else that has no room even over what must be seen.
+      const beside = !fits && (held || !around.some((one) => one.keep)) && done.find((one) => one.held && overlap(box, one.box) && one.held.some(({ size, fixed }) => size !== 'S' && !fixed));
       if (beside) {
         const less = new Map(beside.held.map(({ name, size }) => [name, SMALLER[size]]));
         return placeParts(layout, given.map((part) => (less.has(part.name) ? { ...part, size: less.get(part.name) } : part)), { w, h, safe, keep });

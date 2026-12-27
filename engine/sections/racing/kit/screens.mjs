@@ -43,13 +43,17 @@ export function buildersOf(game, longest, have = { stars: Math.min(7, game.races
   return {
     start: (about) => startScreen(about, { title: game.title }),
     menu: (about) => menuScreen(about, { ...menuFacts(game, car, race, have), track: roadOf(game, game.races[race]).track }, game.screens.menu.places),
-    playing: (about) => steeredBy(game.controls.steer, playingScreen(about, { place: 2, cars, lap: game.races[0].laps > 1 ? `${words.lap} 1/${game.races[0].laps}` : words.sprint, clock: '0:41.7', speed: Math.round(game.cars[0].speed * 0.94), nitro: 0.62, track, dots, hint: words.hint_drift }, game.screens.playing.places)),
+    playing: (about) => steeredBy(game.controls.steer, playingScreen(about, {
+      place: 2, cars, lap: game.races[0].laps > 1 ? `${words.lap} 1/${game.races[0].laps}` : words.sprint, clock: '0:41.7',
+      speed: Math.round(game.cars[0].speed * 0.94), nitro: 0.62, track, dots, hint: words.hint_drift,
+    }, game.screens.playing.places)),
     pause: (about) => pauseScreen(about, { home: words.garage }),
     finish: (about) => finishScreen(about, longest
       ? { place: 5, seconds: 108.95, stars: 0, race: game.races[race].name, news: [words.new_best], hasNext: true, podium: [...[1, 2, 3].map((place) => ({ place, name: game.cars[car].name })), { place: 5, me: true }] }
       : { place: 1, seconds: 78.95, stars: 3, race: game.races[race].name, news: [words.new_best], hasNext: true, podium: [{ me: true, place: 1 }, { name: rival, place: 2 }, { place: 3, name: game.cars[Math.min(1, game.cars.length - 1)].name }] }),
     settings: (about) => settingsScreen(about, { rows: [
-      { key: 'sound', text: words.sound, on: game.sound.volume > 0 }, { key: 'music', text: words.music, on: game.music.volume > 0 }, { key: 'vibration', text: words.vibration, on: true }, { key: 'calm', text: words.less_movement, on: false },
+      { key: 'sound', text: words.sound, on: game.sound.volume > 0 }, { key: 'music', text: words.music, on: game.music.volume > 0 },
+      { key: 'vibration', text: words.vibration, on: true }, { key: 'calm', text: words.less_movement, on: false },
     ] }),
   };
 }
