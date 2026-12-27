@@ -54,15 +54,15 @@ precision highp int;
 layout(std140) uniform Frame {
   mat4 uView;
   vec4 uEye;     // place, time in seconds
-  vec4 uSun;     // direction, how wet the road is
+  vec4 uSun;     // direction, how wet the ground is
   vec4 uSunCol;  // colour, how much night there is
   vec4 uAmb;     // light from the sky, blur of the road
   vec4 uGnd;     // light from the ground, thickness of the haze
-  vec4 uHaze;    // colour, brightness of street lamps
-  vec4 uHazeSun; // colour towards the sun, distance between lamps
-  vec4 uGlow;    // the look's bright colour, length of the lap
-  vec4 uLine;    // colour of the road paint, snow on the ground
-  vec4 uSky;     // colour overhead, how far bends sway the plants
+  vec4 uHaze;    // colour, brightness of lamps
+  vec4 uHazeSun; // colour towards the sun, another number of the section's own
+  vec4 uGlow;    // the look's bright colour, spare
+  vec4 uLine;    // a colour of the section's own, snow on the ground
+  vec4 uSky;     // colour overhead, spare
 };
 // Colour of the air towards a point, and how much of it there is.
 vec4 hazeAt(vec3 p) {
@@ -73,11 +73,6 @@ vec4 hazeAt(vec3 p) {
   float t = far * uGnd.w;
   return vec4(mix(uHaze.rgb, uHazeSun.rgb, sun * sun), 1. - exp(-t * sqrt(t)));
 }
-// Pools of light under the lamps, by metres along the road.
-float lampAt(float s) {
-  float f = abs(fract(s / uHazeSun.w) - .5) * 2.;
-  return uHaze.w * f * f * (3. - 2. * f);
-}
 // Light to screen: deep shadows, soft highlights.
 vec3 show(vec3 c) {
   c *= .92;
@@ -85,8 +80,9 @@ vec3 show(vec3 c) {
 }
 `;
 
+/** Where each picture of a shader is bound. `uOwnArt` is for a picture of the section's own. */
 export const PICTURE_PLACES = {
-  uRoadArt: 0, uGroundArt: 1, uWalls: 2, uReflect: 3, uSkyArt: 4, uFar: 5, uDetail: 6,
+  uOwnArt: 0, uGroundArt: 1, uWalls: 2, uReflect: 3, uSkyArt: 4, uFar: 5, uDetail: 6,
 };
 
 /** Starts compiling at once; `ready()` waits and reports what went wrong. */

@@ -3,7 +3,7 @@
 
 import { clamp, ease, light } from '../../../core/page/gl.js';
 import { cloud, groundCar, sparks, trailCar } from './racers.js';
-import { openingSweep } from '../../../core/page/camera.js';
+import { openingSweep } from './chase.js';
 import { LEVELS } from '../../../core/page/quality.js';
 import { drive } from '../rules/drivers.mjs';
 import { stepRace } from '../rules/sim.mjs';
@@ -46,7 +46,7 @@ export class Run {
     this.stage.effects.clear();
     this.setDust();
     this.sound.setCar(race.cars[0].car.body);
-    this.sound.setMusic('race');
+    this.sound.setMusic('play');
   }
 
   setDust() {
@@ -153,7 +153,7 @@ export class Run {
     }
     sound.drive(me, false, near, side);
     const fast = !this.ended && (me.burst > 0 || this.last);
-    if (fast !== this.fast) { this.fast = fast; sound.setMusic(fast ? 'fast' : this.ended ? 'end' : 'race'); }
+    if (fast !== this.fast) { this.fast = fast; sound.setMusic(fast ? 'fast' : this.ended ? 'end' : 'play'); }
   }
 
   shake(power) { if (!this.settings.calm) this.camera.jolt(power); }

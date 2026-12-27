@@ -3,6 +3,7 @@
 
 import { FRAME, changing, light, makeMesh, makePicture, send, startPrograms, useTexture } from '../../../core/page/gl.js';
 import { SHAPE_PARTS } from '../../../core/page/shape.js';
+import { LAMPS } from './air.js';
 import { carShape, paintPicture, wheelShape, wheelsOf } from './carshape.js';
 
 const MIRROR = `
@@ -15,7 +16,7 @@ vec3 mirror(vec3 r, float blur) {
   return mix(c, uGnd.rgb * .8 + c * .12, smoothstep(.03, -.22, r.y));
 }`;
 
-const CAR_VERTEX = `${FRAME}
+const CAR_VERTEX = `${FRAME}${LAMPS}
 layout(location=0) in vec3 aAt;
 layout(location=1) in vec4 aNormal;
 layout(location=2) in vec4 aLook;

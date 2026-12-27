@@ -1,9 +1,13 @@
 // Holds the picture: makes it in steps, draws each frame, and makes it again
 // when a phone takes it away.
 
+import { roadAir } from './air.js';
 import * as art from './art.js';
+import { groundPicture, reflectPicture, skyPicture } from '../../../core/page/bake.js';
+import { farPicture } from '../../../core/page/far.js';
+import { finishStack } from '../../../core/page/stack.js';
 import { FRAME_FLOATS, PICTURE_PLACES, hashText, useTexture, viewMatrix } from '../../../core/page/gl.js';
-import { airOf, drawSky, fillFrame, makeSkyShapes, startSkyPrograms } from '../../../core/page/sky.js';
+import { drawSky, fillFrame, makeSkyShapes, startSkyPrograms } from '../../../core/page/sky.js';
 import { drawCars, makeCar, makeWheels, startCarPrograms } from './cars.js';
 import { pipesOf } from './carshape.js';
 import { buildLand, landMesh, placeOf } from './land.js';
@@ -42,7 +46,7 @@ export class Stage {
     await step();
     this.bake = baking();
     this.road = art.roadPicture(gl, this.bake);
-    this.ground = art.groundPicture(gl, this.bake);
+    this.ground = groundPicture(gl, this.bake);
     await step();
     this.garage = [];
     for (let i = 0; i < game.cars.length; i++) {
@@ -90,14 +94,14 @@ export class Stage {
 
   async dress(name, look, place, seed, step) {
     const { gl, game } = this;
-    this.air = airOf(look);
+    this.air = roadAir(look);
     const old = this.look;
     const words = [game.title, ...game.cars.map((car) => car.name), ...game.races.map((race) => race.name)];
     this.look = {
       name, far: place.far,
-      sky: art.skyPicture(gl, this.bake, this.air),
-      reflect: art.reflectPicture(gl, this.bake, this.air, place.far === 'city'),
-      strip: art.farPicture(gl, place.far, seed),
+      sky: skyPicture(gl, this.bake, this.air),
+      reflect: reflectPicture(gl, this.bake, this.air, place.far === 'city'),
+      strip: farPicture(gl, place.far, seed),
       walls: art.wallStack(gl),
     };
     await step();
@@ -106,7 +110,7 @@ export class Stage {
       art.wallLayer(gl, this.look.walls, names[i], words, look.glow);
       if (i % 3 === 2) await step();
     }
-    art.finishStack(gl, this.look.walls);
+    finishStack(gl, this.look.walls);
     if (old) for (const key of ['sky', 'reflect', 'strip', 'walls']) gl.deleteTexture(old[key]);
     this.farTone = place.far === 'city' ? [0.34, 0.36, 0.44] : this.air.ground.map((v) => v * 1.1 + 0.05);
     await step();
@@ -137,7 +141,7 @@ export class Stage {
     gl.depthMask(true);
     gl.depthFunc(gl.LEQUAL);
     gl.clear(gl.DEPTH_BUFFER_BIT | gl.COLOR_BUFFER_BIT);
-    useTexture(gl, PICTURE_PLACES.uRoadArt, this.road);
+    useTexture(gl, PICTURE_PLACES.uOwnArt, this.road);
     useTexture(gl, PICTURE_PLACES.uGroundArt, this.ground);
     useTexture(gl, PICTURE_PLACES.uWalls, look.walls, gl.TEXTURE_2D_ARRAY);
     useTexture(gl, PICTURE_PLACES.uReflect, look.reflect);

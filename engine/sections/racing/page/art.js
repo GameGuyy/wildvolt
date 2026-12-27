@@ -1,106 +1,9 @@
-// Every picture in the game, made on the phone. Smooth ones are drawn once by
-// the graphics chip; ones with words and windows are drawn on small canvases.
+// The pictures of a race: the road, drawn once by the graphics chip, and the
+// walls, buildings and signs, drawn on small canvases.
 
-import { makePicture, random, smoothing, startPrograms } from '../../../core/page/gl.js';
-
-const NOISE = `
-float hash(vec2 p) {
-  vec3 q = fract(vec3(p.xyx) * .1031);
-  q += dot(q, q.yzx + 33.33);
-  return fract((q.x + q.y) * q.z);
-}
-// Smooth noise that repeats every \`size\` steps.
-float noise(vec2 p, vec2 size) {
-  vec2 i = floor(p), f = fract(p);
-  f = f * f * (3. - 2. * f);
-  vec2 a = mod(i, size), b = mod(i + 1., size);
-  return mix(mix(hash(a), hash(vec2(b.x, a.y)), f.x), mix(hash(vec2(a.x, b.y)), hash(b), f.x), f.y);
-}
-float layers(vec2 p, vec2 size) {
-  float sum = 0., k = .5;
-  for (int i = 0; i < 5; i++) { sum += noise(p, size) * k; p = p * 2. + 7.; size *= 2.; k *= .5; }
-  return sum;
-}
-`;
-
-const BAKE_VERTEX = `#version 300 es
-out vec2 vAt;
-void main() {
-  vAt = vec2(gl_VertexID & 1, gl_VertexID >> 1) * 2.;
-  gl_Position = vec4(vAt * 2. - 1., 0., 1.);
-}`;
-
-const BAKE_HEAD = `#version 300 es
-precision highp float;
-in vec2 vAt;
-out vec4 outColor;
-${NOISE}`;
-
-// The sky as a colour for each direction. Light amounts, not screen values.
-const SKY = `
-uniform vec3 uTop, uHorizon, uSunCol, uSunAt;
-uniform vec4 uAir; // clouds, thickness of the air, night, spare
-const float ROUND = 6.2831853;
-vec3 skyAt(vec3 d, float detail) {
-  float up = max(d.y, 0.);
-  float sun = max(dot(d, uSunAt), 0.);
-  float low = exp(-up * mix(5.5, 2.4, uAir.y));
-  vec3 c = mix(uTop, uHorizon, low * .97);
-  // Overhead is deeper than the colour given for the sky.
-  c *= mix(1., .72, up * up);
-  c += uSunCol * (pow(sun, 7.) * .22 * low + pow(sun, 42.) * .30) * mix(1., .35, uAir.z);
-  if (uAir.z > .5) {
-    vec2 q = vec2(atan(d.x, -d.z) / ROUND * 420., asin(up) * 95.);
-    float star = hash(floor(q));
-    vec2 f = fract(q) - .5;
-    c += vec3(.9, .95, 1.) * step(.985, star) * smoothstep(.42, .0, length(f)) * (.25 + 2. * fract(star * 91.)) * smoothstep(.06, .4, up) * detail * (1. - uAir.x);
-  }
-  // The sun or moon itself.
-  float disc = mix(.99962, .99986, uAir.z);
-  c += uSunCol * smoothstep(disc - .00025, disc, sun) * 6. * (1. - uAir.x * .9);
-  // Flat clouds seen from below.
-  vec2 p = d.xz / (up + .13) * .75;
-  float n = layers(p + 20., vec2(4096.));
-  float shape = n + (layers(p * 3.1 + 5., vec2(4096.)) - .48) * .28;
-  float cover = mix(.63, .30, uAir.x);
-  float cloud = smoothstep(cover, cover + .20, shape) * smoothstep(.015, .16, up);
-  float thick = smoothstep(cover + .05, cover + .38, shape);
-  vec3 lit = mix(uHorizon * .75 + uTop * .35, uSunCol, .34 + .5 * pow(sun, 3.)) * mix(1.15, .20, uAir.z);
-  vec3 shade = mix(uTop, uHorizon, .42) * mix(.72, .42, uAir.x) * mix(1., .5, uAir.z);
-  vec3 tone = mix(lit, shade, thick * mix(.75, .95, uAir.x));
-  return mix(c, tone, cloud * mix(.72, .92, uAir.x));
-}`;
-
-const SKY_FRAGMENT = `${BAKE_HEAD}${SKY}
-void main() {
-  // Most of the picture is spent near the horizon.
-  float rise = vAt.y * vAt.y * ROUND * .25;
-  float turn = vAt.x * ROUND;
-  vec3 d = vec3(sin(turn) * cos(rise), sin(rise), -cos(turn) * cos(rise));
-  vec3 c = skyAt(d, 1.);
-  c *= .92; // the same curve as show() in gl.js
-  c = sqrt(clamp(c * (2.51 * c + .03) / (c * (2.43 * c + .59) + .14), 0., 1.));
-  outColor = vec4(c + (hash(gl_FragCoord.xy) - .5) / 160., 1.);
-}`;
-
-// What paint and wet roads mirror: straight up in the middle, the horizon at
-// the edge. A dark line of things stands on the horizon.
-const REFLECT_FRAGMENT = `${BAKE_HEAD}${SKY}
-uniform float uCity;
-void main() {
-  vec2 p = vAt * 2. - 1.;
-  float r = length(p);
-  float up = max((1. - r * r) / (1. + r * r), 0.);
-  vec3 d = normalize(vec3(p * (1. + up), up).xzy);
-  vec3 c = skyAt(d, 0.);
-  float turn = atan(d.x, -d.z) / ROUND;
-  float line = mix(layers(vec2(turn * 14. + 40., 3.), vec2(4096.)) * .30, floor(noise(vec2(turn * 46. + 80., 1.), vec2(4096.)) * 5.) * .075, uCity);
-  float block = smoothstep(line + .02, line - .02, up);
-  vec3 dark = mix(uHorizon, uTop, .5) * .16;
-  dark += uCity * uAir.z * vec3(.8, .6, .35) * step(.72, hash(floor(vec2(turn * 220., up * 46.)))) * .8;
-  c = mix(c, dark, block);
-  outColor = vec4(sqrt(clamp(c * .5, 0., 1.)), 1.);
-}`;
+import { BAKED, BAKE_HEAD, BAKE_VERTEX, bake } from '../../../core/page/bake.js';
+import { random, startPrograms } from '../../../core/page/gl.js';
+import { SIDE, css, fitText, paintLayer, pictureStack } from '../../../core/page/stack.js';
 
 // Across: the whole road. Along: 24 metres.
 // Red: stones. Green: paint. Blue: where water lies. Alpha: stones smeared by speed.
@@ -136,92 +39,18 @@ void main() {
   outColor = vec4(tone * .8, paint, water, smeared * .8);
 }`;
 
-// Red: fine grain. Green: patches. Blue: tufts and stones. Alpha: broad change.
-const GROUND_FRAGMENT = `${BAKE_HEAD}
-void main() {
-  float grain = noise(vAt * 128., vec2(128.)) * .5 + noise(vAt * 256. + 5., vec2(256.)) * .5;
-  float blotch = layers(vAt * 6., vec2(6.));
-  float tuft = pow(noise(vAt * 44. + 3., vec2(44.)), 3.) + pow(noise(vAt * 90. + 1., vec2(90.)), 4.) * .7;
-  float broad = layers(vAt * 3. + 17., vec2(3.));
-  outColor = vec4(grain, smoothstep(.28, .72, blotch), clamp(tuft, 0., 1.), smoothstep(.3, .7, broad));
-}`;
-
-/** Draws a picture with the graphics chip. */
-function bake(gl, made, width, height, options, set = () => {}) {
-  const texture = gl.createTexture();
-  gl.activeTexture(gl.TEXTURE7);
-  gl.bindTexture(gl.TEXTURE_2D, texture);
-  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, width, height, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
-  const frame = gl.createFramebuffer();
-  gl.bindFramebuffer(gl.FRAMEBUFFER, frame);
-  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, texture, 0);
-  gl.viewport(0, 0, width, height);
-  gl.disable(gl.DEPTH_TEST);
-  gl.disable(gl.BLEND);
-  gl.disable(gl.CULL_FACE);
-  gl.bindVertexArray(null);
-  gl.useProgram(made.program);
-  set(made.at);
-  gl.drawArrays(gl.TRIANGLES, 0, 3);
-  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-  gl.deleteFramebuffer(frame);
-  smoothing(gl, gl.TEXTURE_2D, options);
-  return texture;
-}
-
 export function startArtPrograms(gl) {
   return startPrograms(gl, {
-    sky: [BAKE_VERTEX, SKY_FRAGMENT],
-    reflect: [BAKE_VERTEX, REFLECT_FRAGMENT],
+    ...BAKED,
     road: [BAKE_VERTEX, ROAD_FRAGMENT],
-    ground: [BAKE_VERTEX, GROUND_FRAGMENT],
   });
 }
 
 export const roadPicture = (gl, made) => bake(gl, made.road, 512, 1024, { sharp: 4 });
-export const groundPicture = (gl, made) => bake(gl, made.ground, 512, 512, { sharp: 2 });
-
-function setAir(gl, at, air) {
-  gl.uniform3fv(at.uTop, air.top);
-  gl.uniform3fv(at.uHorizon, air.horizon);
-  gl.uniform3fv(at.uSunCol, air.sunColour);
-  gl.uniform3fv(at.uSunAt, air.sunAt);
-  gl.uniform4fv(at.uAir, air.air);
-}
-
-export const skyPicture = (gl, made, air) => bake(gl, made.sky, 1024, 512, { wrap: 'across', mips: false }, (at) => setAir(gl, at, air));
-export const reflectPicture = (gl, made, air, city) => bake(gl, made.reflect, 128, 128, { wrap: 'none' }, (at) => {
-  setAir(gl, at, air);
-  gl.uniform1f(at.uCity, city ? 1 : 0);
-});
-
 // ---- Pictures for walls, buildings and signs: one stack of squares ----
 
-const SIDE = 256;
 export const LAYER = { plain: 0, office: 1, glass: 2, crowd: 3, barrier: 4, neon: 5, board: 6, metal: 7, arrows: 8 };
 const LAYERS = 9;
-const FONT = 'Bahnschrift, "DIN Condensed", "Roboto Condensed", "Arial Narrow", sans-serif';
-
-const css = (r, g, b) => `rgb(${r * 255 | 0},${g * 255 | 0},${b * 255 | 0})`;
-
-function square() {
-  const canvas = document.createElement('canvas');
-  canvas.width = SIDE; canvas.height = SIDE;
-  const g = canvas.getContext('2d', { willReadFrequently: true });
-  g.fillStyle = '#fff';
-  g.fillRect(0, 0, SIDE, SIDE);
-  g.textAlign = 'center';
-  g.textBaseline = 'middle';
-  return g;
-}
-
-function fitText(g, text, x, y, wide, size) {
-  g.font = `italic 900 ${size}px ${FONT}`;
-  // Measured once: measuring is slow on a phone.
-  const px = Math.max(8, Math.floor(size * Math.min(1, wide / (g.measureText(text).width || 1))));
-  g.font = `italic 900 ${px}px ${FONT}`;
-  g.fillText(text, x, y);
-}
 
 /**
  * Each draws colour, and returns how much a place shines by itself.
@@ -375,108 +204,9 @@ const PAINTERS = {
   },
 };
 
-export function wallStack(gl) {
-  const texture = gl.createTexture();
-  gl.activeTexture(gl.TEXTURE7);
-  gl.bindTexture(gl.TEXTURE_2D_ARRAY, texture);
-  gl.texStorage3D(gl.TEXTURE_2D_ARRAY, 9, gl.RGBA8, SIDE, SIDE, LAYERS);
-  return texture;
-}
+export const wallStack = (gl) => pictureStack(gl, LAYERS);
 
 /** Draws one layer into the stack. Call for every name in LAYER. */
 export function wallLayer(gl, texture, name, words, accent) {
-  const g = square();
-  const shines = PAINTERS[name](g, random(LAYER[name] * 977 + 5), words, accent);
-  const from = new Uint32Array(g.getImageData(0, 0, SIDE, SIDE).data.buffer);
-  const bytes = new Uint8Array(from.length * 4);
-  const to = new Uint32Array(bytes.buffer);
-  for (let y = 0; y < SIDE; y++) {
-    const row = (SIDE - 1 - y) * SIDE; // bottom row first, as WebGL reads it
-    for (let x = 0; x < SIDE; x++) to[row + x] = (from[y * SIDE + x] & 0xffffff) | ((shines(x, y) * 255) << 24);
-  }
-  gl.activeTexture(gl.TEXTURE7);
-  gl.bindTexture(gl.TEXTURE_2D_ARRAY, texture);
-  gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, LAYER[name], SIDE, SIDE, 1, gl.RGBA, gl.UNSIGNED_BYTE, bytes);
-}
-
-export function finishStack(gl, texture) {
-  gl.activeTexture(gl.TEXTURE7);
-  gl.bindTexture(gl.TEXTURE_2D_ARRAY, texture);
-  smoothing(gl, gl.TEXTURE_2D_ARRAY, { sharp: 2 });
-}
-
-// ---- Far scenery: two strips that repeat round the horizon ----
-
-const FAR_WIDE = 1024;
-const FAR_HIGH = 128;
-
-function drawCity(g, rnd, near, base) {
-  for (let layer = 0; layer < 2; layer++) {
-    let x = 0;
-    while (x < FAR_WIDE - 8) {
-      const w = Math.min(FAR_WIDE - x, 12 + rnd() * (near ? 34 : 22));
-      const hump = 0.55 + 0.45 * Math.sin((x / FAR_WIDE) * Math.PI * 4 + 1 + near);
-      const h = (near ? 24 : 34) + rnd() ** 2 * (near ? 60 : 82) * hump + (layer ? 0 : 12);
-      const v = 90 + rnd() * 50 + layer * 40 | 0;
-      g.fillStyle = `rgb(${v},0,0)`;
-      g.fillRect(x, base - h, w, h);
-      if (rnd() < 0.25) g.fillRect(x + w / 2 - 1, base - h - 10, 2, 10);
-      if (rnd() < 0.25) { g.beginPath(); g.moveTo(x, base - h); g.lineTo(x + w / 2, base - h - 9); g.lineTo(x + w, base - h); g.fill(); }
-      for (let wy = base - h + 4; wy < base - 3; wy += 5) {
-        for (let wx = x + 2; wx < x + w - 3; wx += 4) {
-          if (rnd() < 0.34) { g.fillStyle = `rgb(${v},${120 + rnd() * 135 | 0},0)`; g.fillRect(wx, wy, 2, 2.6); }
-        }
-      }
-      x += w + (rnd() < 0.3 ? rnd() * 10 : 0);
-    }
-  }
-}
-
-function drawLand(g, rnd, kind, near, base) {
-  const waves = Array.from({ length: 9 }, (_, i) => [i + 1 + (rnd() * 2 | 0), rnd() * 7, 1 / (1 + i * 0.8)]);
-  const round = (x) => (x / FAR_WIDE) * Math.PI * 2; // the strip meets itself
-  const sharp = kind === 'peaks';
-  const ridge = (x) => waves.reduce((y, [f, p, k]) => {
-    const v = Math.sin(round(x) * f + p);
-    return y + (sharp ? 1 - Math.abs(v) * 1.5 : v) * k;
-  }, 0);
-  for (let x = 0; x < FAR_WIDE; x++) {
-    const small = Math.sin(round(x) * 61) * 1.4 + Math.sin(round(x) * 97 + near) * 1.1;
-    const here = ridge(x);
-    let h = 40 + here * (near ? 7 : 13) - near * 12;
-    if (sharp) h = 52 + here * (near ? 13 : 24) - near * 26;
-    if (kind === 'mesas') h = near ? 22 + here * 5 : 30 + Math.round(Math.max(0, Math.min(2, here * 1.1 + 0.6))) * 26;
-    h = Math.max(4, Math.min(FAR_HIGH - 6, h + small));
-    const v = Math.max(70, Math.min(255, 150 + (ridge(x + 3) - ridge(x - 3)) * 90)) | 0;
-    const fill = g.createLinearGradient(0, base - h, 0, base);
-    fill.addColorStop(0, `rgb(${sharp && !near ? 255 : v},0,0)`);
-    if (sharp && !near) fill.addColorStop(0.22 + small * 0.03, `rgb(${v},0,0)`); // snow on top
-    fill.addColorStop(1, `rgb(${v * 0.8 | 0},0,0)`);
-    g.fillStyle = fill;
-    g.fillRect(x, base - h, 1.2, h);
-    if (near && kind !== 'mesas' && x % 4 === 0) { // a line of trees
-      const t = 5 + rnd() * 9;
-      g.fillStyle = 'rgb(84,0,0)';
-      g.beginPath(); g.moveTo(x - 2.6, base - h + 3); g.lineTo(x, base - h - t); g.lineTo(x + 2.6, base - h + 3); g.fill();
-    }
-  }
-}
-
-/**
- * `kind`: city, peaks, hills or mesas. Upper half: farther. Lower half: nearer.
- * Red: how light the surface is. Green: lit windows. Alpha: solid.
- */
-export function farPicture(gl, kind, seed) {
-  const canvas = document.createElement('canvas');
-  canvas.width = FAR_WIDE; canvas.height = FAR_HIGH * 2;
-  const g = canvas.getContext('2d');
-  const rnd = random(seed);
-  for (const near of [0, 1]) {
-    g.save();
-    g.beginPath(); g.rect(0, FAR_HIGH * near + 2, FAR_WIDE, FAR_HIGH - 2); g.clip();
-    if (kind === 'city') drawCity(g, rnd, near, FAR_HIGH * (near + 1));
-    else drawLand(g, rnd, kind, near, FAR_HIGH * (near + 1));
-    g.restore();
-  }
-  return makePicture(gl, canvas, { wrap: 'across', mips: false });
+  paintLayer(gl, texture, LAYER[name], (g) => PAINTERS[name](g, random(LAYER[name] * 977 + 5), words, accent));
 }

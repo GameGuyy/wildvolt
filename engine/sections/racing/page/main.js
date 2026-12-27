@@ -1,10 +1,10 @@
 // Starts the game and moves between the garage, the race and the cards.
 
 import { Stage } from './stage.js';
-import { Camera } from '../../../core/page/camera.js';
+import { Chase } from './chase.js';
 import { Racers, groundCar } from './racers.js';
 import { Quality, runsWell } from '../../../core/page/quality.js';
-import { Sound } from '../../../core/page/sound.js';
+import { RaceSound } from './engines.js';
 import { Input } from './input.js';
 import { Hud } from './hud.js';
 import { Menu } from './menu.js';
@@ -29,10 +29,10 @@ if (!kept && reduced.matches) progress.settings.calm = true;
 progress.opens++;
 
 const stage = new Stage(canvas, game);
-const camera = new Camera();
+const camera = new Chase();
 const racers = new Racers(9);
 const quality = new Quality((navigator.deviceMemory ?? 4) <= 4 && matchMedia('(pointer: coarse)').matches ? 0.7 : 0.9);
-const sound = new Sound(game, progress.settings);
+const sound = new RaceSound(game, progress.settings);
 const input = new Input();
 const hud = new Hud();
 
@@ -270,7 +270,7 @@ function resume() {
   if (state.at !== 'race' || !state.paused) return;
   sound.wake();
   sound.play('click');
-  sound.setMusic('race');
+  sound.setMusic('play');
   fillScreen();
   guard();
   input.clear();

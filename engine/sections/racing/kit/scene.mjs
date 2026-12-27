@@ -1,13 +1,13 @@
 // Pictures of a race as the phone shows it: the same land, scenery, cars and light, drawn in plain JavaScript.
 // Clouds, fine grain, mirrors and most smoke are left out.
 import { LAYER } from '../page/art.js';
-import { Camera } from '../../../core/page/camera.js';
+import { Chase } from '../page/chase.js';
 import { carShape, pipesOf, wheelShape, wheelsOf } from '../page/carshape.js';
 import { clamp, crossInto, hashText, light, mix, normalise, random, soft } from '../../../core/page/gl.js';
 import { buildLand, landMesh, placeOf } from '../page/land.js';
 import { PROPS } from '../page/props.js';
 import { PLACE_FLOATS, placeProps } from '../page/scenery.js';
-import { airOf, LAMP_GAP } from '../../../core/page/sky.js';
+import { LAMP_GAP, roadAir } from '../page/air.js';
 import { BOOST_LENGTH, BOOST_WIDTH, frameAt, newFrame, rampHeight } from '../rules/track.mjs';
 import { CORNER, Raster } from '../../../core/kit/raster.mjs';
 
@@ -72,7 +72,7 @@ function shapeOf(key, make, crease) {
 class Studio {
   constructor(look) {
     this.look = look;
-    this.air = airOf(look);
+    this.air = roadAir(look);
     this.accent = light(look.glow);
     this.ridges = [];
     this.farTone = [0, 0, 0];
@@ -577,7 +577,7 @@ function makeRidges(kind, seed) {
 
 /** The eye behind a car, where the page's camera settles. */
 export function chase({ pos, forward, up, right, speed = 60, burst = 0, air = false }) {
-  const camera = new Camera();
+  const camera = new Chase();
   const view = { pos, travel: forward, road: { forward, up, right } };
   camera.jump(view);
   const state = { speed: clamp(speed / 80, 0, 1), nitro: burst ? 1 : 0, slide: 0, air, sweep: 0, crashed: false };
@@ -591,7 +591,7 @@ const GARAGE = { time: 'day', weather: 'clear', sky: '#5d7fa8', horizon: '#c9d3d
 export function carPicture(width, height, car) {
   const studio = new Studio(GARAGE);
   const view = { pos: [0, 0, 0], baseForward: [0, 0, -1], baseUp: [0, 1, 0] };
-  const camera = new Camera();
+  const camera = new Chase();
   camera.circle(view, 0.75, 7.6, 2.1, 0.27, 10, 0.55);
   const cars = [{ car, pos: view.pos, forward: view.baseForward, up: view.baseUp }];
   const raster = studio.raster(width, height, camera);

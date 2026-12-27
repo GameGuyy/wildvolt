@@ -2,13 +2,14 @@
 
 import { FRAME, light, makeMesh, mix, startPrograms } from './gl.js';
 
-export const LAMP_GAP = 40; // metres between street lamps
-
 const scale = (c, k) => c.map((v) => v * k);
 const blend = (a, b, t) => a.map((v, i) => mix(v, b[i], t));
 const plus = (a, b, k = 1) => a.map((v, i) => v + b[i] * k);
 
-/** Turns the words of a look into amounts of light. */
+/**
+ * Turns the words of a look into amounts of light. A look has time (day, dusk, night), weather (clear, rain, dust, snow),
+ * fog from 0 to 1, and the colours sky, horizon, sun, ground and glow.
+ */
 export function airOf(look) {
   const { time, weather } = look;
   const top = light(look.sky);
@@ -38,24 +39,24 @@ export function airOf(look) {
     wet: weather === 'rain' ? 1 : night && weather === 'clear' ? 0.55 : 0,
     lamps: night ? 1.5 : dusk ? 0.55 : weather === 'rain' ? 0.25 : 0,
     snow: weather === 'snow' ? 1 : 0,
-    glow: light(look.glow), line: light(look.line), road: light(look.road),
+    glow: light(look.glow),
   };
 }
 
 function put(out, at, c, w) { out[at] = c[0]; out[at + 1] = c[1]; out[at + 2] = c[2]; out[at + 3] = w; }
 
-/** Fills the numbers every shader reads. */
-export function fillFrame(out, view, eye, time, air, blur, lampGap = LAMP_GAP) {
+/** Fills the numbers every shader reads. `one`, `two` and `air.line`, a colour, are the section's own: see FRAME. */
+export function fillFrame(out, view, eye, time, air, one = 0, two = 1) {
   out.set(view, 0);
   put(out, 16, eye, time);
   put(out, 20, air.sunAt, air.wet);
   put(out, 24, air.direct, air.night);
-  put(out, 28, air.ambient, blur);
+  put(out, 28, air.ambient, one);
   put(out, 32, air.bounce, air.thick);
   put(out, 36, air.haze, air.lamps);
-  put(out, 40, air.hazeSun, lampGap);
+  put(out, 40, air.hazeSun, two);
   put(out, 44, air.glow, 0);
-  put(out, 48, air.line, air.snow);
+  put(out, 48, air.line ?? air.glow, air.snow);
   put(out, 52, air.top, 0);
 }
 

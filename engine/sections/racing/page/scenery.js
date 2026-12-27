@@ -3,7 +3,7 @@
 import { FRAME, changing, clamp, inSight, makeMesh, random, send, soft, startPrograms } from '../../../core/page/gl.js';
 import { SHAPE_PARTS } from '../../../core/page/shape.js';
 import { PROPS } from './props.js';
-import { LAMP_GAP } from '../../../core/page/sky.js';
+import { LAMP_GAP } from './air.js';
 
 const PROP_VERTEX = `${FRAME}
 layout(location=0) in vec3 aAt;

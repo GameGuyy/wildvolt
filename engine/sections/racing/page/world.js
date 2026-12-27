@@ -4,7 +4,7 @@
 import { FRAME, inSight, makeMesh, startPrograms } from '../../../core/page/gl.js';
 import { SHAPE_PARTS, Shape } from '../../../core/page/shape.js';
 import { RUNS, SHINE, skin } from './props.js';
-import { LAMP_GAP } from '../../../core/page/sky.js';
+import { LAMP_GAP, LAMPS } from './air.js';
 import { BOOST_LENGTH, BOOST_WIDTH, frameAt, newFrame, rampHeight } from '../rules/track.mjs';
 
 const MIRROR_UP = `
@@ -31,15 +31,15 @@ void main() {
   gl_Position = uView * vec4(aAt, 1.);
 }`;
 
-const ROAD_FRAGMENT = `${FRAME}${MIRROR_UP}
-uniform mediump sampler2D uRoadArt;
+const ROAD_FRAGMENT = `${FRAME}${LAMPS}${MIRROR_UP}
+uniform mediump sampler2D uOwnArt;
 uniform mediump vec3 uRoad;
 in vec3 vRoad, vWorld;
 in mediump vec4 vHaze;
 in mediump vec3 vLight, vUp;
 out mediump vec4 outColor;
 void main() {
-  mediump vec4 t = texture(uRoadArt, vec2(vRoad.x / vRoad.z * .5 + .5, vRoad.y / 24.));
+  mediump vec4 t = texture(uOwnArt, vec2(vRoad.x / vRoad.z * .5 + .5, vRoad.y / 24.));
   vec3 v = uEye.xyz - vWorld;
   float far = length(v);
   v /= far;
