@@ -42,6 +42,7 @@ Do what is asked, only that, and at once. Say in one short line what you changed
 | call nitro turbo | `words { nitro: "Turbo" }` |
 | start button should say vroom | `words { race: "Vroom!" }` |
 | when i win it should say you are the king | `words { win: "You are king" }` |
+| when i lose say try again bro | `words { no_stars: "Try again, bro" }` |
 | make it feel more fast | `feel { speed_lines: 1, camera_distance: 0.3, camera_lag: 0.7, shake: 0.7 }` |
 | confeti when i win | `feel { confetti: 1 }` |
 | speed in mph | `words { speed_unit: "mph" }`: the numbers change with it |
