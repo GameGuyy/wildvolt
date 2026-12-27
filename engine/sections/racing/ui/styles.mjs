@@ -23,7 +23,7 @@ export const STYLES = {
   paper: {
     surface: 'paper',
     usual: {
-      accent: '#e2442b', second: '#2f7fc4', panel: '#fbf2dc', panel_see: 1, letters: 'hand', corners: 'round', border: 2.5, slant: false, icons: 'solid', motion: 'bounce', taps: 'soft',
+      accent: '#cf3a21', second: '#2f7fc4', panel: '#fbf2dc', panel_see: 1, letters: 'hand', corners: 'round', border: 2.5, slant: false, icons: 'solid', motion: 'bounce', taps: 'soft',
     },
     screens: {
       start: { arrange: 'sign' }, menu: { arrange: 'stack' }, pause: { arrange: 'note' }, finish: { arrange: 'report' },
@@ -45,7 +45,7 @@ export const STYLES = {
       playing: {
         place: 'top', lap: { beside: 'place' }, clock: { beside: 'lap' }, map: 'top_left', pause: 'top_right',
         speed: { under: 'pause' }, nitro_bar: { under: 'speed' }, steering: 'bottom_left', buttons: 'bottom_right',
-        tall: { place: 'top', clock: { under: 'place' }, lap: { beside: 'place' }, map: 'left' },
+        tall: { place: 'top_left', lap: { beside: 'place' }, clock: { under: 'lap' }, map: { under: 'place' } },
       },
     },
   },

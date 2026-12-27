@@ -107,7 +107,11 @@ export function paletteOf(style, glow = '#35e0ff') {
   const inks = INKS[style.surface];
   const accent = style.accent ?? glow;
   const { panel } = style;
-  const best = (ground, list = inks) => [...list].sort((a, b) => contrast(b, ground) - contrast(a, ground))[0];
+  // The first ink of the material that can be read; if neither can, plain black or white always does.
+  const best = (ground) => {
+    const list = [...inks].sort((a, b) => contrast(b, ground) - contrast(a, ground));
+    return contrast(list[0], ground) >= READABLE ? list[0] : ['#000000', '#ffffff'].sort((a, b) => contrast(b, ground) - contrast(a, ground))[0];
+  };
   const ink = best(panel);
   /** The panel over the brightest and the darkest game. */
   const over = (see) => [blend('#ffffff', panel, see), blend('#000000', panel, see), panel];

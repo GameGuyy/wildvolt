@@ -14,6 +14,8 @@ export const SWIPE = 34;
 /** Text is never made smaller than this. */
 export const SMALLEST = 12;
 export const LINE = 1.2;
+/** A space at which no line is broken. */
+export const TOGETHER = '\u00a0';
 
 /** How large things are on a screen of this size, against a phone of 800 x 360 or 360 x 800. */
 export function unitFor(w, h) {
@@ -32,8 +34,9 @@ export class Layout {
     this.measure = measure;
   }
 
-  widthOf(node, text, px) {
+  widthOf(node, given, px) {
     const { face, track } = node.look;
+    const text = given.replaceAll(TOGETHER, ' ');
     return (this.measure(face, text) + track * [...text].length) * px;
   }
 
@@ -72,6 +75,7 @@ export class Layout {
       node.said = lines === 1 ? [now] : this.breakUp(node, now, room, node.px);
       while (node.said.length < high) node.said.push('');
     }
+    node.said = node.said.map((line) => line.replaceAll(TOGETHER, ' ').replace(/ ·$/, ''));
     const wide = Math.max(0, ...(node.sample !== undefined ? [text] : node.said).map((line) => this.widthOf(node, line, node.px)));
     node.high = Math.round(node.px * (node.tight ? 0.92 : LINE));
     return [node.w ? node.w * this.unit : Math.min(room, Math.ceil(wide)), node.high * node.said.length];

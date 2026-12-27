@@ -41,6 +41,7 @@ button:disabled { cursor: default; }
 
 /* What lies under a card. */
 [inert] > .part, [inert] > .zone { opacity: .18; }
+[inert] > .hint { visibility: hidden; }
 
 /* ---- What a button does under a finger, in each kind of motion ---- */
 .press svg, .press .text { transition: transform .08s, filter .08s; }

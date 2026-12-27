@@ -48,7 +48,7 @@ export function menuScreen(ctx, facts, places = {}) {
   ], { gap: 6 });
   const { need } = facts;
   const carNote = (more) => say(facts.carNote, 'small', { id: 'carNote', align: 'center', least: 0.8, lines: 2, ink: need ? 'goldInk' : 'dim', ...more });
-  const raceNote = (more) => say(`${facts.where} · ${facts.raceNote}`, 'small', { id: 'raceNote', align: 'center', lines: 2, least: 0.9, ink: 'dim', ...more });
+  const raceNote = (more) => say([facts.where, ...facts.raceNote.split(' · ')].map((text) => text.replaceAll(' ', '\u00a0')).join(' · '), 'small', { id: 'raceNote', align: 'center', lines: 2, least: 0.9, ink: 'dim', ...more });
   const map = (w, h) => ({ kind: 'drawing', id: 'shape', w, h, shapes: (bw, bh) => (facts.track ? outline(facts.track, bw, bh, { ink: p.ink, under: surface === 'glass' ? '#06080e' : blend(p.panel, p.ink, 0.25), mark: surface === 'glass' ? p.gold : p.accent, wide: 3 * ctx.unit }).shapes : []) });
   const won = (size) => stars(facts.won, 3, size, { id: 'raceStars' });
   const best = (more) => say(facts.best, 'note', { id: 'raceBest', ...more });
@@ -80,7 +80,7 @@ export function menuScreen(ctx, facts, places = {}) {
     const gauge = ([name, value]) => col([{ kind: 'dial', value, w: tall ? 72 : 66, h: tall ? 72 : 66, face: true }, say(name, 'small', { align: 'center', ink: 'bright', sure: true, least: 0.9 })], { align: 'center', gap: 3 });
     const side = (press, name, label) => iconButton(press, name, label, { id: press, size: 58, skin: 'icon' });
     const raceBox = () => col([chooser('race', facts.race, raceNote()), row([map(74, 42), won(20), best()], { gap: 12, justify: 'center' })], { skin: 'panel', w: tall ? 326 : 350, gap: 2, pad: [9, 16, 9, 16] });
-    return { shade: { way: 'down', stops: [[0, 0.5], [0.3, 0.02], [0.6, 0.02], [1, 0.55]] }, parts: placedAs([
+    return { shade: { way: 'down', stops: [[0, 0.62], [tall ? 0.2 : 0.3, tall ? 0.42 : 0.04], [tall ? 0.34 : 0.6, 0.02], [0.6, 0.02], [1, 0.55]] }, parts: placedAs([
       { name: 'stars', place: 'top_left', make: () => ({ ...total('tag'), h: 46 }) }, settings,
       { name: 'name', place: 'top', make: () => say(facts.title, 'note', { id: 'name', tag: 'h2', w: tall ? 150 : 300, lines: tall ? 2 : 1, align: 'center', ink: 'bright', least: 0.8 }) },
       { name: 'car', place: { under: 'name' }, wide: true, make: () => col([
@@ -218,7 +218,7 @@ export function finishScreen(ctx, end) {
     ], { gap: 7, align: 'center' });
     return { shade: shade.all(0.55), parts: [
       { name: 'card', place: 'top', make: head },
-      { name: 'podium', place: tall ? 'middle' : { under: 'card' }, gap: 10, make: () => row([step(1), step(0), step(2)], { gap: 4, align: 'end' }) },
+      { name: 'podium', place: tall ? { over: 'do' } : { under: 'card' }, gap: 10, make: () => row([step(1), step(0), step(2)], { gap: 4, align: 'end' }) },
       { name: 'do', place: 'bottom', make: () => (tall ? col([next({ h: 56 }), pair(...others)], { gap: 10, w: 320 }) : row([others[0], next({ h: 54, w: 210 }), others[1]].map((one, i) => ({ ...one, w: i === 1 ? 210 : 130 })), { gap: 12 })) },
     ] };
   }

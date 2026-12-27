@@ -109,7 +109,7 @@ const GLASS = {
     const mark = (x) => poly([[x, h / 2 - a], [x + b, h / 2 - a], [x + b + a, h / 2], [x + b, h / 2 + a], [x, h / 2 + a], [x + a, h / 2]]);
     return [
       { d, fill: down(h, [0, blend(p.accent, '#ffffff', 0.18)], [1, blend(p.accent, p.dark, 0.08)]) },
-      ...(round || w < 150 * u ? [] : [0, 1, 2].map((i) => ({ d: mark(w - (24 + 21 * i) * u - a), fill: p.onAccent, alpha: 0.34 - i * 0.11 }))),
+      ...(round || w < 195 * u ? [] : [0, 1, 2].map((i) => ({ d: mark(w - (24 + 21 * i) * u - a), fill: p.onAccent, alpha: 0.34 - i * 0.11 }))),
     ];
   },
   quiet: (w, h, { p, u, style, round }) => [{ d: shapeOf(style, w, h, { u, round }), fill: p.quiet, alpha: 0.94 }],
