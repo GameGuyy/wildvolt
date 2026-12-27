@@ -7,10 +7,20 @@ const LIMITS = { files: 40, fileBytes: 200_000, name: 40, problems: 40, problem:
 // ---- Rules for a value. `usual` is the value when the line is left out; without one the line is needed. ----
 
 export const number = (min, max, usual, whole = false) => ({ type: 'number', min, max, usual, whole });
+/** A number that is brought within its limits, with a note, where `number` refuses it. For what only looks or feels different. */
+export const dial = (min, max, usual) => ({ type: 'number', min, max, usual, soft: true });
 export const word = (words, usual) => ({ type: 'word', words, usual });
 export const colour = (usual, orNone = false) => ({ type: 'colour', usual, orNone });
 export const name = (what, usual) => ({ type: 'name', what, usual });
 export const yesNo = (usual) => ({ type: 'yesno', usual });
+/**
+ * Where a part of a screen stands, and how large: `top_right M`, `under speed`, `off`. Gives { place, size }, where the
+ * place may be { under: 'speed' }. `parts` are the names it may stand beside; `stays` says why it cannot be off.
+ */
+export const place = (parts, stays = '') => ({ type: 'place', parts, stays, usual: null });
+export const PLACES = ['top_left', 'top', 'top_right', 'left', 'middle', 'right', 'bottom_left', 'bottom', 'bottom_right'];
+const BESIDE = ['under', 'over', 'beside'];
+const SIZES = ['S', 'M', 'L'];
 
 const NOTES = ['c', 'd', 'e', 'f', 'g', 'a', 'b'].flatMap((n) => [n, `${n}_flat`, `${n}_sharp`]);
 
@@ -188,7 +198,8 @@ export class Reader {
       this.checkName(block.name, line);
     }
     this.skipLines();
-    this.body(block, this.language.fields[type], `${type}${block.name ? ` ${quote(block.name)}` : ''}`);
+    const fields = this.language.fields[type];
+    this.body(block, typeof fields === 'function' ? fields(block, this) : fields, `${type}${block.name ? ` ${quote(block.name)}` : ''}`);
     return block;
   }
 
@@ -256,6 +267,11 @@ export class Reader {
     };
     if (rule.type === 'number') {
       if (token.type !== 'number') return wrong(`${key} must be a number from ${rule.min} to ${rule.max}, not ${shown(token)}.`);
+      if (rule.soft && (token.value < rule.min || token.value > rule.max)) {
+        const near = Math.min(rule.max, Math.max(rule.min, token.value));
+        this.report(token.line, `${key} goes from ${rule.min} to ${rule.max}, so ${token.value} is taken as ${near}.`, 'note');
+        return near;
+      }
       if (token.value < rule.min || token.value > rule.max) return wrong(`${key} is ${token.value} but must be from ${rule.min} to ${rule.max}.`);
       if (rule.whole && !Number.isInteger(token.value)) return wrong(`${key} must be a whole number, not ${token.value}.`);
       return token.value;
@@ -269,12 +285,35 @@ export class Reader {
       if (token.type !== 'string' && token.type !== 'word') return wrong(`${key} must be the name of a ${rule.what}, not ${shown(token)}.`);
       return token.value.trim();
     }
+    if (rule.type === 'place') return this.place(rule, key, token, wrong);
     const words = rule.type === 'yesno' ? ['yes', 'no'] : rule.words;
     if (token.type !== 'word' || !words.includes(token.value)) {
       const text = token.type === 'word' || token.type === 'string' ? token.value : '';
       return wrong(`${key} cannot be ${shown(token)}. ${suggest(text, words)}`);
     }
     return rule.type === 'yesno' ? token.value === 'yes' : token.value;
+  }
+
+  /** The rest of a place, after its first word. */
+  place({ parts, stays }, key, first, wrong) {
+    const said = String(first.value);
+    const size = () => (this.now.type === 'word' && this.now.line === first.line && !isMark(this.after, ':') ? this.take() : null);
+    let where = said;
+    if (said === 'off') {
+      if (!stays) return { place: 'off', size: null };
+      this.report(first.line, `${key} cannot be off: ${stays}. It stays where it was. It can be moved or made smaller.`, 'note');
+      return null;
+    }
+    if (BESIDE.includes(said)) {
+      const others = parts.filter((name) => name !== key);
+      const other = size();
+      if (!other || !others.includes(other.value)) return wrong(`Say what ${key} is ${said}, as in ${key}: ${said} ${others[0]}. ${suggest(String(other?.value ?? ''), others)}`);
+      where = { [said]: other.value };
+    } else if (SIZES.includes(said.toUpperCase()) && said.length === 1) return { place: null, size: said.toUpperCase() };
+    else if (!PLACES.includes(said)) return wrong(`${key} cannot be ${shown(first)}. ${suggest(said, [...PLACES, ...BESIDE, 'off'])}`);
+    const large = size();
+    if (large && !SIZES.includes(String(large.value).toUpperCase())) return wrong(`The size of ${key} is S, M or L, not ${shown(large)}.`);
+    return { place: where, size: large ? large.value.toUpperCase() : null };
   }
 }
 
@@ -373,7 +412,7 @@ export function readBlocks(given, Own, language, report = () => {}, full = () =>
       continue;
     }
     if (full()) break;
-    const here = (line, message) => report(file, line, message);
+    const here = (line, message, level) => report(file, line, message, level);
     const tokens = tokenise(text.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n'), here);
     for (const block of new Own(tokens, here, language).blocks()) blocks.push({ ...block, file });
   }
@@ -382,7 +421,7 @@ export function readBlocks(given, Own, language, report = () => {}, full = () =>
 
 /**
  * Turns the game's files into { game, problems }: one Game, or null with the mistakes that stop it. A problem is
- * { file, line, level: 'error' | 'warn', text, scope } and what a section adds. `scope` is 'file' for what is wrong in
+ * { file, line, level: 'error' | 'warn' | 'note', text, scope } and what a section adds. `scope` is 'file' for what is wrong in
  * one file by itself, whatever the others hold, and 'game' for what only shows when they are together.
  * `assemble(blocks, reportIn, fine)` makes the game; `fine()` says whether there is no mistake so far.
  * With `alone` the files are looked at before the others are written: only problems of scope 'file' count.
