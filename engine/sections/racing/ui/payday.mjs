@@ -75,7 +75,8 @@ export function payScreen(ctx, end, places, { place, won, times, steps }) {
   const told = () => (news ? say(news, 'note', { id: 'told', cls: 'news', align: 'center', lines: 2, ink: end.stars || pay.told ? 'accentInk' : 'dim' }) : null);
   const lead = (more) => button(main.press, [col([say(main.text, main.text.length > 25 ? 'body' : 'main', { least: 0.5, lines: main.text.length > 25 ? 2 : 1, most: align === 'start' ? 204 : undefined }), main.why ? tiny(main.why, { id: 'why' }) : null], { gap: 1, align })], { skin: 'main', h: style.surface === 'paper' ? 68 : 62, justify: align, ...more });
   const others = pay.others.map(([press, text]) => button(press, text));
-  const purse = { name: 'coins', place: ctx.arrange === 'side' && !tall ? 'top_left' : 'top_right', make: () => purseOf(ctx, pay.coins, { h: 40 }) };
+  const full = still ? pay.coins : rows.reduce((sum, [, n]) => sum + n, pay.coins);
+  const purse = { name: 'coins', place: ctx.arrange === 'side' && !tall ? 'top_left' : 'top_right', make: () => purseOf(ctx, pay.coins, { h: 40 }, full) };
   const alone = (where, pad = 9) => ({ name: 'rival', place: where, make: () => { const node = inside('rival'); return node && { ...col([node], { skin: 'panel', w: 262, pad: [pad, 12] }), tilt: tiltOf(style, 1) }; } });
   const parts = (dark, list) => ({ shade: dark, parts: placedAs([purse, ...list.filter(({ name }) => name !== 'rival' || !places.rival?.place), ...apart()], places) });
 

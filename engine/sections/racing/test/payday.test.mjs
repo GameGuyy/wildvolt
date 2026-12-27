@@ -72,6 +72,19 @@ test('the finish shows place, stars, goal, what each thing paid, the coins and t
   }
 });
 
+test('the purse has room for all the coins from the start, so that its tag does not grow while they are counted', () => {
+  for (const base of Object.keys(STYLES)) for (const size of SIZES) {
+    const game = made(base);
+    const wide = (end) => finish(game, end, size).placed.parts.find(({ name }) => name === 'coins').box[2];
+    const end = ended(game, { coins: 0 });
+    const all = end.pay.rows.reduce((sum, [, n]) => sum + n, 0);
+    assert.ok(all >= 100);
+    const before = wide(end);
+    Object.assign(end.pay, { still: true, coins: all });
+    assert.equal(before, wide(end), `${base} ${size}`);
+  }
+});
+
 test('it builds up in order: place, stars, goal, each pay, and the buttons after three seconds at most', () => {
   for (const base of Object.keys(STYLES)) {
     const game = made(base);

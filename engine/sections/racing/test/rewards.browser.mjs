@@ -4,9 +4,9 @@ import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import { compile } from '../rules/lang.mjs';
 import { STYLES } from '../ui/styles.mjs';
-import { at, driver, files, layout, open, race, skip, toGo } from './browser-tools.mjs';
+import { LAND, TALL, at, driver, files, layout, open, race, skip, toGo } from './browser-tools.mjs';
 
-const text = (page, id) => page.evaluate((one) => document.getElementById(one)?.textContent ?? null, id);
+const text = (page, id) => page.evaluate((one) => window.seen(one)?.textContent ?? null, id);
 const purse = (page) => page.evaluate(() => window.wvr.hooks.progress.purse);
 /** Gives a player something, as if it had been won. `change` gets the progress. The garage shows it when it is written next. */
 const have = (page, change) => page.evaluate((code) => { new Function('progress', code)(window.wvr.hooks.progress); }, change);
@@ -21,7 +21,7 @@ describe('rewards', { concurrency: 4 }, () => {
     assert.equal(await text(page, 'coinCount'), '300');
     await page.tap('#step-engine');
     assert.equal((await purse(page)).steps.engine, 1);
-    await page.waitForFunction(() => document.getElementById('coinCount').textContent === '50');
+    await page.waitForFunction(() => window.seen('coinCount')?.textContent === '50');
     await page.waitForFunction(() => Number(document.getElementById('felt0').textContent) > 290);
     assert.match(await text(page, 'felt'), /Top speed/);
     assert.match(await text(page, 'step-engine'), /Engine 2/);
@@ -75,7 +75,9 @@ describe('rewards', { concurrency: 4 }, () => {
     const { coins, goals, duel } = await purse(page);
     assert.ok(coins >= 250 && duel.met === 1, `${coins} ${JSON.stringify(goals)}`);
     assert.equal(await text(page, 'coinCount'), '0');
-    await page.waitForFunction((all) => document.getElementById('coinCount').textContent === String(all), coins, { timeout: 5000 });
+    // Line after line: the purse on the screen stands at a number between nothing and all on the way.
+    await page.waitForFunction((all) => { const n = Number(window.seen('coinCount')?.textContent); return n > 0 && n < all; }, coins, { timeout: 5000 });
+    await page.waitForFunction((all) => window.seen('coinCount')?.textContent === String(all), coins, { timeout: 5000 });
     const main = await page.waitForFunction(() => { const el = document.querySelector('#cards .main'); return el && getComputedStyle(el.closest('.late') ?? el).pointerEvents !== 'none' && el.dataset.press; });
     assert.ok(Date.now() - began < 4500, `${Date.now() - began} ms`);
     assert.equal(await main.jsonValue(), 'step:engine');
@@ -84,8 +86,26 @@ describe('rewards', { concurrency: 4 }, () => {
     await page.tap('#cards .main');
     assert.equal((await purse(page)).steps.engine, 1);
     assert.match(await text(page, 'told'), /Engine 1: 4 km\/h faster/);
-    await page.waitForFunction((left) => document.getElementById('coinCount').textContent === String(left), coins - 250);
+    await page.waitForFunction((left) => window.seen('coinCount')?.textContent === String(left), coins - 250);
     assert.notEqual(await page.evaluate(() => document.querySelector('#cards .main').dataset.press), 'step:engine');
+  });
+
+  test('the coins fly to the coin in the purse, wherever it stands', async (t) => {
+    for (const base of Object.keys(STYLES)) for (const size of [LAND, TALL]) {
+      const page = await open(t, { name: `fly-${base}`, size, of: styled(base) });
+      await drive(page);
+      const { ends, goal: [x, y], wide } = await page.evaluate(() => new Promise((done) => {
+        const look = () => {
+          const coins = [...document.body.children].filter(({ tagName }) => tagName === 'svg');
+          if (coins.length < 5) { requestAnimationFrame(look); return; }
+          const { left, top, width } = [...window.seen('coins').querySelectorAll('svg')].at(-1).getBoundingClientRect();
+          done({ goal: [left, top], wide: width, ends: coins.map((coin) => { const { e, f } = new DOMMatrix(coin.getAnimations()[0].effect.getKeyframes().at(-1).transform); return [parseFloat(coin.style.left) + e, parseFloat(coin.style.top) + f]; }) });
+        };
+        look();
+      }));
+      for (const [a, b] of ends) assert.ok(wide < 30 && Math.hypot(a - x, b - y) < 2, `${base} ${size.width}: ${a} ${b} is not ${x} ${y}`);
+      await page.close();
+    }
   });
 
   test('a touch shows the end of the finish at once, and does not press what appears under it', async (t) => {
@@ -195,6 +215,35 @@ describe('rewards', { concurrency: 4 }, () => {
     await page.touchscreen.tap(400, 180);
     await page.waitForFunction(() => !document.getElementById('menu').hidden, null, { timeout: 700 });
     assert.equal(await page.evaluate(() => window.wvr.hooks.progress.car), 2);
+  });
+
+  test('an author who leaves the rival out of the race screen has no name over the car either', async (t) => {
+    for (const [name, off] of [['on', false], ['off', true]]) {
+      const page = await open(t, { name: `tag-${name}`, of: styled('street', off ? 'screen playing { rival: off }' : '') });
+      await race(page);
+      await toGo(page);
+      await driver(page, 'careful');
+      await skip(page, 'race.time > 6');
+      await page.evaluate(() => { const { cars } = window.wvr.hooks.state.race; cars[1].s = cars[0].s + 18; cars[1].dist = cars[0].dist + 18; cars[1].x = cars[0].x + 3; });
+      await page.waitForTimeout(500);
+      assert.equal(await page.evaluate(() => document.querySelector('#flash i').style.opacity > 0.5), !off, name);
+    }
+  });
+
+  test('with less movement a won car is lit at once, and coins are counted without flying', async (t) => {
+    const page = await open(t, { name: 'calm', start: false });
+    await have(page, 'progress.settings.calm = true; progress.settings.sound = false; progress.settings.music = false;');
+    await page.tap('#start');
+    await at(page, 'menu');
+    await drive(page);
+    const { coins } = await purse(page);
+    await page.waitForFunction((all) => window.seen('coinCount')?.textContent === String(all), coins, { timeout: 5000 });
+    assert.equal(await page.evaluate(() => [...document.body.children].filter(({ tagName }) => tagName === 'svg').length), 0);
+    await page.waitForTimeout(600);
+    await page.tap('[data-press=home]');
+    await page.waitForFunction(() => window.wvr.hooks.stage.lit, null, { timeout: 5000 });
+    assert.equal(await page.evaluate(() => { const { lit } = window.wvr.hooks.stage; return lit.third; }), 0, 'no bar of light passes');
+    await page.waitForFunction(() => !document.getElementById('menu').hidden && !window.wvr.hooks.stage.lit, null, { timeout: 5000 });
   });
 
   test('from an empty save: race, buy, race again, win a car, meet a goal, buy a flame, open the second round, and take all of it to another phone', async (t) => {

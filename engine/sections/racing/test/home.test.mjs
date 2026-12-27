@@ -9,7 +9,7 @@ import { buildersOf } from '../kit/screens.mjs';
 import { keyOf } from '../../../core/page/store.js';
 import { emptyProgress, noteRace } from '../page/save.js';
 import { compile } from '../rules/lang.mjs';
-import { homeFacts } from '../ui/home.mjs';
+import { gapOf, homeFacts } from '../ui/home.mjs';
 import { menuFacts, menuScreen } from '../ui/screens.mjs';
 import { SCREENS, STYLES } from '../ui/styles.mjs';
 import { files as plain } from './old/old.mjs';
@@ -23,6 +23,15 @@ const factsOf = (game, progress, { race = 0, round = 1, car = 0, ...more } = {})
   ...menuFacts(game, car, race, { stars: 0, won: 0, best: 0 }), track: null, ...homeFacts(game, game.races.map(({ name }) => keyOf(name)), progress, { car, race, round }), ...more,
 });
 const home = (game, facts, size = SIZES[0]) => placeScreen(game, 'menu', (about) => menuScreen(about, facts, game.screens.menu.places), size);
+
+test('across a wide phone the car stands in the gap between the cards, never behind one', () => {
+  assert.equal(gapOf([[0, 100, 300, 200], [500, 60, 300, 240], [310, 300, 490, 60], [0, 0, 800, 50]], 800, 360), 0.5);
+  for (const [base, game] of Object.keys(STYLES).map((one) => [one, made(one)])) for (const size of [[800, 360], [740, 360], [667, 320], [640, 360], [568, 320]]) {
+    const { taken } = home(game, factsOf(game, player(game)), size).placed;
+    const x = gapOf(taken, ...size) * size[0];
+    assert.ok(!taken.some(([left, y, w, h]) => left < x && left + w > x && y < size[1] / 2 && y + h > size[1] / 2), `${base} ${size} ${x}`);
+  }
+});
 
 test('home has the coins, three upgrades with their price and what they bring, the goal and the rival, in every style and size', () => {
   for (const base of Object.keys(STYLES)) {

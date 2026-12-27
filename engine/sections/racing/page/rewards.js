@@ -10,7 +10,7 @@ import { buy, earn, noteDuel, paintsOf } from '../rules/purse.mjs';
 import { priceOf } from '../rules/rewards.mjs';
 import { buyGood } from '../rules/shop.mjs';
 import { Watch } from '../rules/watch.mjs';
-import { homeFacts, placesOf, rivalOf } from '../ui/home.mjs';
+import { gapOf, homeFacts, placesOf, rivalOf } from '../ui/home.mjs';
 import { gapText, goalNow } from '../ui/duel.mjs';
 import { LANDS, leadOf, paceOf, payFacts, wonScreen } from '../ui/payday.mjs';
 import { gainText } from '../ui/reward-texts.mjs';
@@ -19,6 +19,8 @@ import { vivid } from './cars.js';
 import { missesOf, winsOf } from './save.js';
 
 const $ = (id) => document.getElementById(id);
+/** The part `id` that the player sees: home, hidden behind the finish, has a purse too. */
+const seen = (id) => [...document.querySelectorAll(`[id="${id}"]`)].reverse().find((el) => el.getClientRects().length);
 const STEEL = [0.5, 0.54, 0.58];
 const REV = 1.1; // seconds that the engine is heard after an upgrade
 const STANDING = { top: 50, slide: 0, steer: 0, burst: 0, pad: 0, crashed: 0, wallRest: 0 };
@@ -38,8 +40,8 @@ export function countTo(id, from, to, ms, { digits = 0, each = () => {} } = {}) 
     if (counts.get(id) !== began) return;
     const part = ms ? Math.min(1, (performance.now() - began) / ms) : 1;
     const text = (from + (to - from) * (1 - (1 - part) ** 2)).toFixed(digits);
-    const el = $(id);
-    if (el && text !== shown) { el.textContent = text; shown = text; }
+    const el = text !== shown && seen(id);
+    if (el) { el.textContent = text; shown = text; }
     if (part < 1) { each(part); requestAnimationFrame(step); } else counts.delete(id);
   };
   step();
@@ -131,7 +133,7 @@ export class Rewards {
     const to = view.pos.map((v, i) => v + view.baseUp[i] * 1.9 - camera.eye[i]);
     const along = (way) => to.reduce((sum, v, i) => sum + v * way[i], 0);
     const far = along(camera.forward);
-    const seen = !ended && view.shown && far > 4 && far < NEAR;
+    const seen = !ended && this.game.screens.playing.places.rival?.place !== 'off' && view.shown && far > 4 && far < NEAR;
     if (seen !== this.named) {
       this.named = seen;
       const { name, colour } = this.rival;
@@ -187,10 +189,11 @@ export class Rewards {
   /** The coins of one line go to the purse, which counts them. */
   fly(i, from, to) {
     const { sound, progress } = this;
-    const [line, end] = [$(`pay${i}`), $('coins')];
+    const [line, end] = [$(`pay${i}`), seen('coins')];
     const { calm } = progress.settings;
     if (line && end && !calm) {
-      const [a, b] = [line.querySelector('svg'), end.querySelector('svg')];
+      // The first drawing in the purse can be its tag: the coin is the last one.
+      const [a, b] = [line, end].map((el) => [...el.querySelectorAll('svg')].at(-1));
       const [p, q] = [a, b].map((el) => el.getBoundingClientRect());
       for (let k = 0; k < 5; k++) {
         const coin = a.cloneNode(true);
@@ -384,7 +387,7 @@ export class Rewards {
   /** A part jumps a little under what just happened to it. */
   beat(id) {
     const { calm } = this.progress.settings;
-    if (!calm) $(id)?.animate([{ scale: 1 }, { scale: 1.12, offset: 0.3 }, { scale: 1 }], { duration: 260, easing: 'ease-out' });
+    if (!calm) seen(id)?.animate([{ scale: 1 }, { scale: 1.12, offset: 0.3 }, { scale: 1 }], { duration: 260, easing: 'ease-out' });
   }
 
   /** What is said at the start of a race: what the last upgrade brought, once, or a line of the rival. A new player reads how to drive instead. */
@@ -403,6 +406,12 @@ export class Rewards {
       camera.circle(view, this.facing, tall ? 5.6 : 5, 0.95, tall ? 0.8 : 0.42, dt, tall ? 0.2 : 0.2, 0);
       return;
     }
+    if (!tall) {
+      const { placed } = this.menu.app.screens.shown.get($('menu').hidden ? 'cards' : 'menu') ?? {};
+      if (placed && placed !== this.placed) this.gap = gapOf(placed.taken, innerWidth, innerHeight);
+      this.placed = placed;
+      [x, y] = [(this.gap ?? 0.5) + (this.behind ? 0.05 : 0), 0.5];
+    }
     const at = this.seat ??= [x, y];
     // Flames and smoke are seen from behind.
     const to = this.behind ? 0.42 : angle;
@@ -410,7 +419,7 @@ export class Rewards {
     const way = to - this.facing;
     angle = this.facing += Math.atan2(Math.sin(way), Math.cos(way)) * ease(4, dt);
     [x, y].forEach((to, i) => { at[i] += (to - at[i]) * ease(5, dt); });
-    camera.circle(view, angle, tall ? 7.4 : 8.8, tall ? 2 : 1.45, tall ? 0.86 : 0.36, dt, tall ? 12.5 * (at[1] - 0.5) + 0.5 : 6 * (at[1] - 0.5) + 0.2, tall ? 0 : 1 - at[0] * 2);
+    camera.circle(view, angle, tall ? 7.4 : this.behind ? 10.4 : 8.8, tall ? 2 : 1.45, tall ? 0.86 : 0.36, dt, tall ? 12.5 * (at[1] - 0.5) + 0.5 : 6 * (at[1] - 0.5) + 0.2, tall ? 0 : 1 - at[0] * 2);
   }
 
   /** Every frame in the garage: lets the engine be heard after an upgrade. */

@@ -93,8 +93,8 @@ const BAG = [poly([[4.5, 8.5], [19.5, 8.5], [18, 20.5], [6, 20.5]]), ['M', 8.5, 
 /** A small drawing in lines, in the ink of its panel. */
 const sign = (lines, size, ink) => ({ kind: 'drawing', w: size, h: size, shapes: (w) => lines.map((d) => ({ d: d.map((v) => (typeof v === 'number' ? (v * w) / 24 : v)), stroke: ink, width: w * 0.11 })) });
 
-/** How many coins there are. */
-export const purseOf = ({ words }, coins, more) => ({ ...row([coin(20), say(String(coins), 'button', { id: 'coinCount' })], { gap: 6, id: 'coins', skin: 'tag', h: 34, pad: [0, 12], attr: { 'aria-label': `${words.coins}: ${coins}` }, ...more }) });
+/** How many coins there are. The tag has room for `full` of them. */
+export const purseOf = ({ words }, coins, more, full = coins) => ({ ...row([coin(20), say(String(coins), 'button', { id: 'coinCount', sample: '0'.repeat(String(full).length) })], { gap: 6, id: 'coins', skin: 'tag', h: 34, pad: [0, 12], attr: { 'aria-label': `${words.coins}: ${coins}` }, ...more }) });
 
 /** The mark before a goal: a flag, a tick when it is met or `ready`, a cross when it is `lost`. */
 export const goalMark = (p, state) => (state === 'lost' ? sign(CROSS, 14, p.ink) : sign(state ? TICK : FLAG, 16, state ? p.accentInk : p.ink));
@@ -103,6 +103,17 @@ export const goalMark = (p, state) => (state === 'lost' ? sign(CROSS, 14, p.ink)
 export const goalLine = ({ p }, { text, met, paint }, more) => row([
   goalMark(p, met), say(text, 'note', { lines: 2, least: 0.8, grow: 1, ...more }), ...(paint ? [paintSpot(paint, 16, p.ink)] : []),
 ], { gap: 7 });
+
+/** Across a wide phone the car stands in the widest gap at half height: how far from the left, 0 to 1. `taken` are the boxes of the parts. */
+export function gapOf(taken, wide, high) {
+  let [end, best, at] = [0, 0, 0.5];
+  const rows = taken.filter(([, y, , h]) => y < high * 0.52 && y + h > high * 0.4).sort((a, b) => a[0] - b[0]);
+  for (const [x, , w] of [...rows, [wide, 0, 0]]) {
+    if (x - end > best) { best = x - end; at = (x + end) / 2 / wide; }
+    end = Math.max(end, x + w);
+  }
+  return at;
+}
 
 /** A line in the colour of a rival. */
 export const rivalMark = (p, colour) => ({ kind: 'drawing', w: 5, h: 5, align2: 'fill', shapes: (w, h) => [{ d: poly([[0, 0], [w, 0], [w, h], [0, h]]), fill: colour, stroke: p.edge, width: 1 }] });

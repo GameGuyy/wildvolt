@@ -32,10 +32,10 @@ test('the gap to the rival is in seconds, with a plus while the rival is ahead',
 });
 
 test('goal and gap have their own parts in every style and size, and nothing lies on anything', () => {
-  for (const base of Object.keys(STYLES)) {
-    const game = made(base);
+  for (const base of Object.keys(STYLES)) for (const hand of ['', 'controls { left_handed: yes, buttons: L }']) {
+    const game = made(base, hand);
     for (const size of SIZES) for (const state of ['', 'ready', 'lost']) {
-      const label = `${base} ${size} ${state}`;
+      const label = `${base} ${hand} ${size} ${state}`;
       const { placed } = shown(game, { ...LONG, goal: { ...LONG.goal, state } }, size);
       assert.deepEqual(placed.clashes, [], label);
       for (const name of ['goal', 'rival']) assert.ok(placed.parts.some((part) => part.name === name), `${label} ${name}`);
