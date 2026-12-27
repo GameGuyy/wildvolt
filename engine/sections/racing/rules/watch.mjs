@@ -1,3 +1,4 @@
+/*! [coins:on */
 // Watches the player in one race: clean drifts and perfect nitros, which pay coins, and the goal of the race. The page
 // and the test drivers use the same eyes. Nothing here changes the race.
 
@@ -109,3 +110,4 @@ export class Watch {
     else if (me.dist > Math.floor(this.at / forks.length) * length + forks[next].join) this.lost = true;
   }
 }
+/*! ]coins:on */

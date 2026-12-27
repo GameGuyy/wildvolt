@@ -7,11 +7,11 @@ export const REWARD_WORDS = {
   // What a race pays
   pay_place: ['Place', 14], pay_skill: ['Clean driving', 16], pay_goal: ['Goal', 14],
   // Upgrades: the names of the lines, beside `nitro`, and what a step changes
-  engine: ['Engine', 9], tyres: ['Tyres', 9], step_of: ['{what} {n}', 16], faster: ['{n} {speed_unit} faster', 24],
+  engine: ['Engine', 8], tyres: ['Tyres', 9], step_of: ['{what} {n}', 14], faster: ['{n} {speed_unit} faster', 24],
   gain_top: ['Top speed', 18], gain_seconds_to: ['0 to {n}', 18], gain_push: ['Push after a {drift:small}', 28], gain_fill: ['{nitro} from a {drift:small}', 28],
-  gain_burst: ['Burst', 18], gain_lasts: ['Burst lasts', 18],
+  gain_burst: ['Burst', 18], gain_lasts: ['Burst lasts', 18], to_go: ['{n} to go', 9],
   // What to do next
-  then_buy: ['Buy {what} for {n}', 30], then_car: ['{n} more stars open {car}', 34], then_car_one: ['1 more star opens {car}', 34], then_next: ['Next: {name}', 30],
+  then_buy: ['Buy {what} for {n}', 30], then_save: ['{what}: {n} coins to go', 36], then_car: ['{n} more stars open {car}', 34], then_car_one: ['1 more star opens {car}', 34], then_next: ['Next: {name}', 30],
   then_again: ['{second_round}: {name}', 36], then_goal: ['Meet the goal to win {name}', 36], then_stars: ['Win all 3 stars here', 36], then_time: ['Beat your best time', 36],
   // Goals
   goal_no_walls: ['Podium, at most 1 hard hit', 28], goal_shortcuts: ['Take every shortcut', 28], goal_one_shortcuts: ['Take a shortcut once', 28],

@@ -47,6 +47,7 @@ const CAR_FRAGMENT = `${FRAME}${MIRROR}
 uniform mediump sampler2D uDetail;
 uniform vec3 uPaint, uTrim, uStripe;
 uniform vec4 uState; // brake, front lamps, heat of the exhaust, white flash
+uniform vec2 uFinish; // matt, chrome: 0 or 1
 in vec3 vNormal, vToEye;
 in mediump vec4 vLook, vHaze;
 in mediump vec2 vUv;
@@ -100,6 +101,10 @@ void main() {
   // A streak of sky lies across the deck and the roof when they are seen from behind.
   strength += step(.15, vLook.x) * shine * .3 * smoothstep(.07, .02, abs(r.y - .24)) * step(.7, n.y);
   strength += glass * (.09 + .3 * edge + marks.b * .45) + lens * .10;
+  // Matt paint mirrors next to nothing, chrome is nearly all mirror.
+  float coat = step(.15, vLook.x) * (1. - glass) * (1. - lens);
+  strength = mix(mix(strength, strength * .12, uFinish.x * coat), max(strength, .78), uFinish.y * coat);
+  shine *= 1. - uFinish.x * coat * .92;
   vec3 seen = mirror(r, 1. - glass);
   c = c * (1. - strength * .6) + seen * strength * mix(.45, 1., vShade) * 1.25;
   float glint = max(dot(r, uSun.xyz), 0.);
@@ -198,6 +203,11 @@ export function vivid(c) {
   return c.map((v) => Math.max(0, grey + (v - grey) * 1.16));
 }
 
+/** The player's car with its upgrades. It shares all but its two meshes with the `usual` one, and those are to be freed. */
+export const growCar = (gl, usual, car, steps) => ({
+  ...usual, near: makeMesh(gl, carShape(car, true, steps).finish(0.78), SHAPE_PARTS), far: makeMesh(gl, carShape(car, false, steps).finish(0.6), SHAPE_PARTS), wheels: wheelsOf(car, steps),
+});
+
 /** The meshes and pictures of one car. */
 export function makeCar(gl, car, number) {
   const rim = light(car.paint);
@@ -247,6 +257,7 @@ export function drawCars(gl, programs, garage, wheels, views, detail, stats) {
     gl.uniform3fv(at.uPaint, paint);
     gl.uniform3fv(at.uTrim, car.trim);
     gl.uniform3fv(at.uStripe, car.stripe ?? paint);
+    gl.uniform2fv(at.uFinish, view.finish);
     gl.uniform4f(at.uState, view.brake, view.lamps, view.nitro, view.flash);
     gl.bindVertexArray(mesh.vao);
     gl.drawElements(gl.TRIANGLES, mesh.count, mesh.type, 0);

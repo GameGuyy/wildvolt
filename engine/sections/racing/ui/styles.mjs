@@ -56,7 +56,11 @@ export const SCREENS = {
   start: { arrange: ['poster', 'sign', 'badge'], parts: {} },
   menu: {
     arrange: ['sides', 'stack', 'big_car'],
-    parts: { name: '', stars: '', settings: 'the player needs it', car: 'the player chooses the car there', race: 'the player chooses the race there', go: 'it starts the race' },
+    parts: {
+      name: '', stars: '', settings: 'the player needs it', car: 'the player chooses the car there', race: 'the player chooses the race there', go: 'it starts the race',
+      // Only in a game with rewards
+      coins: '', upgrades: 'the coins are spent there', goal: '', rival: '', why: '', paint: '', shop: '',
+    },
   },
   playing: {
     arrange: [],

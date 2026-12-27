@@ -28,10 +28,10 @@ export class Run {
   }
 
   /** `trial`: a phone test, which wins nothing. */
-  begin(race, game, { teach = false, trial = false } = {}) {
+  begin(race, game, { teach = false, trial = false, own } = {}) {
     this.race = race;
     this.game = game;
-    this.racers.enter(race, game);
+    this.racers.enter(race, game, own);
     this.scene.views = this.racers.shown;
     this.camera.jump(this.racers.shown[0]);
     this.hold = 0;

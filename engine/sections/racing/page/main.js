@@ -9,6 +9,7 @@ import { Input } from './input.js';
 import { Hud } from './hud.js';
 import { Menu } from './menu.js';
 import { Run } from './race.js';
+import { Rewards } from './rewards.js';
 import { allStars, better, clean, emptyProgress, fromLine, noteRace, toLine } from './save.js';
 import { Life, openPage } from '../../../core/page/life.js';
 import { createRace, fingerprint } from '../rules/sim.mjs';
@@ -39,8 +40,10 @@ function tune() {
 camera.feel = screens.now.feel;
 input.sharp = screens.now.sharp;
 
+const rewards = game.rewards ? new Rewards({ game, progress, sound, stage, buzz: page.buzz, save: () => life.save(), refit: () => { show(menu.car); racers.shown[0].flash = progress.settings.calm ? 0.2 : 0.7; } }) : null;
+
 const app = {
-  ...page, sound,
+  ...page, sound, rewards,
   save: () => life.save(),
   settingsChanged() { tune(); sound.apply(); app.save(); },
   line: () => toLine(progress, gameId),
@@ -68,11 +71,15 @@ const app = {
   },
   jolt() { camera.showShake(); },
   showRace() { clearTimeout(app.waiting); app.waiting = setTimeout(() => visit(), 260); },
-  startRace, again: () => startRace(state.raceIndex, progress.car),
+  startRace, again: () => startRace(state.raceIndex, progress.car, state.round),
   toMenu: () => life.toMenu(), resume: () => life.resume(), testPhone: () => life.testPhone(),
-  nextRace() { menu.race = (state.raceIndex + 1) % game.races.length; startRace(menu.race, progress.car); },
+  nextRace() {
+    const { index, round } = rewards?.next() ?? { index: (state.raceIndex + 1) % game.races.length };
+    startRace(index, progress.car, round);
+  },
 };
 const menu = new Menu(app);
+if (rewards) rewards.menu = menu;
 const run = new Run({
   stage, camera, racers, sound, hud, input, quality, settings: progress.settings, feel: () => screens.now.feel, vibrate: page.buzz, whenFinished,
   tall: () => innerHeight > innerWidth, aside: () => (state.at === 'end' ? 1 - screens.middle('cards', 0.5)[0] * 2 : 0),
@@ -95,13 +102,14 @@ const life = new Life(page, { stage, camera, quality, sound, menu }, {
     const { race, raceIndex } = state;
     await stage.prepare(step);
     await stage.enter(race.track, game.races[raceIndex].track, step);
+    if (state.at === 'menu') show(menu.car); else rewards?.look(progress.car);
   },
-  startAgain() { startRace(menu.race, progress.car); },
+  startAgain() { startRace(menu.race, progress.car, menu.round); },
   test() { run.driver = 'average'; return startRace(menu.race, progress.car); },
   counts: () => state.race.phase !== 'countdown',
   say(words, ms) { hud.hint(words, ms); },
   hooks: {
-    run, input,
+    run, input, keys: rewards?.keys,
     fingerprint: () => fingerprint(state.race),
     /** Lets a test driver play, or gives the wheel back with null. */
     driver(style) { run.driver = style; },
@@ -115,7 +123,7 @@ const life = new Life(page, { stage, camera, quality, sound, menu }, {
   },
 });
 const { state } = life;
-Object.assign(state, { race: null, raceIndex: 0 });
+Object.assign(state, { race: null, raceIndex: 0, round: 1 });
 
 const goTo = (index) => life.enter(index, async () => {
   const race = createRace(game, index, { seed: seed(), car: menu.car });
@@ -145,7 +153,7 @@ function show(car) {
   me.x = 0;
   const spot = frameAt(state.race.track, me.s, 0);
   me.pos = spot.pos; me.forward = spot.forward; me.up = spot.up;
-  racers.enter(state.race, game);
+  racers.enter(state.race, game, rewards?.look(car));
   run.scene.views = [racers.shown[0]];
   stage.effects.clear();
   if (state.at === 'menu') sound.play('shift', 0.6, 0.8);
@@ -186,10 +194,12 @@ function garage(dt) {
   run.time += dt;
   racers.blend(race, 1, dt, camera.eye, stage.world.parts.tile, stage.air.night > 0.2 ? 1 : 0);
   const view = racers.shown[0];
-  if (state.tuning) camera.follow(view, TUNING, dt, tall, progress.settings.calm);
+  rewards?.rev(dt);
   // In the middle of what the panels leave free.
   const [x, y] = screens.middle($('menu').hidden ? 'title' : 'menu');
-  if (!state.tuning) camera.circle(view, angle, tall ? 7 : 7.4, tall ? 2 : 1.35, tall ? 0.86 : 0.36, dt, (tall ? 3.4 : 2.4) * (y - 0.5) - 0.15, 1 - x * 2);
+  if (state.tuning) camera.follow(view, TUNING, dt, tall, progress.settings.calm);
+  else if (rewards) rewards.stand(camera, view, angle, dt, tall, x, y);
+  else camera.circle(view, angle, tall ? 7 : 7.4, tall ? 2 : 1.35, tall ? 0.86 : 0.36, dt, (tall ? 3.4 : 2.4) * (y - 0.5) - 0.15, 1 - x * 2);
   stage.effects.begin();
   groundCar(stage.effects, view, 0, stage.air);
   stage.effects.update(dt);
@@ -199,23 +209,26 @@ function garage(dt) {
 
 // ---- The race ----
 
-async function startRace(index, car) {
+async function startRace(index, car, round = 1) {
   if (!life.starting()) return;
   menu.race = index;
+  menu.round = round;
   menu.hide();
   clearTimeout(app.waiting);
   await new Promise((done) => setTimeout(done, 200));
   await goTo(index);
   if (state.lost) return;
-  const race = createRace(game, index, { seed: seed(), car });
+  const race = createRace(game, index, { seed: seed(), car, ...rewards?.own(index, round) });
   state.race = race;
+  state.round = round;
   $('hud').hidden = false;
   $('flash').hidden = false;
   hud.begin(race, race.laps);
   input.clear();
   input.measure();
-  run.begin(race, game, { teach: !state.test && allStars(progress, game) === 0, trial: Boolean(state.test) });
-  if (app.toSay) { hud.hint(app.toSay, 5200); app.toSay = ''; }
+  run.begin(race, game, { teach: !state.test && allStars(progress, game) === 0, trial: Boolean(state.test), own: rewards?.look(car) });
+  const told = app.toSay || rewards?.before();
+  if (told) { hud.hint(told, 5200); app.toSay = ''; }
   life.started();
 }
 
@@ -223,7 +236,7 @@ function whenFinished(place, seconds) {
   const race = game.races[state.raceIndex];
   const stars = Math.max(0, 4 - place);
   const had = allStars(progress, game);
-  const better = noteRace(progress, race, stars, seconds);
+  const better = noteRace(progress, race, stars, seconds, state.round);
   const has = allStars(progress, game);
   const unlocked = game.cars.filter((car) => car.stars > had && car.stars <= has);
   app.save();

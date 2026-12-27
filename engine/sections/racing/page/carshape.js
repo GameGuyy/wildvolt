@@ -85,11 +85,15 @@ const BODIES = {
 const LIFT = { low: -0.03, normal: 0, high: 0.13 };
 const TRACK = 0.86; // from the middle of the car to the middle of a wheel
 
-/** Where the wheels are: [{ x, z, radius, wide, front }]. */
-export function wheelsOf(car) {
+/** A car as it was made. Upgrades make one thing on it larger each: see `carShape`. */
+const NO_STEPS = { engine: 0, tyres: 0, nitro: 0 };
+
+/** Where the wheels are: [{ x, z, radius, wide, front }]. `wide` is half of it; what tyres gain goes to the outside. */
+export function wheelsOf(car, { tyres } = NO_STEPS) {
   const body = BODIES[car.body] ?? BODIES.coupe;
+  const more = 0.022 * tyres;
   return body.axles.flatMap((z, axle) => [-1, 1].map((side) => ({
-    x: side * (body.open ? 0.94 : TRACK), z, radius: body.radius[axle], wide: body.open ? 0.17 : 0.135 + (axle ? 0 : 0.02), front: axle === 1,
+    x: side * ((body.open ? 0.94 : TRACK) + more * 0.9), z, radius: body.radius[axle], wide: (body.open ? 0.17 : 0.135 + (axle ? 0 : 0.02)) + more, front: axle === 1,
   })));
 }
 
@@ -162,8 +166,8 @@ const endUv = (end, middle) => (p) => [
   0.627 + (clamp(p[1], 0, SHEET.endHigh) / SHEET.endHigh) * 0.373,
 ];
 
-/** Builds one car. `near` is the full model; otherwise a light one. */
-export function carShape(car, near) {
+/** Builds one car. `near` is the full model; otherwise a light one. `steps`: engines have larger exhausts, nitro has a larger wing. */
+export function carShape(car, near, steps = NO_STEPS) {
   const form = shell(car);
   const { body, lift, back, front, wide, hip, deck, floor, top } = form;
   const shape = new Shape();
@@ -255,9 +259,9 @@ export function carShape(car, near) {
 
   if (body.open) cage(shape, body, near, lift);
   else cabin(shape, form, near);
-  if (near) details(shape, form);
+  if (near) details(shape, form, steps.engine);
   if (body.fogs) fogs(shape, form, near);
-  spoiler(shape, car, body, deck, hip, near);
+  spoiler(shape, car, body, deck, hip, near, steps.nitro);
 
   // Round the nose and tail; equal points move alike, so no gaps open.
   shape.bend((x, y, z) => bent(body, lift, x, y, z));
@@ -354,7 +358,7 @@ function fogs(shape, { deck, front }, near) {
   }
 }
 
-function details(shape, { body, back, front, floor, deck, hip, wide, lift, peak }) {
+function details(shape, { body, back, front, floor, deck, hip, wide, lift, peak }, engine) {
   const low = floor(0);
   // A blade under the nose, skirts along the sides.
   shape.box([0, low - 0.012, front - 0.12], [wide(front) + 0.07, 0.014, 0.2], BLACK, { open: false });
@@ -371,7 +375,8 @@ function details(shape, { body, back, front, floor, deck, hip, wide, lift, peak 
   }
   const pipeY = body.open ? 0.62 + lift : low + 0.16;
   const pipes = { middle: [-0.12, 0.12], sides: [-0.58, 0.58], one: [body.open ? 0 : 0.5] }[body.pipes];
-  for (const x of pipes) turned(shape, [x, pipeY, back], [[0.02, 0], [-0.03, 0.05], [-0.075, 0.057], [-0.07, 0.066], [0.1, 0.066]], 10, (_, j) => (j < 2 ? DARK : METAL));
+  const [round, long] = [1 + engine * 0.27, engine * 0.028];
+  for (const x of pipes) turned(shape, [x * (1 + (Math.abs(x) < 0.2 ? engine * 0.27 : 0)), pipeY, back], [[0.02, 0], [-0.03 - long, 0.05], [-0.075 - long, 0.057], [-0.07 - long, 0.066], [0.1, 0.066]].map(([z, r]) => [z, r * round]), 10, (_, j) => (j < 2 ? DARK : METAL));
   if (body.scoop === 'bonnet') {
     shape.box([0, deck(1.15) + 0.05, 1.12], [0.24, 0.07, 0.38], PAINT, { taper: 0.82 });
     shape.box([0, deck(1.45) + 0.045, 1.49], [0.19, 0.045, 0.02], DARK);
@@ -383,21 +388,22 @@ function details(shape, { body, back, front, floor, deck, hip, wide, lift, peak 
   if (body.fin) shape.box([0, deck(-1.2) + 0.13, -1.5], [0.014, 0.17, 0.6], PAINT, { taper: 0.55 });
 }
 
-function spoiler(shape, car, body, deck, hip, near) {
+function spoiler(shape, car, body, deck, hip, near, nitro) {
   const { back } = body;
-  const kind = car.spoiler ?? 'none';
+  const own = car.spoiler ?? 'none';
+  const kind = own === 'none' && nitro ? 'lip' : own;
   const roofed = body.scoop === 'roof' || body.open;
   if (kind === 'none') return;
   const w = body.open ? 0.6 : 0.86;
   if (kind === 'lip') {
     const y = Math.max(deck(back + 0.1), hip(back + 0.1));
-    shape.grid([-1, -0.5, 0, 0.5, 1].map((x) => [[x * w, y - 0.03, back + 0.42], [x * w, y + 0.09, back - 0.04], [x * w, y + 0.075, back - 0.07], [x * w, y - 0.03, back - 0.02]]).reverse(), PAINT);
+    shape.grid([-1, -0.5, 0, 0.5, 1].map((x) => [[x * w, y - 0.03, back + 0.42], [x * w, y + 0.09 + nitro * 0.035, back - 0.04 - nitro * 0.02], [x * w, y + 0.075 + nitro * 0.035, back - 0.07 - nitro * 0.02], [x * w, y - 0.03, back - 0.02]]).reverse(), PAINT);
     return;
   }
   const tall = kind === 'tall';
-  const y = roofed ? body.cabin[4] + (tall ? 0.3 : 0.12) : deck(back) + (tall ? 0.52 : 0.3);
+  const y = (roofed ? body.cabin[4] + (tall ? 0.3 : 0.12) : deck(back) + (tall ? 0.52 : 0.3)) + nitro * 0.035;
   const z = roofed ? body.cabin[2] - 0.35 : back + 0.12;
-  const deep = tall ? 0.2 : 0.17;
+  const deep = (tall ? 0.2 : 0.17) + nitro * 0.03;
   // The blade: a thin wing, curved like the car's back.
   const blade = (lift, size, shift) => {
     const profile = [[-1, 0.045], [-0.35, 0.03], [0.4, 0.012], [1, 0], [0.4, -0.022], [-0.35, -0.012], [-1, 0.045]];
@@ -405,7 +411,7 @@ function spoiler(shape, car, body, deck, hip, near) {
     shape.grid(spans.map((x) => profile.map(([a, b]) => [x * w * 1.06, y + lift + b * 1.6 - (1 - x * x) * 0.02, z + shift + a * size])).reverse(), (_, j) => (j < 3 ? PAINT : SECOND));
   };
   blade(0, deep, 0);
-  if (tall && near) blade(-0.12, deep * 0.6, 0.1);
+  if ((tall || nitro > 1) && near) blade(-0.12, deep * 0.6, 0.1);
   for (const s of [-1, 1]) {
     shape.box([s * w * 1.07, y + 0.0, z], [0.014, 0.1, deep * 1.05], SECOND, { open: false });
     if (!roofed) {

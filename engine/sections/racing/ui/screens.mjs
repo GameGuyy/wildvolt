@@ -3,6 +3,7 @@
 import { button, col, iconButton, placedAs, row, say, shade, stars, tiltOf } from '../../../core/ui/parts.mjs';
 import { blend } from '../../../core/ui/style.mjs';
 import { written } from '../../../core/ui/texts.mjs';
+import { homeScreen } from './home-screen.mjs';
 import { outline } from './outline.mjs';
 import { clockText, placeText } from './text.mjs';
 
@@ -48,7 +49,7 @@ export function menuScreen(ctx, facts, places = {}) {
   const { need } = facts;
   /** Room for the names of the three gauges: as much as the longest needs. */
   const nameWidth = (least) => Math.max(least, ...facts.stats.map(([name]) => name.length * 8));
-  const carNote = (more) => say(facts.carNote, 'small', { id: 'carNote', align: 'center', least: 0.8, lines: 2, ink: need ? 'goldInk' : 'dim', ...more });
+  const carNote = (more) => say(facts.carNote, 'small', { id: 'carNote', align: 'center', least: 0.8, lines: facts.steps ? 3 : 2, ink: need ? 'goldInk' : 'dim', ...more });
   const about = [facts.where, ...facts.raceNote.split(' · ')].map((text) => text.replaceAll(' ', '\u00a0')).join(' · ');
   const raceNote = (more) => say(about, 'small', { id: 'raceNote', from: `race ${facts.race}`, align: 'center', lines: about.length > 40 ? 3 : 2, least: 0.9, ink: 'dim', ...more });
   const map = (w, h) => ({ kind: 'drawing', id: 'shape', w, h, shapes: (bw, bh) => (facts.track ? outline(facts.track, bw, bh, { ink: p.ink, under: surface === 'glass' ? '#06080e' : blend(p.panel, p.ink, 0.25), mark: surface === 'glass' ? p.gold : p.accent, wide: 3 * ctx.unit }).shapes : []) });
@@ -56,12 +57,14 @@ export function menuScreen(ctx, facts, places = {}) {
   const best = (more) => say(facts.best, 'note', { id: 'raceBest', ...more });
   const go = (more = {}, text = need ? words.locked : words.race) => button('go', text, { id: 'go', skin: 'main', off: need > 0, ...more });
   const settings = { name: 'settings', place: 'top_right', make: () => iconButton('openSettings', 'settings', words.settings, { id: 'openSettings' }) };
-  const total = (skin) => ({ ...row([stars(words, 1, 1, 19), say(`${facts.have} / ${facts.all}`, 'button')], { gap: 5, id: 'total', skin, h: 34, pad: [0, 12], attr: { 'aria-label': written(words.stars_of, { n: facts.have, all: facts.all }) } }) });
+  const total = (skin, more) => ({ ...row([stars(words, 1, 1, 19), say(`${facts.have} / ${facts.all}`, 'button')], { gap: 5, id: 'total', skin, h: 34, pad: [0, 12], attr: { 'aria-label': written(words.stars_of, { n: facts.have, all: facts.all }) }, ...more }) });
   const told = () => col([say(facts.notice, 'note', { id: 'notice', tag: 'p', w: tall ? 280 : 300, lines: 3, align: 'center', attr: { role: 'status' } })], { skin: 'tag', pad: [7, 16] });
   const notice = facts.notice ? [{ name: 'notice', place: 'top', make: told }] : [];
+  if (facts.steps) return homeScreen(ctx, facts, places, { arrow, chooser, carNote, map, won, best, go, settings, total });
 
   // A game's file holds only the arrangements that it uses: see onlyUsed in core/fill.mjs.
   const ways = {
+    '[coins:off': 0,
     '[menu:stack': 0,
     stack() {
       const w = tall ? 320 : 298;
@@ -121,6 +124,7 @@ export function menuScreen(ctx, facts, places = {}) {
       ], places) };
     },
     ']menu:sides': 0,
+    ']coins:off': 0,
   };
   return ways[arrange]();
 }

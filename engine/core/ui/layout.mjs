@@ -198,7 +198,7 @@ export class Layout {
 // ---- Parts on a screen ----
 
 const GAP = 8;
-const SCALE = { S: 0.8, M: 1, L: 1.35 };
+export const SCALE = { S: 0.8, M: 1, L: 1.35 };
 const SMALLER = { L: 'M', M: 'S', S: 'S' };
 const colOf = (place) => (/left/.test(place) ? 0 : /right/.test(place) ? 1 : 0.5);
 const rowOf = (place) => (/top/.test(place) ? 0 : /bottom/.test(place) ? 1 : 0.5);
@@ -215,7 +215,7 @@ function family(part, parts, side) {
 }
 
 /** A tree in another size. */
-function scaled(node, k) {
+export function scaled(node, k) {
   if (k === 1) return node;
   for (const key of ['w', 'h', 'gap', 'dx', 'dy']) if (node[key]) node[key] *= k;
   if (node.pad) node.pad = sides(node.pad).map((v) => v * k);

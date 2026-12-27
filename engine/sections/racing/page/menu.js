@@ -14,17 +14,19 @@ export class Menu extends Menus {
     super(app, app.game.words.garage);
     this.car = app.progress.car;
     this.race = 0;
+    this.round = 1; // the second one is only in games with rewards
     this.track = null;
     const wrap = (n, all) => ((n % all) + all) % all;
     const turn = (key, by) => () => {
       app.sound.play('pick');
       if (key === 'car') this.chooseCar(wrap(this.car + by, app.game.cars.length));
-      else this.chooseRace(wrap(this.race + by, app.game.races.length));
+      else this.chooseRace(...(app.rewards?.turn(this.race, this.round, by) ?? [wrap(this.race + by, app.game.races.length)]));
     };
     this.press = {
       carBack: turn('car', -1), carNext: turn('car', 1), raceBack: turn('race', -1), raceNext: turn('race', 1),
       openSettings: () => { app.sound.play('click'); this.settings(); },
-      go: () => { app.sound.play('go2'); if (!this.locked()) app.startRace(this.race, this.car); },
+      go: () => { app.sound.play('go2'); if (!this.locked()) app.startRace(this.race, this.car, this.round); },
+      ...app.rewards?.press,
     };
     addEventListener('keydown', (e) => {
       if ($('menu').hidden || app.cards.isOpen || e.repeat) return;
@@ -45,7 +47,7 @@ export class Menu extends Menus {
   turned(key) { if (key === 'shake') this.app.jolt(); }
 
   show() { $('menu').hidden = false; this.write(false); }
-  hide() { $('menu').hidden = true; this.words = ''; }
+  hide() { $('menu').hidden = true; this.words = ''; this.app.rewards?.quiet(); }
 
   chooseCar(index) {
     this.car = index;
@@ -54,15 +56,17 @@ export class Menu extends Menus {
     this.app.showCar(index);
   }
 
-  chooseRace(index) {
+  chooseRace(index, round = 1) {
     this.race = index;
+    this.round = round;
     this.write();
     this.app.showRace(index);
   }
 
   /** The first race without all its stars. */
   suggest() {
-    const { game, progress } = this.app;
+    const { game, progress, rewards } = this.app;
+    if (rewards) { const { index, round } = rewards.next(); this.round = round; return index; }
     const open = game.races.findIndex((race) => starsOf(progress, race) === 0);
     const more = game.races.findIndex((race) => starsOf(progress, race) < 3);
     return open >= 0 ? open : Math.max(0, more);
@@ -70,11 +74,11 @@ export class Menu extends Menus {
 
   /** `quiet`: it is seen already, so nothing comes in. */
   write(quiet = true) {
-    const { game, progress, screens } = this.app;
+    const { game, progress, screens, rewards } = this.app;
     if ($('menu').hidden) return;
     const race = game.races[this.race];
     const facts = {
-      ...menuFacts(game, this.car, this.race, { stars: allStars(progress, game), won: starsOf(progress, race), best: bestOf(progress, race) }),
+      ...menuFacts(game, this.car, this.race, { stars: allStars(progress, game), won: starsOf(progress, race, this.round), best: bestOf(progress, race, this.round) }), ...rewards?.facts(this),
       track: this.track?.name === race.track ? this.track.road : null, notice: this.words || this.unkept(),
     };
     screens.draw('menu', (about) => menuScreen(about, facts, game.screens?.menu.places), { press: this.press, quiet });

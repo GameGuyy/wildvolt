@@ -89,7 +89,8 @@ test('words that this game never shows are told in a note', () => {
 
 test('no screen writes a word of its own', () => {
   const strange = { ...sample, words: Object.fromEntries(Object.keys(ALL).map((key) => [key, `§${key}`])) };
-  const names = new Set([sample.title, ...sample.cars.map(({ name }) => name), ...sample.races.map(({ name }) => name), ...sample.tracks.map(({ name }) => name), 'S', 'M', 'L']);
+  const names = new Set([sample.title, ...sample.cars.map(({ name }) => name), ...sample.races.map(({ name }) => name), ...sample.tracks.map(({ name }) => name),
+    ...[...sample.rivals, ...Object.values(sample.lines)].flatMap((one) => Object.values(one).flat()), 'S', 'M', 'L']);
   for (const base of Object.keys(STYLES)) {
     const { game } = made(`style { base: ${base} }`);
     for (const longest of [false, true]) {

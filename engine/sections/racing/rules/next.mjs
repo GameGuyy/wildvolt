@@ -1,3 +1,4 @@
+/*! [coins:on */
 // What the page tells a player beside the race: what the next step of an upgrade brings, who passed whom, and what to do
 // next. It gives numbers and names, no sentences; the words are the page's.
 import { LINES, MOST_STEPS, priceOf } from './rewards.mjs';
@@ -61,3 +62,4 @@ export function nextStep(game, keys, progress) {
   const less = keys.findIndex((key) => starsIn(races, key) < 3);
   return less >= 0 ? race(less, 1, 'stars') : race(keys.length - 1, 2, 'time');
 }
+/*! ]coins:on */

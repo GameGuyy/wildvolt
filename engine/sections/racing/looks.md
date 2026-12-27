@@ -1,10 +1,10 @@
 # Wildvolt racing: looks, words, buttons and feeling
 
-This page is for making a racing game somebody's own: how its screens look, what they say, how it is held and how it feels. Read it when the person asks for any of that, and when you start a game with a wish for a style.
+This page is for making a racing game somebody's own: how its screens look, what they say, how it is held and how it feels. Read it when the person asks for any of that, or starts with a wish for a style.
 
 All blocks here may be left out, and every line in them too. Put them into a file of their own, such as `style.wv`. A number that is too high or too low is brought back with a note. The kit keeps texts readable and buttons large enough, and says what it changed.
 
-After a change: `node wildvolt.mjs write style.wv`, then `node wildvolt.mjs play screens`. That draws every screen in a few seconds, held sideways and upright. Open the pictures.
+After a change: `node wildvolt.mjs write style.wv`, then `node wildvolt.mjs play screens`. That draws every screen in seconds, sideways and upright. Open the pictures.
 
 ## What people say
 
@@ -49,13 +49,13 @@ Do what is asked, only that, and at once. Say in one short line what you changed
 | speed in mph | `words { speed_unit: "mph" }`: the numbers change with it |
 | made by Raj on the start | `words { made_by: "Made by Raj" }` |
 | music off for everyone | `volume: 0` in the `music` block of `game.wv`; quieter is 0.4 |
-| engine sound too loud | `sound { volume: 0.4 }`: the engines and all other sounds. At 0 they start off, until a player turns them on |
+| engine sound too loud | `sound { volume: 0.4 }`: engines and all other sounds. At 0 they start off |
 | put it in spanish | every word of the list below in a `words` block, such as `words { race: "Correr", settings: "Ajustes" }` |
 | no map | `screen playing { map: off }` |
 | speed at the top | `screen playing { speed: top }` |
 | brake on the left side | `screen playing { buttons: bottom_left, steering: bottom_right }` |
 | show the car big in the garage | `screen menu { arrange: big_car }` |
-| make my car green | `paint` of that car, in `cars.wv`: the whole body takes it. `stripe` lies over it, `trim` is the small parts, such as the sills and the wing |
+| make my car green | `paint` of that car, in `cars.wv`. `stripe` lies over it, `trim` is the small parts, such as the wing |
 | night race, rain | `time: night, weather: rain` in the `look` of that track |
 | its too hard | `level` of the race 0.15 lower, in `races.wv` |
 | to easy, boring | `level` of the races 0.15 higher, one more of `rivals` |
@@ -71,7 +71,7 @@ Do what is asked, only that, and at once. Say in one short line what you changed
 - "Like before" is `undo` right after a `write`; later, take the line out again.
 - A wish that no block can do, such as a photo, a voice or a new button: say so in one line, and offer the nearest thing here.
 
-Tell the person too that the game itself has a card for this: Settings or Pause, then Make it yours. Button size, how far you see through them, left-handed, steering and its strength, camera, shaking and the colour change there at once, only on their own phone.
+Tell the person too that the game has a card for this: Settings or Pause, then Make it yours. Button size and see-through, left-handed, steering, camera, shaking and the colour change there at once, only on their own phone.
 
 ## Style
 
@@ -110,6 +110,7 @@ screen menu { arrange: big_car }
 
 - `screen playing` has the parts place, lap, clock, map, speed, nitro_bar, pause, steering and buttons. Each takes a place: top_left, top, top_right, left, right, bottom_left, bottom, bottom_right, or `under`, `over` or `beside` another part. After it, or alone, a size: S, M, L. `off` takes a part away.
 - `arrange`: start has poster, sign, badge; menu has sides, stack, big_car; pause has side, note, band; finish has side, report, podium.
+- With `rewards`, menu also has coins, upgrades, goal, rival, why, paint and shop, playing has goal and rival, finish has coins, goal and rival: `screen menu { rival: off, goal: top L }`.
 - `play` says when parts lie on each other or on the car, and names the line.
 
 ## Words
@@ -131,8 +132,8 @@ Every word that a player reads can be changed. When one is too long, the game ke
 With `rewards`:
 
 - **Coins and shop:** coins, goal, second_round, shop, buy, use, owned, pay_place, pay_skill, pay_goal, flame, smoke, rival_paint, shop_rival, shop_paint, purse_lost
-- **Upgrades:** engine, tyres, step_of, faster, gain_top, gain_seconds_to, gain_push, gain_fill, gain_burst, gain_lasts
-- **The next step:** then_buy, then_car, then_car_one, then_next, then_again, then_goal, then_stars, then_time
+- **Upgrades:** engine, tyres, step_of, to_go, faster, gain_top, gain_seconds_to, gain_push, gain_fill, gain_burst, gain_lasts
+- **The next step:** then_buy, then_save, then_car, then_car_one, then_next, then_again, then_goal, then_stars, then_time
 - **Goals:** goal_no_walls, goal_shortcuts, goal_perfect_nitro, goal_long_drift, goal_time, goal_beat_rival, goal_any_beat_rival; for a single one goal_one_shortcuts, goal_one_perfect_nitro, goal_one_long_drift
 - **Paints:** paint, paint_of, and paint_lime, paint_violet, paint_coral, paint_matt, paint_sky, paint_black, paint_gold, paint_chrome
 - **Rivals:** passed_you, you_passed. Those that you do not write yourself are rival_1 to rival_8, each with a tag such as rival_1_tag. What a mood says is mood and moment: angry_tag, angry_says, angry_says_won, angry_says_lost, angry_says_again, and the same for proud, sly, calm and friendly. Several lines take turns: `angry_says: "Move! / My road!"`, 40 letters each.

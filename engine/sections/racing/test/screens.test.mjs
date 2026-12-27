@@ -59,7 +59,7 @@ test('the pictures show the way to steer that the game has', () => {
 });
 
 test('what is cut off is blamed on what the author can change', () => {
-  const told = (text) => { const files = withLines(text); return section.screens(compile(files).game, files).findings.map((one) => one.text).join('\n'); };
+  const told = (text) => { const files = [...plain, { name: 'style.wv', text }]; return section.screens(compile(files).game, files).findings.map((one) => one.text).join('\n'); };
   assert.match(told('style { base: chrome }\nscreen menu { race: L }'), /is cut off when .*Give race the size M -> "style.wv" line 2/);
 });
 

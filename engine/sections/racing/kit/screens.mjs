@@ -10,6 +10,9 @@ import { tuned } from '../../../core/ui/tune.mjs';
 import { Chase } from '../page/chase.js';
 import { OWN } from '../../../core/ui/words.mjs';
 import { frameAt } from '../rules/track.mjs';
+import { keyOf } from '../../../core/page/store.js';
+import { emptyProgress } from '../page/save.js';
+import { homeFacts } from '../ui/home.mjs';
 import { outline } from '../ui/outline.mjs';
 import { countWord, finishScreen, menuFacts, menuScreen, playingScreen, saidWord } from '../ui/screens.mjs';
 import { roadOf } from './playtest.mjs';
@@ -19,6 +22,23 @@ import { Scene } from './scene.mjs';
 const steeredBy = (steer, screen) => (steer === 'buttons' ? screen : { ...screen, parts: screen.parts.map((part) => (part.name !== 'steering' ? part : {
   ...part, make(size) { const node = part.make(size); return { ...node, kids: node.kids.map((kid) => ({ ...kid, other: kid.id !== 'slide' || steer !== 'drag' })) }; },
 })) });
+
+/** What a player has in a game with rewards after a few races: enough for one step and not for the next. */
+export function richPlayer(game) {
+  const progress = emptyProgress(game);
+  const keys = game.races.map(({ name }) => keyOf(name));
+  for (const key of keys.slice(0, 2)) progress.races[key] = { stars: 2, best: 84 };
+  const { prices } = game.rewards;
+  progress.purse.coins = Math.round(prices[1] * 0.8);
+  progress.purse.steps.engine = 1;
+  progress.purse.goals[keys[0]] = 1;
+  return { progress, keys };
+}
+const rewardsOf = (game, car, race) => {
+  if (!game.rewards) return {};
+  const { progress, keys } = richPlayer(game);
+  return homeFacts(game, keys, progress, { car, race });
+};
 
 /**
  * The start, the garage, the race, the pause, the finish and the settings, as the page would build them. `longest`: with
@@ -42,7 +62,7 @@ export function buildersOf(game, longest, have = { stars: Math.min(7, game.races
   const rival = game.cars.at(-1).name;
   return {
     start: (about) => startScreen(about, { title: game.title }),
-    menu: (about) => menuScreen(about, { ...menuFacts(game, car, race, have), track: roadOf(game, game.races[race]).track }, game.screens.menu.places),
+    menu: (about) => menuScreen(about, { ...menuFacts(game, car, race, have), track: roadOf(game, game.races[race]).track, ...rewardsOf(game, car, race) }, game.screens.menu.places),
     playing: (about) => steeredBy(game.controls.steer, playingScreen(about, {
       place: 2, cars, lap: game.races[0].laps > 1 ? `${words.lap} 1/${game.races[0].laps}` : words.sprint, clock: '0:41.7',
       speed: Math.round(game.cars[0].speed * 0.94), nitro: 0.62, track, dots, hint: words.hint_drift,
@@ -66,7 +86,7 @@ export function wordScreens(game) {
   const { words } = game;
   const line = 'WVR-1-0-7-0-abcdef';
   const card = (build, told) => ['card', (about) => build(about, { ...told, line, home: words.garage })];
-  const facts = { ...menuFacts(game, 0, 0, { stars: 0, won: 0, best: 0 }), track: null };
+  const facts = { ...menuFacts(game, 0, 0, { stars: 0, won: 0, best: 0 }), track: null, ...rewardsOf(game, 0, 0) };
   const menu = (more) => ['menu', (about) => menuScreen(about, { ...facts, ...more }, game.screens.menu.places)];
   const hint = (key) => ['playing', (about) => playingScreen(about, { place: 1, cars: 6, lap: words.sprint, clock: '0:41.7', speed: 288, nitro: 0.5, track: null, dots: () => {}, hint: words[key] }, game.screens.playing.places)];
   const flash = (build, text) => ['flash', (about) => ({ shade: null, parts: [{ name: 'said', place: 'middle', make: () => build(about, text, '#7dff8a') }] })];

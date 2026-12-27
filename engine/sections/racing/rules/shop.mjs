@@ -1,3 +1,4 @@
+/*! [coins:on */
 // The shop of a game with rewards, for the coins that are left when all steps are bought. It sells only what the eye sees:
 // nothing here changes a race.
 import { secondOpen } from './next.mjs';
@@ -39,3 +40,4 @@ export function buyGood(game, keys, progress, id) {
   else purse.paint = id;
   return true;
 }
+/*! ]coins:on */

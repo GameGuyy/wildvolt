@@ -1,3 +1,4 @@
+/*! [coins:on */
 // What a player owns in a game with rewards: coins, steps, the goals that were met (each wins its paint), the chosen paint
 // and the results of the second round. Races go by the short key that the page gives them, so that all of it stays when
 // races move. Plain data, and it packs into a short text for the line to copy.
@@ -166,3 +167,4 @@ export function unpackPurse(text) {
   }
   return purse;
 }
+/*! ]coins:on */

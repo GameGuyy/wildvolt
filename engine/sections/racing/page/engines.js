@@ -13,6 +13,7 @@ export class RaceSound extends Sound {
     this.engines = {};
     this.gear = 1;
     this.shifting = 0;
+    this.deep = 0; // steps of the engine, which make it sound deeper
   }
 
   async prepareLoops(step) {
@@ -74,12 +75,12 @@ export class RaceSound extends Sound {
     let turns = car.speed < 2 ? 0.34 : mix(gear === 1 ? 0.36 : 0.62, 1.12, inside);
     if (car.air) turns = Math.max(turns, 1.2);
     if (car.burst) turns += 0.05 * car.burst;
-    turns *= 1.9;
+    turns *= 1.9 * (1 - 0.055 * this.deep);
     const load = car.braking || car.crashed > 0 ? 0.4 : now < this.shifting ? 0.35 : 1;
     const loud = quiet ? 0 : 1;
     glide(now, this.low.source.playbackRate, turns);
     glide(now, this.high.source.playbackRate, turns);
-    const high = clamp(turns / 1.9 - 0.35, 0, 1);
+    const high = clamp(turns / 1.9 - 0.35 + this.deep * 0.04, 0, 1);
     glide(now, this.low.volume.gain, loud * (0.34 - high * 0.2) * (0.55 + load * 0.45));
     glide(now, this.high.volume.gain, loud * (0.05 + high * 0.24) * load);
     glide(now, this.high.filter.frequency, 700 + 3600 * high * load);

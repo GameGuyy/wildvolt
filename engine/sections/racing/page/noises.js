@@ -32,6 +32,10 @@ export const NOISES = {
   trick: () => make(0.8, (t) => [784, 988, 1175].reduce((sum, f, i) => (t > i * 0.07 ? sum + bell(t - i * 0.07, f, 6) * 0.22 : sum), 0)),
   lap: () => make(0.7, (t) => [587, 880].reduce((sum, f, i) => (t > i * 0.1 ? sum + square(t - i * 0.1, f) * 0.22 * fall(t - i * 0.1, 7) : sum), 0)),
   shift: () => { const f = dull(); return make(0.12, (t, k, n) => f(n, 0.3) * 0.6 * fall(t, 32) + Math.sin(TAU * 95 * t) * 0.4 * fall(t, 30)); },
+  '[coins:on': 0,
+  coin: () => make(0.22, (t) => bell(t, 1760, 16) * 0.2 + (t > 0.035 ? bell(t - 0.035, 2637, 18) * 0.22 : 0)),
+  buy: () => { const f = dull(); return make(0.8, (t, k, n) => f(n, 0.5) * 0.7 * fall(t, 30) + Math.sin(TAU * (130 - 60 * k) * t) * 0.5 * fall(t, 12) + [523, 784, 1047].reduce((sum, pitch, i) => (t > 0.05 + i * 0.07 ? sum + bell(t - 0.05 - i * 0.07, pitch, 6) * 0.2 : sum), 0)); },
+  ']coins:on': 0,
   thunder: () => { const f = dull(); return make(2.6, (t, k, n) => f(n, 0.035) * 3.4 * Math.sin(Math.PI * Math.min(1, k * 5)) * fall(t, 1.4) + f(n, 0.03) * 2 * fall(t, 1.2)); },
   crowd: () => {
     // Many voices: slow waves over bands of noise, and a few whistles.

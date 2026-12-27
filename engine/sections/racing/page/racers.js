@@ -10,6 +10,7 @@ const HALF = 2.6; // metres from the middle of a car to its corners
 
 const makeView = () => ({
   shown: true, away: false, car: 0, s: 0, roof: false, far: 0, paint: null, road: newFrame(),
+  finish: [0, 0], flame: null, smokes: null, // what the player chose: matt or chrome paint, and colours
   free: null, // metres of road left and right of the car, unless it flies
   pos: [0, 0, 0], right: [1, 0, 0], up: [0, 1, 0], forward: [0, 0, -1],
   baseRight: [1, 0, 0], baseUp: [0, 1, 0], baseForward: [0, 0, -1],
@@ -33,13 +34,17 @@ export class Racers {
     this.now = new Float32Array(most * 9);
   }
 
-  enter(race, game) {
+  /** `own`: how the player's car looks in a game with rewards, see `look` in rewards.js. */
+  enter(race, game, own = null) {
     this.shown = this.views.slice(0, race.cars.length);
     let spare = 0;
     race.cars.forEach((car, i) => {
       const view = this.views[i];
       view.car = game.cars.indexOf(car.car);
       view.paint = race.cars.findIndex((other) => other.car === car.car) < i ? otherPaint(car.car, spare++) : null;
+      // In a game with rewards a rival is known by the own colour.
+      if (own && i && car.who !== undefined) view.paint = vivid(light(game.rivals[car.who].colour));
+      if (own && !i) Object.assign(view, own);
       view.spin = 0; view.nitro = 0; view.flash = 0; view.roll = 0; view.pitch = 0; view.wasNear = false; view.speed = 0; view.drop = 0; view.away = false;
       for (let a = 0; a < 3; a++) view.travel[a] = car.forward[a];
     });
@@ -203,7 +208,7 @@ export function trailCar(effects, view, car, model, state, dt) {
     view.smoke -= 1;
     wheelAt(spare, view, model.wheels[Math.random() < 0.5 ? 0 : 1]);
     const drag = car.drift ? 0.30 : 0.45;
-    const tone = sliding && !(dust && dust.wet) ? SMOKE : dust.tone;
+    const tone = sliding && (view.smokes || !(dust && dust.wet)) ? view.smokes ?? SMOKE : dust.tone;
     effects.puff(0, spare[0], spare[1] + 0.25, spare[2],
       view.velocity[0] * drag + any() * 2.8, 0.8 + Math.random(), view.velocity[2] * drag + any() * 2.8,
       0.3, sliding ? 1.9 : 1.5, sliding ? 0.8 : 0.6, tone[0], tone[1], tone[2], sliding ? 0.27 : 0.17);
@@ -211,7 +216,7 @@ export function trailCar(effects, view, car, model, state, dt) {
   // Flames grow with the strength of the nitro.
   if (view.nitro > 0.04 && view.far < 90) {
     const strong = car.burst === 3;
-    const tone = strong ? VIOLET : BLUE;
+    const tone = view.flame ?? (strong ? VIOLET : BLUE);
     for (let p = 0; p < model.pipes.length; p++) {
       const pipe = model.pipes[p];
       for (let k = 0; k < 3; k++) spare[k] = view.pos[k] + view.right[k] * pipe[0] + view.up[k] * pipe[1] + view.forward[k] * pipe[2];

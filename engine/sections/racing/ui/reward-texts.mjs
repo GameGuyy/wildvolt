@@ -1,3 +1,4 @@
+/*! [coins:on */
 // What the numbers and names of the rules are in the words of the game, for the screens of a game with rewards.
 import { written } from '../../../core/ui/texts.mjs';
 import { speedIn } from './text.mjs';
@@ -20,3 +21,4 @@ export function gainText(words, now, then) {
 
 /** The name of something from `shopOf`. */
 export const goodText = (words, { kind, name }) => (kind === 'rival' ? written(words.rival_paint, { rival: name }) : name ?? words[kind]);
+/*! ]coins:on */

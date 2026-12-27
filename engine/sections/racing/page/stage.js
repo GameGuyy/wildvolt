@@ -11,7 +11,7 @@ import { paintStack } from '../../../core/page/stack.js';
 import { PICTURE_PLACES, hashText, useTexture } from '../../../core/page/gl.js';
 import { startCopyProgram } from '../../../core/page/lit.js';
 import { drawSky, makeSkyShapes, startSkyPrograms } from '../../../core/page/sky.js';
-import { drawCars, glowCars, makeCar, makeWheels, startCarPrograms } from './cars.js';
+import { drawCars, glowCars, growCar, makeCar, makeWheels, startCarPrograms } from './cars.js';
 import { numberOf, pipesOf } from './carshape.js';
 import { buildLand, landMesh, placeOf } from './land.js';
 import { drawGround, drawRoads, makeWorld, startWorldPrograms } from './world.js';
@@ -43,6 +43,7 @@ export class RaceStage extends Stage {
       this.garage.push({ ...makeCar(gl, game.cars[i], numberOf(game.cars[i].name)), pipes: pipesOf(game.cars[i]) });
       await step();
     }
+    this.own = '';
     this.wheels = makeWheels(gl);
     this.sky = makeSkyShapes(gl);
     if (this.effects) this.effects.remake(gl);
@@ -51,6 +52,18 @@ export class RaceStage extends Stage {
     this.programs = Object.assign({}, ...waiting.map((ready) => ready()));
     await step();
     this.check();
+  }
+
+  /** Makes the player's car as its upgrades have it, and gives its place in the garage: after all others. */
+  grown(index, steps) {
+    const { gl, game, garage } = this;
+    const place = game.cars.length;
+    const own = `${index} ${Object.values(steps)}`;
+    if (own === this.own) return place;
+    this.own = own;
+    for (const mesh of [garage[place]?.near, garage[place]?.far]) mesh?.free();
+    garage[place] = growCar(gl, garage[index], game.cars[index], steps);
+    return place;
   }
 
   /** Makes the place for a track. Does nothing when it is already there. */
