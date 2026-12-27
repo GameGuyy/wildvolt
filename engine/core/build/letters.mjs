@@ -3,6 +3,7 @@
 import { inflateSync } from 'node:zlib';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { EM, packFont } from '../kit/letters.mjs';
+import { simpler } from './outlines.mjs';
 import { DIST, ENGINE, read } from './page.mjs';
 
 const FOLDER = new URL('letters/', ENGINE);
@@ -89,22 +90,22 @@ function linesOf(tables, number) {
   return ends.map((end, i) => points.slice(i ? ends[i - 1] + 1 : 0, end + 1));
 }
 
-/** `grid`: outlines with many points are kept on a coarser grid, which nobody sees at the size of a game's letters. */
-function readFont(woff, { grid = 1 }) {
+/** `off`: how far an outline may move to have fewer points, in thousandths of the size of the letters. Without it they stay as they are. */
+function readFont(woff, { off = 0 }) {
   const tables = tablesOf(woff);
   const { head, hhea, hmtx } = tables;
   const scale = EM / head.readUInt16BE(18);
   const wides = hhea.readUInt16BE(34);
   const map = readMap(tables.cmap);
   const signs = new Map();
-  const fit = (v) => Math.round((v * scale) / grid) * grid;
+  const fit = (v) => Math.round(v * scale);
   for (const [from, to] of KEPT) {
     for (let code = from; code <= to; code++) {
       const number = map.get(code);
       if (!number) continue;
       const lines = linesOf(tables, number).map((line) => line.map(([x, y, on]) => [fit(x), fit(y), on])
         .filter((point, i, all) => { const before = all[(i + all.length - 1) % all.length]; return all.length < 3 || point[0] !== before[0] || point[1] !== before[1]; }))
-        .filter((line) => line.length > 2);
+        .filter((line) => line.length > 2).map((line) => (off ? simpler(line, off) : line));
       signs.set(code, { wide: Math.round(hmtx.readUInt16BE(Math.min(number, wides - 1) * 4) * scale), lines });
     }
   }
