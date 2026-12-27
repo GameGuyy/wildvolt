@@ -14,7 +14,7 @@ export function feelOf(feel = {}, calm = false) {
   const at = (key) => feel[key] ?? MIDDLE;
   const much = (key) => (calm ? Math.min(1, at(key) * 2) : at(key) * 2);
   const v = at('camera_distance');
-  const far = v < MIDDLE ? 0.75 + 0.5 * v : 1 + 0.7 * (v - MIDDLE);
+  const far = v < MIDDLE ? 0.8 + 0.4 * v : 1 + 0.7 * (v - MIDDLE);
   return {
     shake: much('shake'), slow_motion: much('slow_motion'), buzz: much('buzz'), sparks: much('sparks'), speed_lines: much('speed_lines'),
     far: calm ? Math.max(1, far) : far, quick: calm ? 1 : 2.4 ** (1 - 2 * at('camera_lag')),

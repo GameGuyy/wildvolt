@@ -131,6 +131,11 @@ test('a closer camera shows a larger car, and the buttons keep off it', () => {
   const keep = (v) => playing(made(`feel { camera_distance: ${v} }`).game, [800, 360]).keep.box;
   assert.ok(keep(0)[2] > keep(0.5)[2] && keep(0.5)[2] > keep(1)[2]);
   assert.deepEqual(keep(0.5), playing(sample, [800, 360]).keep.box);
+  // What stands under the car or in the corners stays there.
+  for (const base of Object.keys(STYLES)) for (const size of SIZES) {
+    const [usual, close, far] = [0.5, 0, 1].map((v) => playing(made(`style { base: ${base} }\nfeel { camera_distance: ${v} }`).game, size).placed.parts);
+    for (const other of [close, far]) usual.forEach(({ name, box }, i) => assert.ok(Math.abs(box[1] - other[i].box[1]) < 30, `${base} ${size} ${name}`));
+  }
 });
 
 test('the line to another phone carries the Tune card, and old lines and saves still count', () => {

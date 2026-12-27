@@ -8,10 +8,10 @@ import { outline } from './outline.mjs';
 /** Where the player's own car is while racing, in parts of the screen. Nothing may cover it. */
 const CAR = { wide: [0.42, 0.5, 0.16, 0.2], tall: [0.3, 0.53, 0.4, 0.17] };
 
-/** The same for a camera that stands closer or further away. */
+/** The same for a camera that stands closer or further away: it grows upwards, so that the buttons stay as they are. */
 function carBox({ tall, near = 1 }) {
   const [x, y, w, h] = CAR[tall ? 'tall' : 'wide'];
-  return [x - (w * (near - 1)) / 2, y, w * near, h * near];
+  return [x - (w * (near - 1)) / 2, y - h * (near - 1), w * near, h * near];
 }
 
 const live = (id, text, type, sample, more = {}) => say(text, type, { id, sample, live: true, tight: true, ...more });
