@@ -1,0 +1,45 @@
+// Joins the page, its styles and its code into one text, which `src/page.mjs`
+// fills with a game. Also writes the sample game to dist/sample.html.
+
+import { build, transform } from 'esbuild';
+import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
+import { compile } from './src/lang.mjs';
+
+const MOST = 400 * 1024;
+const at = (name) => new URL(name, import.meta.url);
+
+const { outputFiles } = await build({
+  entryPoints: [fileURLToPath(at('page/main.js'))], bundle: true, write: false, format: 'iife', minify: true, target: 'es2020', legalComments: 'none',
+  plugins: [{
+    // Shaders are long texts: drop their comments and needless spaces.
+    name: 'shaders',
+    setup({ onLoad }) {
+      onLoad({ filter: /[\\/]page[\\/]\w+\.js$/ }, async ({ path }) => {
+        const text = await readFile(path, 'utf8');
+        return { contents: text.replace(/`(#version|\$\{FRAME\}|\nuniform)[^`]*`/g, shorten), loader: 'js' };
+      });
+    },
+  }],
+});
+function shorten(shader) {
+  return shader.split('\n').map((line) => (line.startsWith('`#') || line.startsWith('#') ? line : line.replace(/\/\/.*$/, '').trim())).filter(Boolean).join('\n');
+}
+
+const css = (await transform(await readFile(at('page/page.css'), 'utf8'), { loader: 'css', minify: true })).code;
+const html = await readFile(at('page/index.html'), 'utf8');
+const script = outputFiles[0].text.trim().replaceAll('</script', '<\\/script');
+const page = html.replace('/*CSS*/', () => css.trim()).replace('/*SCRIPT*/', () => script);
+await mkdir(at('dist/'), { recursive: true });
+await writeFile(at('dist/page.generated.mjs'), `// Made by build.mjs.\nexport const page = ${JSON.stringify(page)};\n`);
+
+const files = [];
+for (const name of (await readdir(at('sample/'))).filter((n) => n.endsWith('.kl'))) files.push({ name, text: await readFile(at(`sample/${name}`), 'utf8') });
+const { game, problems } = compile(files);
+if (!game) throw new Error(problems.map((p) => `${p.file}:${p.line} ${p.text}`).join('\n'));
+const { buildGame } = await import('./src/page.mjs');
+const sample = buildGame(game, { gameId: 'sample', version: 1 });
+await writeFile(at('dist/sample.html'), sample);
+const size = Buffer.byteLength(sample);
+console.log(`dist/sample.html ${Math.round(size / 1024)} KB`);
+if (size > MOST) throw new Error('The page is larger than 400 KB.');

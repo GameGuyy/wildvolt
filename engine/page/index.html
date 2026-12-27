@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#0b0d14">
+<meta name="mobile-web-app-capable" content="yes">
+<title>__PK_TITLE__</title>
+<style>/*CSS*/</style>
+</head>
+<body class="boot">
+<canvas id="view" aria-label="The race"></canvas>
+
+<main id="ui">
+  <section id="title" class="screen">
+    <h1>__PK_TITLE__</h1>
+    <div id="progress" role="progressbar" aria-label="Getting ready" aria-valuemin="0" aria-valuemax="100"><i></i></div>
+    <button id="start" type="button" hidden>Touch to start</button>
+    <noscript>This game needs JavaScript.</noscript>
+  </section>
+
+  <section id="menu" class="screen" hidden>
+    <header>
+      <h2 id="name"></h2>
+      <p id="total" class="stars-line"></p>
+      <button id="openSettings" type="button" class="icon" aria-label="Settings"><svg viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.2"/><circle cx="9" cy="17" r="2.2"/></svg></button>
+    </header>
+    <div id="carPanel" class="panel">
+      <div class="chooser">
+        <button id="carBack" type="button" class="icon" aria-label="Car before"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+        <div class="what"><b id="carName" aria-live="polite"></b><small id="carNote"></small></div>
+        <button id="carNext" type="button" class="icon" aria-label="Next car"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
+      </div>
+      <dl id="bars">
+        <dt>Speed</dt><dd><i></i></dd>
+        <dt>Grip</dt><dd><i></i></dd>
+        <dt>Nitro</dt><dd><i></i></dd>
+      </dl>
+    </div>
+    <div id="racePanel" class="panel">
+      <div class="chooser">
+        <button id="raceBack" type="button" class="icon" aria-label="Race before"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+        <div class="what"><b id="raceName" aria-live="polite"></b><small id="raceNote"></small></div>
+        <button id="raceNext" type="button" class="icon" aria-label="Next race"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
+      </div>
+      <div class="about"><canvas id="shape" width="140" height="88" aria-hidden="true"></canvas><p><span id="raceStars" class="stars-line"></span><span id="raceBest"></span></p></div>
+      <button id="go" type="button" class="main">Race</button>
+    </div>
+  </section>
+
+  <section id="hud" hidden>
+    <div id="place"><b>1</b><small></small></div>
+    <div id="lap"></div>
+    <div id="clock"></div>
+    <canvas id="map" width="176" height="176" aria-hidden="true"></canvas>
+    <button id="pause" type="button" class="icon" aria-label="Pause"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button>
+    <div id="speed"><b>0</b><small>km/h</small><div id="bar"><i></i><u></u></div></div>
+    <div id="say" role="status"></div>
+    <div id="hint" role="status"></div>
+    <div id="big" aria-hidden="true"></div>
+    <div id="steer" class="zone"><span id="left" class="pad"><svg viewBox="0 0 24 24"><path d="M15 4l-8 8 8 8"/></svg></span><span id="right" class="pad"><svg viewBox="0 0 24 24"><path d="M9 4l8 8-8 8"/></svg></span><span id="slide"><i></i></span></div>
+    <div id="act" class="zone"><span id="drift" class="pad">Drift</span><span id="nitro" class="pad"><svg viewBox="0 0 100 100"><circle class="under" cx="50" cy="50" r="45"/><circle class="mark" cx="50" cy="50" r="45" pathLength="100"/><circle class="run" cx="50" cy="50" r="45" pathLength="100"/></svg>Nitro</span></div>
+  </section>
+
+  <section id="cards" hidden></section>
+</main>
+<div id="shade" aria-hidden="true"></div>
+
+<script type="application/json" id="game">__PK_GAME__</script>
+<script>/*SCRIPT*/</script>
+</body>
+</html>
