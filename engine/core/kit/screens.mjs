@@ -195,7 +195,7 @@ function* textFindings(node, skins, about, held, { beside, large }) {
   if (node.cut && !node.short) yield { text: `${words} is cut off when ${held}. ${help}` };
   const missing = missingIn(font, node.said.join(''));
   // All kinds of letters have the same signs, so choosing others would not help.
-  if (missing.length) yield { note: true, once: 'signs', text: `none of the kinds of letters has ${missing.slice(0, 6).join(' ')}, as in ${words}, so the phone shows such a text in letters of its own` };
+  if (missing.length) yield { note: true, once: 'signs', text: `none of the kinds of letters has ${missing.slice(0, 6).join(' ')}, as in ${words}, so the phone shows such a text in letters of its own. These pictures have boxes there` };
   const { colour, on, halo } = inkOf(node, skins, about);
   const worst = Math.min(...on.map((ground) => contrast(colour, ground)));
   if (worst < READABLE - 0.02) {

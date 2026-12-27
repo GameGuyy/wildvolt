@@ -5,7 +5,7 @@ import { colour, dial, word, yesNo } from '../lang.mjs';
 /** Words for `style { ... }`. A line that is left out has the value of the complete style named by `base`. */
 export const styleFields = (bases) => ({
   base: word(Object.keys(bases), Object.keys(bases)[0]),
-  accent: colour(null), second: colour(null), panel: colour(null), panel_see: dial(0.2, 1, null),
+  accent: colour(null), second: colour(null), stars: colour(null), panel: colour(null), panel_see: dial(0.2, 1, null),
   letters: word(['narrow', 'wide', 'round', 'thin', 'stencil', 'hand'], null),
   corners: word(['cut', 'round', 'square', 'pill'], null),
   border: dial(0, 6, null), slant: yesNo(null), icons: word(['line', 'solid'], null),
@@ -21,7 +21,8 @@ export function wholeStyle(given, bases) {
   const base = given?.base ?? Object.keys(bases)[0];
   const { usual, surface } = bases[base];
   const own = Object.fromEntries(Object.entries(given ?? {}).filter(([, value]) => value !== null && value !== undefined));
-  return { ...usual, ...own, base, surface };
+  // A second colour that the author names is that of the stars too, until those have one of their own.
+  return { ...usual, stars: own.second ?? null, ...own, base, surface };
 }
 
 /** For a page whose section has no styles of its own. */
@@ -120,10 +121,10 @@ const GOLD = '#ffcf33';
 const CLEAREST = { glass: 0, paper: 0.94, metal: 0.9 };
 /** What an accent fills must stand out by this much from the panel. */
 const SEEN = 3;
-/** The main button has an edge and a shadow of its own, so on a light panel this is enough. */
-const EDGED = 1.9;
 /** An accent nearer to the panel than this is no colour of its own any more: then it is the ink. */
 const SAME = 1.25;
+/** Words in the accent may be so much brighter than it on a dark panel, or they lose its colour. */
+const PALER = 1.5;
 /** How strongly the lines of ruled paper are drawn, and how see-through a plate is that flashes up over the road. */
 const RULED = 0.17;
 const FLASHED = 0.85;
@@ -170,21 +171,21 @@ function panelOf({ surface, panel, second, panel_see: asked }) {
   }
 }
 
+/** So little of black in a colour is not noticed. */
+const UNSEEN = 0.1;
 /**
- * The button that matters: { fill, ink, stops }. White words stay white on a strong colour, which gets a little darker
- * for them; on a bright one the words are dark.
+ * The button that matters: { fill, ink, stops }. It has the colour that was asked for: for white words it gets darker
+ * only as far as nobody notices, and where that is not enough the words are dark.
  */
 function buttonOf(accent, shades, [light, dark]) {
-  const white = contrast(light, accent) >= SEEN;
-  const [ink, away] = white ? [light, '#000000'] : [dark, '#ffffff'];
-  for (let t = 0; t < 1; t += 0.04) {
-    const fill = blend(accent, away, t);
+  const ways = [...(contrast(light, accent) >= SEEN ? [0, UNSEEN / 2, UNSEEN].map((t) => [light, t]) : []), ...[dark, '#000000', '#ffffff'].map((ink) => [ink, 0])];
+  for (const [ink, t] of ways) {
+    const fill = blend(accent, '#000000', t);
     for (const much of WEAKER) {
       const stops = shaded(fill, shades, much);
-      if (worst(ink, stops.map(([, colour]) => colour)) >= READABLE + 0.05 && (much || !shades[1])) return { fill, ink, stops };
+      if (worst(ink, stops.map(([, colour]) => colour)) >= READABLE + 0.05) return { fill, ink, stops };
     }
   }
-  return { fill: away, ink, stops: [[0, away]] };
 }
 
 /** Whether two colours can hardly be told apart, also by their tone. */
@@ -192,8 +193,9 @@ const alike = (a, b) => contrast(a, b) < SAME && Math.hypot(...parts(a).map((v, 
 
 /**
  * Every colour that the screens use. `glow` is the bright colour of the place, taken when the style names no accent.
- * What was asked for changes only as far as words must be readable: `see` may come out higher, an accent that looks like
- * the panel is moved away from it, and shades get weaker.
+ * What was asked for stays: words take another ink where they could not be read, `see` may come out higher, and an accent
+ * that is as bright as the panel gets an edge of the colour `seam`. An accent that is the panel's own colour is seen on
+ * the button, inside that edge; bars and marks are drawn with the ink then.
  */
 export function paletteOf(style, glow = '#35e0ff') {
   const { panel, surface } = style;
@@ -207,40 +209,32 @@ export function paletteOf(style, glow = '#35e0ff') {
   // Pads are clearer than panels, as far as their words allow.
   let padSee = Math.max(0.6, see - 0.06);
   while (padSee < 1 && worst(ink, overGame(panel, padSee)) < READABLE + 0.1) padSee += 0.02;
-  const accent = style.accent && alike(style.accent, panel) ? ink : readable(style.accent ?? glow, [panel], lit ? '#ffffff' : '#000000', SEEN);
+  const asked = style.accent;
+  const accent = !asked ? readable(glow, [panel], lit ? '#ffffff' : '#000000', SEEN) : alike(asked, panel) ? ink : asked;
   const stops = shaded(panel, SHADES.panel[surface], much);
   let saidSee = Math.max(FLASHED, CLEAREST[surface]);
   if (surface === 'metal') for (saidSee = FLASHED; saidSee < 1 && worst(ink, stops.flatMap(([, colour]) => overGame(colour, saidSee))) < READABLE + 0.1;) saidSee += 0.02;
-  const own = !lit && style.accent && !alike(style.accent, panel) ? readable(style.accent, [panel], '#000000', EDGED) : accent;
-  const button = buttonOf(own, SHADES.button[surface], inks);
+  const button = buttonOf(asked ?? accent, SHADES.button[surface], inks);
+  // On a dark panel a lighter red is pink, and no red any more: then the words have the ink.
+  const inAccent = readable(accent, grounds, ink);
+  const named = style.stars;
   const onQuiet = [quiet, ...grounds];
   return {
-    accent, button, onAccent: button.ink, second: style.second, panel, see, padSee: Math.min(1, padSee), ink, quiet, grounds, ruled,
+    accent, button, seam: contrast(asked ?? accent, panel) < SEEN - 0.1 ? ink : null, onAccent: button.ink, second: style.second, panel, see, padSee: Math.min(1, padSee), ink, quiet, grounds, ruled,
     stops, saidSee: Math.min(1, saidSee),
-    dim: readable(blend(ink, panel, 0.3), onQuiet, ink), accentInk: readable(accent, grounds, ink),
-    gold: contrast(GOLD, panel) > 2.4 ? GOLD : '#e09400', edge: blend(panel, ink, 0.3), dark: inks[1], light: inks[0],
+    dim: readable(blend(ink, panel, 0.3), onQuiet, ink), accentInk: lit && asked && contrast(inAccent, asked) > PALER ? ink : inAccent,
+    gold: named ?? (contrast(GOLD, panel) > 2.4 ? GOLD : '#e09400'), starSeam: named && contrast(named, panel) < SEEN ? ink : null, edge: blend(panel, ink, 0.3), dark: inks[1], light: inks[0],
     unlit: ['#8a93a0', '#55606e', '#c5ccd4'].find((one) => contrast(one, panel) >= 1.7),
   };
-}
-
-/** A panel on which this accent can be seen, and words too: the accent's own tone, very dark or very light. */
-function groundFor(accent) {
-  const [far, ink] = contrast(accent, '#000000') > contrast(accent, '#ffffff') ? ['#000000', '#ffffff'] : ['#ffffff', '#000000'];
-  for (let t = 0.5; t < 1; t += 0.05) {
-    const panel = blend(accent, far, t);
-    if (contrast(panel, accent) >= SEEN + 0.5 && contrast(panel, ink) >= READABLE + 3) return panel;
-  }
-  return far;
 }
 
 /** What the person who wrote the style should know: { about: the word that it is about, text }[]. */
 export function styleNotes(style) {
   const notes = [];
-  const { see, accent } = paletteOf(style);
+  const { see, accent, ink } = paletteOf(style);
   if (see > style.panel_see + 0.005) notes.push({ about: 'panel_see', text: `panel_see ${style.panel_see} would leave text on the panels hard to read over a bright game, so ${see} is used.` });
   if (style.accent && accent !== style.accent) {
-    const other = alike(style.accent, style.panel) ? '' : ` To keep ${style.accent}, give the style panel ${groundFor(style.accent)}.`;
-    notes.push({ about: 'accent', text: `accent ${style.accent} can hardly be seen on the panel colour ${style.panel}, so what lies on it uses ${accent}.${other || ' Choose an accent much lighter or darker than the panel.'}` });
+    notes.push({ about: 'accent', text: `accent ${style.accent} is the panel colour ${style.panel} over again. The button keeps it inside an edge of ${ink}; bars and marks use ${accent}. Choose an accent or a panel much lighter or darker.` });
   }
   return notes;
 }

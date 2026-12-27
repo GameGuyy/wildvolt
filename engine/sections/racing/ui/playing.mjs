@@ -4,6 +4,7 @@ import { clearOf } from '../../../core/ui/layout.mjs';
 import { col, icon, iconButton, placedAs, row, say, tiltOf } from '../../../core/ui/parts.mjs';
 import { blend } from '../../../core/ui/style.mjs';
 import { outline } from './outline.mjs';
+import { speedIn } from './text.mjs';
 
 /** Where the player's own car is while racing, in parts of the screen. Nothing may cover it. */
 const CAR = { wide: [0.42, 0.5, 0.16, 0.2], tall: [0.3, 0.53, 0.4, 0.17] };
@@ -56,8 +57,8 @@ const speedOf = {
   paper: ({ speed }, unit) => ({ ...row([live('speedNo', speed, 'speed', '888', { align: 'end' }), say(unit, 'small')], { skin: 'tag', h: 50, pad: [0, 12], gap: 5, justify: 'center' }), tilt: 1.5 }),
   ']surface:paper': 0,
   '[surface:metal': 0,
-  metal: ({ speed }, unit) => ({ dir: 'over', skin: 'face', id: 'speedDial', w: 152, h: 114, kids: [
-    { kind: 'dial', id: 'needle', value: speed / 400, w: 152, h: 114, half: true, face: true },
+  metal: ({ speed, dial }, unit) => ({ dir: 'over', skin: 'face', id: 'speedDial', w: 152, h: 114, kids: [
+    { kind: 'dial', id: 'needle', value: dial, w: 152, h: 114, half: true, face: true },
     { ...col([live('speedNo', speed, 'speed', '888', { align: 'center' }), say(unit, 'small', { align: 'center', ink: 'dim', least: 0.85, scale: 0.9 })], { align: 'center', gap: 1 }), at: [0.5, 1], dy: -9 },
   ] }),
   ']surface:metal': 0,
@@ -108,7 +109,7 @@ function actions(words, nitro, tall, size) {
 
 // ---- The whole screen ----
 
-/** `now`: { place, cars, lap, clock, speed, nitro, track, hint }, what it shows at first; the page then writes what changes. */
+/** `now`: { place, cars, lap, clock, speed, nitro, track, hint }, with the speed in km/h, what it shows at first; the page then writes what changes. */
 export function playingScreen(ctx, now, places = {}) {
   const { style, p, tall, unit, words } = ctx;
   const { surface } = style;
@@ -126,7 +127,7 @@ export function playingScreen(ctx, now, places = {}) {
     { name: 'lap', also: together ? 'clock' : undefined, make: () => timesOf[surface](together ? [lap(), clock()] : [lap()], tall) },
     ...(together ? [] : [{ name: 'clock', make: () => timesOf[surface]([clock()], tall) }]),
     { name: 'map', make: () => mapOf(now, style, p, unit) },
-    { name: 'speed', make: () => speedOf[surface](now, words.speed_unit) },
+    { name: 'speed', make: () => speedOf[surface]({ dial: now.speed / 400, speed: Math.round(speedIn(words, now.speed)) }, words.speed_unit) },
     { name: 'nitro_bar', make: () => ({ kind: 'bar', id: 'bar', value: now.nitro, pieces, w, h, keep: true }) },
   ].map((part) => ({ ...part, place: usual[part.name] }));
   return {

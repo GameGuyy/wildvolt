@@ -49,6 +49,9 @@ function byHand(points, much, step, seed) {
 /** The same shape, seen from the other side. */
 const mirrored = (d, w) => moved(d, (x, y) => [w - x, y]);
 
+/** Round a colour that is as bright as the panel under it: a light or dark edge, so that it is seen as it was asked for. */
+const seamOf = (p, d, u) => (p.seam ? [{ d, stroke: p.seam, width: 2 * u }] : []);
+
 // A game's file holds only the skin that it uses: see onlyUsed in core/fill.mjs.
 const SURFACES = {
   '[surface:glass': 0,
@@ -97,7 +100,7 @@ const SURFACES = {
       const [a, b] = [h * 0.32, 11 * u];
       const mark = (x) => poly([[x, h / 2 - a], [x + b, h / 2 - a], [x + b + a, h / 2], [x + b, h / 2 + a], [x, h / 2 + a], [x + a, h / 2]]);
       const marks = round || w < 195 * u ? [] : [0, 1, 2].map((i) => ({ d: mark(w - (24 + 21 * i) * u - a), fill: p.onAccent, alpha: 0.34 - i * 0.11 }));
-      return [{ d, fill: down(h, ...p.button.stops) }, ...marks];
+      return [{ d, fill: down(h, ...p.button.stops) }, ...seamOf(p, shapeOf(style, w, h, { u, round, inset: u }), u), ...marks];
     },
     quiet: (w, h, { p, u, style, round }) => [{ d: shapeOf(style, w, h, { u, round }), fill: p.quiet }],
     icon: (w, h, { p, u, style }) => [{ d: shapeOf(style, w, h, { u }), fill: p.panel, alpha: p.see }],
@@ -278,7 +281,7 @@ const SURFACES = {
       return [
         ...SURFACES.metal.steel(w, h, how),
         { d: inner, fill: down(h, ...p.button.stops) },
-        { d: inner, stroke: '#05080d', width: 1.8 * u, alpha: 0.6 },
+        ...(p.seam ? seamOf(p, inner, u) : [{ d: inner, stroke: '#05080d', width: 1.8 * u, alpha: 0.6 }]),
         ...(round ? [{ d: circle(w / 2, h / 2, w / 2 - edge - 4 * u), stroke: '#ffffff', width: 1.2 * u, alpha: 0.35 }] : []),
       ];
     },
@@ -385,7 +388,7 @@ export function barShape(style, w, h, u, pieces = 0) {
 /** The colours of a bar: what is not filled, and its edge. */
 export const barLook = (style, p) => ({
   back: style.surface === 'paper' ? '#ffffff' : style.surface === 'metal' ? '#1a212b' : blend(p.panel, p.ink, 0.24),
-  edge: style.surface === 'paper' ? p.ink : style.surface === 'metal' ? blend(p.panel, '#10161f', 0.5) : null,
+  edge: style.surface === 'paper' ? p.ink : style.surface === 'metal' ? blend(p.panel, '#10161f', 0.5) : p.seam,
 });
 
 /** A switch that is on or off, 56 x 30 at size 1. */
@@ -397,7 +400,7 @@ export function switchShapes(style, p, w, h, u, on) {
     : style.surface === 'paper' ? moved(byHand(ring(k / 2, k / 2, k / 2, k / 2), 0.8 * u, 40, 6), (a, b) => [a + x, b + 4 * u]) : circle(x + k / 2, h / 2, k / 2);
   return [
     { d: track, fill: on ? p.accent : style.surface === 'paper' ? blend(p.panel, p.ink, 0.16) : style.surface === 'metal' ? blend(p.panel, '#1d2633', 0.62) : blend(p.panel, p.ink, 0.3) },
-    ...(style.surface === 'glass' ? [] : [{ d: track, stroke: style.surface === 'paper' ? p.ink : '#2a323d', width: (style.surface === 'paper' ? 2 : 1) * u }]),
+    ...(style.surface === 'glass' ? (on ? seamOf(p, track, u) : []) : [{ d: track, stroke: style.surface === 'paper' ? p.ink : '#2a323d', width: (style.surface === 'paper' ? 2 : 1) * u }]),
     { d: knob, fill: style.surface === 'metal' ? { from: [0, 0], to: [0, h], stops: p.stops } : '#ffffff' },
     ...(style.surface === 'glass' ? [] : [{ d: knob, stroke: style.surface === 'paper' ? p.ink : '#2a323d', width: (style.surface === 'paper' ? 2 : 1) * u }]),
   ];

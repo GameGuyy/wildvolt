@@ -66,7 +66,7 @@ test('a game without these words has the first style, all filled in', () => {
   const { game, problems } = compile(files);
   assert.deepEqual(problems, []);
   assert.equal(game.style.base, 'street');
-  assert.ok(Object.entries(game.style).every(([key, value]) => value !== undefined && (value !== null || key === 'accent')));
+  assert.ok(Object.entries(game.style).every(([key, value]) => value !== undefined && (value !== null || key === 'accent' || key === 'stars')));
   assert.deepEqual(Object.keys(game.screens), ['start', 'menu', 'playing', 'pause', 'finish']);
 });
 

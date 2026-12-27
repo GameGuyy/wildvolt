@@ -18,10 +18,12 @@ Do what is asked, only that, and at once. Say in one short line what you changed
 | like a old luxury car, clasic | `style { base: chrome }` |
 | cool street racing look | `style { base: street }` |
 | change the colour to pink | `style { accent: #ff5fa8 }` |
+| make the stars purple | `style { stars: #8a3ffc }` |
 | i want blue and yelow | `style { accent: #2fb4ff, second: #ffd23f }` |
 | boxes are to dark | `style { panel: #f2f4f8 }` |
 | cant see the road behind the boxes | `style { panel_see: 0.6 }` |
 | other font, more round | `style { letters: round }` |
+| i dont like this font | the next of `letters`, and nothing else: narrow, round, wide, hand, stencil, thin |
 | no slanted stuff, make it round | `style { slant: no, corners: round }` |
 | less jumpy menus | `style { motion: fade }` |
 | buttons too small | `controls { buttons: L }` |
@@ -39,6 +41,7 @@ Do what is asked, only that, and at once. Say in one short line what you changed
 | call nitro turbo | `words { nitro: "Turbo" }` |
 | start button should say vroom | `words { race: "Vroom!" }` |
 | when i win it should say you are the king | `words { win: "You are king" }` |
+| speed in mph | `words { speed_unit: "mph" }`: the numbers change with it |
 | put it in spanish | every word of the list below in a `words` block, such as `words { race: "Correr", settings: "Ajustes" }` |
 | no map | `screen playing { map: off }` |
 | speed at the top | `screen playing { speed: top }` |
@@ -56,7 +59,7 @@ Do what is asked, only that, and at once. Say in one short line what you changed
 - "Buttons too small" or "too big" is one size up or down: S, M, L. Already L? Then `buttons_see: 0.8`, and say that this is the largest.
 - "Too hard" or "too easy" is the race last spoken of, or else the first three.
 - "A bit" is 0.15, "more" is 0.3, "much more" is all the way to 0 or 1.
-- "I don't like it" about the looks: another `base`, nothing else.
+- "I don't like it" about all of the looks: another `base`, nothing else. About one thing, such as the font or a colour: only that one, and the `base` stays.
 - "Like before" is `undo` right after a `write`; later, take the line out again.
 - A wish that no block can do, such as a photo, a voice or a new button: say so in one line, and offer the nearest thing here.
 
@@ -75,8 +78,9 @@ style {
 |---|---|
 | `base` | street: dark glass, quick. paper: a drawn notebook, cute. chrome: a classic dashboard, luxury |
 | `accent` | the bright colour of the main button, bars and marks. Street without one takes the `glow` of each place |
-| `second` | the colour of stars and prizes |
-| `panel` | the colour of boxes and buttons. The kit chooses the colour of the words on it |
+| `second` | the colour beside it: lines, marks and the stars |
+| `stars` | the colour of the stars alone |
+| `panel` | the colour of boxes and buttons. The kit chooses the colour of the words on it. A colour that you name is kept: where it is hard to see, it gets an edge |
 | `panel_see` | 0.2 to 1: how solid the boxes are |
 | `letters` | narrow, wide, round, thin, stencil, hand |
 | `corners` | cut, round, square, pill |

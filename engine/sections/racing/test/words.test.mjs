@@ -13,7 +13,8 @@ import { buildersOf, wordScreens } from '../kit/screens.mjs';
 import { STYLES } from '../ui/styles.mjs';
 import { OURS, WORDS } from '../ui/words.mjs';
 import { CAST_WORDS, REWARD_WORDS } from '../ui/reward-words.mjs';
-import { goodText, nextText } from '../ui/reward-texts.mjs';
+import { gainOf } from '../rules/next.mjs';
+import { gainText, goodText, nextText } from '../ui/reward-texts.mjs';
 import { goalSays } from '../rules/watch.mjs';
 import { saysOf } from '../rules/cast.mjs';
 import { files as plain } from './old/old.mjs';
@@ -148,6 +149,23 @@ test('names and words in Hindi, Persian and with joined emoji are taken, counted
   // A sign over or under another takes no room of its own.
   const { text: font } = fontsFor(game.style);
   assert.equal(widthOf(font, 'कि'), widthOf(font, 'क'));
+});
+
+test('a speed is in the unit that the game writes beside it, on every screen and for every upgrade', () => {
+  const texts = (text, name) => { const { game } = made(text); return textsOf(placeScreen(game, 'playing', buildersOf(game).playing, [800, 360], '#35e0ff')).find(({ id }) => id === 'speedNo').text; };
+  const kmh = texts('');
+  assert.equal(texts('words { speed_unit: "mph" }'), Math.round(kmh * 0.621371));
+  assert.equal(texts('words { speed_unit: "MPH" }\nstyle { base: chrome }'), Math.round(kmh * 0.621371));
+  assert.equal(texts('words { speed_unit: "KMH" }'), kmh);
+  // The needle of the dial stands where it stood.
+  const needle = (text) => { const { game } = made(`style { base: chrome }\n${text}`); return placeScreen(game, 'playing', buildersOf(game).playing, [800, 360], '#35e0ff').placed.parts.flatMap(({ node }) => [...walk(node)]).find(([{ id }]) => id === 'needle')[0].value; };
+  assert.equal(needle('words { speed_unit: "mph" }'), needle(''));
+  const { words } = made('words { speed_unit: "mph" }').game;
+  const { now, then } = gainOf(sample, sample.cars[0], { engine: 0, tyres: 0, nitro: 0 }, 'engine');
+  const [top, to] = now.map((one, i) => gainText(words, one, then[i]));
+  assert.deepEqual([top.now, top.faster], [Math.round(now[0].value * 0.621371), `${Math.round(then[0].value * 0.621371) - top.now} mph faster`]);
+  assert.deepEqual([to.name, to.now, to.faster], [`0 to ${Math.round(now[1].to * 0.621371)}`, now[1].value, null]);
+  assert.match(gainText(sample.words, now[0], then[0]).faster, /^\d+ km\/h faster$/);
 });
 
 test('words that leave out what the game puts in are told of', () => {

@@ -10,6 +10,7 @@ import { drawScreen, placeScreen, screenFindings, SIZES } from '../kit/screens.m
 import { isTall, Layout, placeParts, SWIPE, unitFor } from '../ui/layout.mjs';
 import { inkOf, shapesOf } from '../ui/paint.mjs';
 import { button, col, placedAs, say } from '../ui/parts.mjs';
+import { skin } from '../ui/skin.mjs';
 import { contrast, LETTERS, paletteOf, PLAIN, READABLE, styleNotes, typeOf, wholeStyle } from '../ui/style.mjs';
 
 const STYLE = { ...PLAIN, letters: 'narrow' };
@@ -72,27 +73,33 @@ describe('colours', () => {
     assert.deepEqual(Object.entries(weak).map(([what, list]) => `${what}: ${list.length}, such as ${list[0]}`), []);
   });
 
-  test('what an accent fills can be told from the panel, and white words stay white on a strong colour', () => {
-    const p = (accent, panel, surface = 'paper') => paletteOf({ ...STYLE, surface, accent, panel });
-    assert.ok(contrast(p('#fbf2dc', '#fbf2dc').accent, '#fbf2dc') >= 3);
-    assert.equal(p('#cf3a21', '#fbf2dc').accent, '#cf3a21');
-    // One that is the panel's own colour becomes the ink, not a grey between both.
-    assert.equal(p('#fbf2dc', '#fbf2dc').accent, p('#cf3a21', '#fbf2dc').ink);
-    // And the note says what a light one needs.
-    const [{ text }] = styleNotes({ ...STYLE, surface: 'paper', accent: '#00ff00', panel: '#fbf2dc', panel_see: 1 });
-    const [, light, dark] = text.match(/keep (#\w{6}).* panel (#\w{6})/);
-    assert.equal(light, '#00ff00');
-    assert.ok(contrast(light, dark) >= 3 && contrast('#ffffff', dark) >= READABLE);
-    assert.ok(contrast(p('#1f8a4c', '#fbf2dc').onAccent, '#ffffff') < 1.2);
-    // The main button has an edge of its own, so on a light panel it keeps the colour that was asked for.
-    for (const surface of ['paper', 'metal']) {
-      const { button } = p('#ff5fa8', '#fbf2dc', surface);
-      assert.equal(button.fill, '#ff5fa8');
-      assert.ok(contrast(button.ink, '#000000') < 2);
+  test('a colour that somebody names is seen as it is: an edge or another ink helps, never another colour', () => {
+    const colours = ['#e02020', '#ff0000', '#ff5fa8', '#ffd23f', '#2fd07a', '#1f4fd8', '#0b0d14', '#ffffff', '#8a3ffc', '#fbf2dc'];
+    for (const surface of ['glass', 'paper', 'metal']) for (const panel of [...colours, '#cfd5dc']) for (const accent of colours) {
+      const p = paletteOf({ ...STYLE, surface, accent, panel });
+      const label = `${accent} on ${panel} ${surface}`;
+      const same = (a, b) => [1, 3, 5].every((i) => Math.abs(parseInt(a.slice(i, i + 2), 16) - parseInt(b.slice(i, i + 2), 16)) <= 26);
+      assert.ok(same(p.button.fill, accent), `${label}: ${p.button.fill}`);
+      assert.ok(contrast(p.button.ink, p.button.fill) >= READABLE, label);
+      if (accent !== panel) assert.ok(p.accent === accent || contrast(accent, panel) < 1.25, `${label}: ${p.accent}`);
+      assert.ok(contrast(accent, panel) >= 2.9 || p.seam === p.ink, `${label} has no edge`);
     }
-    assert.ok(contrast(p('#fff6d0', '#fbf2dc').button.fill, '#fbf2dc') >= 1.9);
-    assert.match(styleNotes({ ...STYLE, surface: 'paper', accent: '#fbf2dc', panel: '#fbf2dc', panel_see: 1 }).map(({ text }) => text).join(), /accent #fbf2dc/);
-    assert.deepEqual(styleNotes({ ...STYLE, surface: 'paper', accent: '#cf3a21', panel: '#fbf2dc', panel_see: 1 }), []);
+    // Red words on blue would become pink ones: they have the ink of the panel.
+    const p = paletteOf({ ...STYLE, accent: '#e02020', panel: '#1f4fd8' });
+    assert.deepEqual([p.button.fill, p.accentInk, p.seam], ['#e02020', p.ink, p.ink]);
+    const main = (surface) => skin({ ...STYLE, surface }, paletteOf({ ...STYLE, surface, accent: '#e02020', panel: '#1f4fd8' }), 'main', 300, 52, 1);
+    for (const surface of ['glass', 'metal']) assert.ok(main(surface).some(({ stroke, width }) => stroke === p.ink && width === 2), surface);
+    assert.deepEqual(styleNotes({ ...STYLE, accent: '#e02020', panel: '#1f4fd8', panel_see: 1 }), []);
+    assert.match(styleNotes({ ...STYLE, surface: 'paper', accent: '#fbf2dc', panel: '#fbf2dc', panel_see: 1 }).map(({ text }) => text).join(), /accent #fbf2dc is the panel colour/);
+  });
+
+  test('the colour of the stars is the second one that the author names, or their own', () => {
+    const bases = { one: { surface: 'glass', usual: { ...STYLE, second: '#2f7fc4', accent: null } } };
+    const of = (given) => { const style = wholeStyle(given, bases); const { gold } = paletteOf(style); const [[{ fill }]] = shapesOf({ kind: 'stars', all: 3, won: 1, box: [0, 0, 60, 20] }, { style, p: paletteOf(style), unit: 1 }).stars; assert.equal(fill, gold); return gold; };
+    assert.deepEqual([of(null), of({ second: '#8a3ffc' }), of({ stars: '#ff5fa8' }), of({ second: '#8a3ffc', stars: '#ff5fa8' })], ['#ffcf33', '#8a3ffc', '#ff5fa8', '#ff5fa8']);
+    // One that is lost on the panel has an edge.
+    const style = wholeStyle({ stars: '#401060', panel: '#0b0d14' }, bases);
+    assert.ok(shapesOf({ kind: 'stars', all: 3, won: 1, box: [0, 0, 60, 20] }, { style, p: paletteOf(style), unit: 1 }).stars[0].some(({ stroke }) => stroke));
   });
 
   test('a panel is only as clear as its text allows, over a white and a black game', () => {
@@ -102,8 +109,8 @@ describe('colours', () => {
 
   test('what a game does not say comes from the complete style', () => {
     const bases = { one: { surface: 'glass', usual: { panel: '#111111', border: 0 } }, two: { surface: 'paper', usual: { panel: '#eeeeee', border: 2 } } };
-    assert.deepEqual(wholeStyle(null, bases), { base: 'one', surface: 'glass', panel: '#111111', border: 0 });
-    assert.deepEqual(wholeStyle({ base: 'two', border: 5, panel: null }, bases), { base: 'two', surface: 'paper', panel: '#eeeeee', border: 5 });
+    assert.deepEqual(wholeStyle(null, bases), { base: 'one', surface: 'glass', stars: null, panel: '#111111', border: 0 });
+    assert.deepEqual(wholeStyle({ base: 'two', border: 5, panel: null }, bases), { base: 'two', surface: 'paper', stars: null, panel: '#eeeeee', border: 5 });
   });
 });
 

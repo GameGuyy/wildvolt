@@ -38,10 +38,11 @@ export function shapesOf(node, { style, p, unit: u, see = 0.5 }) {
     const k = Math.min(each, h) / 24;
     // `open`: on the game itself, which a screen darkens.
     const empty = node.open ? { fill: '#ffffff', alpha: 0.34 } : { glass: { fill: p.ink, alpha: 0.3 }, paper: { fill: p.ink, alpha: 0.2 }, metal: { fill: p.unlit } }[style.surface];
+    const metal = style.stars ? [[0, blend(p.gold, '#ffffff', 0.55)], [0.5, p.gold], [1, blend(p.gold, '#000000', 0.25)]] : [[0, '#fff0b8'], [0.5, p.gold], [1, '#c07a00']];
     out.stars = Array.from({ length: node.all }, (_, i) => {
       const d = moved(STAR, (x, y) => [x * k + i * each, y * k + (h - 24 * k) / 2]);
       const edge = style.surface === 'paper' ? [{ d, stroke: p.ink, width: 1.4 * u }] : style.surface === 'metal' ? [{ d, stroke: '#1a212b', width: u, alpha: 0.7 }] : [];
-      return i < node.won ? [{ d, fill: style.surface === 'metal' ? { from: [0, 0], to: [0, h], stops: [[0, '#fff0b8'], [0.5, p.gold], [1, '#c07a00']] } : p.gold }, ...edge] : [{ d, ...empty }, ...edge];
+      return i < node.won ? [{ d, fill: style.surface === 'metal' ? { from: [0, 0], to: [0, h], stops: metal } : p.gold }, ...(p.starSeam && !edge.length ? [{ d, stroke: p.starSeam, width: 1.4 * u }] : edge)] : [{ d, ...empty }, ...edge];
     });
   }
   if (node.kind === 'bar') {
@@ -56,7 +57,7 @@ export function shapesOf(node, { style, p, unit: u, see = 0.5 }) {
     const { surface } = style;
     const inset = { glass: 7, paper: 14, metal: 10.5 }[surface] * u;
     out.ring = { line: padEdge(style, w, h, u, { way: node.way, inset }), width: (surface === 'glass' ? 6 : 7) * u, full: p.accent, mark: surface === 'paper' ? '#f0a800' : '#ffcf33' };
-    out.back = [{ d: poly(out.ring.line, true), stroke: surface === 'paper' ? p.dark : '#ffffff', width: out.ring.width, alpha: 0.22 }];
+    out.back = [{ d: poly(out.ring.line, true), stroke: surface === 'paper' ? p.dark : '#ffffff', width: out.ring.width, alpha: p.seam ? 0.6 : 0.22 }];
   }
   if (node.kind === 'switch') out.back = switchShapes(style, p, w, Math.min(h, 30 * u), u, node.on).map((shape) => lower(shape, (h - Math.min(h, 30 * u)) / 2));
   if (node.kind === 'knob') out.back = [{ d: circle(w / 2, h / 2, w / 2 - 1), fill: style.surface === 'glass' ? p.ink : p.accent, alpha: 0.95 }, { d: circle(w / 2, h / 2, w / 2 - 2), stroke: '#000000', width: 2 * u, alpha: 0.35 }];
