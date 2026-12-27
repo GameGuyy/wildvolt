@@ -4,6 +4,12 @@
 /** What any game may hold. */
 const LIMITS = { files: 40, fileBytes: 200_000, name: 40, problems: 40, problem: 500, fileName: 80 };
 
+/** What may stand in words for the player in braces: {n} or {nitro:small}. */
+const HOLE = /\{(\w+)(:small)?\}/g;
+const holesIn = (said) => [...new Set([...said.matchAll(HOLE)].map(([hole]) => hole.replace(':small', '')))];
+/** How many letters words have. What is put in counts as three. */
+const lettersOf = (said) => [...said.replace(HOLE, '000')].length;
+
 // ---- Rules for a value. `usual` is the value when the line is left out; without one the line is needed. ----
 
 export const number = (min, max, usual, whole = false) => ({ type: 'number', min, max, usual, whole });
@@ -13,6 +19,8 @@ export const word = (words, usual) => ({ type: 'word', words, usual });
 export const colour = (usual, orNone = false) => ({ type: 'colour', usual, orNone });
 export const name = (what, usual) => ({ type: 'name', what, usual });
 export const yesNo = (usual) => ({ type: 'yesno', usual });
+/** Words for the player, at most `most` letters. What a line of the usual words puts in, such as {n}, another may put in too. */
+export const text = (usual, most) => ({ type: 'text', usual, most, holes: holesIn(usual) });
 /**
  * Where a part of a screen stands, and how large: `top_right M`, `under speed`, `off`. Gives { place, size }, where the
  * place may be { under: 'speed' }. `parts` are the names it may stand beside; `stays` says why it cannot be off.
@@ -292,12 +300,29 @@ export class Reader {
       return token.value.trim();
     }
     if (rule.type === 'place') return this.place(rule, key, token, wrong);
+    if (rule.type === 'text') return this.words(rule, key, token, wrong);
     const words = rule.type === 'yesno' ? ['yes', 'no'] : rule.words;
     if (token.type !== 'word' || !words.includes(token.value)) {
       const text = token.type === 'word' || token.type === 'string' ? token.value : '';
       return wrong(`${key} cannot be ${shown(token)}. ${suggest(text, words)}`);
     }
     return rule.type === 'yesno' ? token.value === 'yes' : token.value;
+  }
+
+  /** Words for the player. When they cannot be used, the game keeps its usual ones and the person is told. */
+  words({ usual, most, holes }, key, first, wrong) {
+    if (first.type !== 'string' && first.type !== 'word') return wrong(`${key} must be words in quotes, as in ${key}: ${quote(usual)}, not ${shown(first)}.`);
+    const more = [];
+    while (first.type === 'word' && this.now.type === 'word' && this.now.line === first.line && !isMark(this.after, ':')) more.push(this.take().value);
+    if (more.length) return wrong(`Put quotes round the words, as in ${key}: ${quote([first.value, ...more].join(' '))}.`);
+    const text = first.value.trim();
+    if (!text) return wrong(`${key} has no letters. Write at least one, or take the line out for ${quote(usual)}.`);
+    if (/\p{C}/u.test(text)) return wrong(`${key} holds letters that cannot be seen. Type it again.`);
+    const odd = holesIn(text).find((hole) => !holes.includes(hole));
+    if (odd) return wrong(`${key} cannot hold ${cut(odd)}. ${holes.length ? `It can hold ${holes.join(' and ')}.` : 'Write it without { and }.'}`);
+    if (lettersOf(text) <= most) return text;
+    this.report(first.line, `${key} has room for ${most} letters and ${quote(text)} has ${lettersOf(text)}, so the game says ${quote(usual)}. Write a shorter one.`, 'warn');
+    return usual;
   }
 
   /** The rest of a place, after its first word. */

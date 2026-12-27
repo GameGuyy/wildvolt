@@ -18,7 +18,7 @@ export const JUDGED = [...Object.values(SIZES), [667, 320], [360, 640]];
 export function placeScreen(game, name, build, [w, h], glow) {
   const { style } = game;
   const asked = game.screens[name];
-  const about = { style, p: paletteOf(style, glow), w, h, tall: isTall(w, h), unit: unitFor(w, h), arrange: asked?.arrange, places: asked?.usual ?? {} };
+  const about = { style, words: game.words, p: paletteOf(style, glow), w, h, tall: isTall(w, h), unit: unitFor(w, h), arrange: asked?.arrange, places: asked?.usual ?? {} };
   const { shade, parts, keep } = build(about);
   return { name, about, shade, keep, placed: placeParts(new Layout(style, about.unit, measurer(fontsFor(style))), parts, { w, h, keep }) };
 }
@@ -118,13 +118,15 @@ const STROKE = 1.3;
 
 /**
  * What is wrong with one screen: { part, key, text, note, once }[], the same words for both ways to hold a phone. `key`
- * is the line of the game that decides about it: 'style accent', 'screen playing speed', 'game', 'car Comet'. `note`: it
+ * is the line of the game that decides about it: 'style accent', 'words race', 'screen playing speed', 'game', 'car Comet'. `note`: it
  * is only told, not wrong. `once`: findings with the same one are the same, on whatever screen.
  */
 export function screenFindings({ name, about, keep, placed }) {
   const found = [];
   const say = (part, key, text, more) => found.push({ part, key, text, ...more });
-  const { w, h, tall } = about;
+  const { w, h, tall, words } = about;
+  /** The line of the game's own word that a text is. */
+  const wordKey = (text) => { const key = Object.keys(words).find((one) => words[one] === text); return key && `words ${key}`; };
   const held = `${Math.min(w, h) < 360 || Math.max(w, h) < 700 ? 'a small phone' : 'the phone'} is held ${tall ? 'upright' : 'sideways'}`;
   /**
    * The part whose line can help: of these the one that the author placed, or the one placed in the same column that
@@ -168,7 +170,7 @@ export function screenFindings({ name, about, keep, placed }) {
     for (const [node, above] of walk(part.node)) {
       if (node.hide || above.some((box) => box.hide)) continue;
       if (node.press && (node.box[2] < TOUCH - 0.5 || node.box[3] < TOUCH - 0.5)) say(part.name, key, `the button ${node.press} is smaller than a finger needs (44)`);
-      if (node.text !== undefined) for (const one of textFindings(node, [...above, node].filter((box) => box.skin), about, held)) say(part.name, one.key ?? node.from ?? key, one.text, one);
+      if (node.text !== undefined) for (const one of textFindings(node, [...above, node].filter((box) => box.skin), about, held)) say(part.name, one.key ?? node.from ?? wordKey(node.text) ?? key, one.text, one);
     }
   }
   return found.map(({ part, key, text, note, once }) => ({ part, key, text, note, once }));

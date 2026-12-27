@@ -47,10 +47,11 @@ export const setNeedle = (el, value) => { if (el) el.lastElementChild.style.tran
 
 export class Screens {
   /** `style` and `places` are what the game was compiled with; without them the page is plain. */
-  constructor({ style = PLAIN, screens = {}, title }) {
+  constructor({ style = PLAIN, screens = {}, title, words }) {
     this.style = style;
     this.asked = screens;
     this.title = title;
+    this.words = words;
     this.shown = new Map(); // name: { build, press, el, placed, kept }
     this.glow = '#35e0ff';
     this.p = paletteOf(style, this.glow);
@@ -75,7 +76,7 @@ export class Screens {
   /** What the builders of screens get to know. */
   about(name) {
     const [w, h] = [innerWidth, innerHeight];
-    return { style: this.style, p: this.p, w, h, tall: isTall(w, h), unit: unitFor(w, h), arrange: this.asked[name]?.arrange, places: this.asked[name]?.usual ?? {} };
+    return { style: this.style, words: this.words, p: this.p, w, h, tall: isTall(w, h), unit: unitFor(w, h), arrange: this.asked[name]?.arrange, places: this.asked[name]?.usual ?? {} };
   }
 
   /** Draws one tree into `el`, which is no part of a screen, in the middle and `top(w, h, about)` points from the top. */

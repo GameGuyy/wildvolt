@@ -1,8 +1,33 @@
-// The words `style { ... }` and `screen playing { ... }` of the game language, for any section that has styles.
-import { fillOrUsual, onlyBlock, place, quote, suggest, word } from '../lang.mjs';
+// The blocks of the game language that make a game somebody's own: `words { ... }` for every section, `style { ... }` and
+// `screen playing { ... }` for those that have styles.
+import { fillOrUsual, onlyBlock, place, quote, suggest, text, word } from '../lang.mjs';
 import { styleFields, styleNotes, wholeStyle } from './style.mjs';
+import { TEXTS } from './texts.mjs';
 
-/** The fields of both blocks, for a section's language. `styles` and `screens` are as in sections/racing/ui/styles.mjs. */
+/** The fields of the blocks that every section has. `texts` are the words that the section adds, as in texts.mjs. */
+export const ownFields = (texts) => ({
+  words: Object.fromEntries(Object.entries({ ...TEXTS, ...texts }).map(([key, [usual, most]]) => [key, text(usual, most)])),
+});
+/** Their names: a game has one of each, and it needs no name of its own. */
+export const OWN = ['words'];
+
+/** { words } of a game, with every value filled in. */
+export function ownOf(blocks, texts, reportIn) {
+  const fields = ownFields(texts);
+  const read = (type) => { const block = onlyBlock(blocks, type, reportIn); return fillOrUsual(block, fields[type], () => {}); };
+  return { words: joined(read('words')) };
+}
+
+/** Puts the names of words in: {nitro} becomes the game's word for it. */
+function joined(words) {
+  const small = (said) => (/^\p{Lu}\p{Ll}/u.test(said) ? said[0].toLowerCase() + said.slice(1) : said);
+  return Object.fromEntries(Object.entries(words).map(([key, said]) => [key, (said ?? '').replace(/\{(\w+)(:small)?\}/g, (hole, name, low) => {
+    if (!Object.hasOwn(words, name)) return hole;
+    return low ? small(words[name] ?? '') : words[name] ?? '';
+  })]));
+}
+
+/** The fields of `style` and `screen`, for a section's language. `styles` and `screens` are as in sections/racing/ui/styles.mjs. */
 export function uiFields(styles, screens) {
   const of = ({ arrange, parts }) => ({
     ...(arrange.length ? { arrange: word(arrange, null) } : {}),

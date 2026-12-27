@@ -2,12 +2,13 @@
 import { clamp } from '../../../core/maths.mjs';
 import { drawScreen, JUDGED, placeScreen, screenFindings, screenSheet, SIZES } from '../../../core/kit/screens.mjs';
 import { openMiddle } from '../../../core/ui/layout.mjs';
+import { moveCard, noPictureCard, testedCard, testStoppedCard } from '../../../core/ui/cards.mjs';
 import { pauseScreen, settingsScreen, startScreen } from '../../../core/ui/parts.mjs';
+import { written } from '../../../core/ui/texts.mjs';
 import { Chase } from '../page/chase.js';
 import { frameAt } from '../rules/track.mjs';
 import { outline } from '../ui/outline.mjs';
-import { HINTS } from '../ui/playing.mjs';
-import { finishScreen, menuFacts, menuScreen, playingScreen } from '../ui/screens.mjs';
+import { countWord, finishScreen, menuFacts, menuScreen, playingScreen, saidWord } from '../ui/screens.mjs';
 import { roadOf } from './playtest.mjs';
 import { Scene } from './scene.mjs';
 
@@ -16,6 +17,7 @@ import { Scene } from './scene.mjs';
  * the longest names. `have`: what the player has.
  */
 export function buildersOf(game, longest, have = { stars: Math.min(7, game.races.length * 3), won: 2, best: 0 }) {
+  const { words } = game;
   const { track } = roadOf(game, game.races[0]);
   const cars = game.races[0].rivals + 1;
   const dots = ({ paint, w, h, about }) => {
@@ -33,36 +35,64 @@ export function buildersOf(game, longest, have = { stars: Math.min(7, game.races
   return {
     start: (about) => startScreen(about, { title: game.title }),
     menu: (about) => menuScreen(about, { ...menuFacts(game, car, race, have), track: roadOf(game, game.races[race]).track }, game.screens.menu.places),
-    playing: (about) => playingScreen(about, { place: 2, cars, lap: game.races[0].laps > 1 ? `Lap 1/${game.races[0].laps}` : 'Sprint', clock: '0:41.7', speed: Math.round(game.cars[0].speed * 0.94), nitro: 0.62, track, dots, hint: HINTS.drift }, game.screens.playing.places),
-    pause: (about) => pauseScreen(about, { home: 'Garage' }),
+    playing: (about) => playingScreen(about, { place: 2, cars, lap: game.races[0].laps > 1 ? `${words.lap} 1/${game.races[0].laps}` : words.sprint, clock: '0:41.7', speed: Math.round(game.cars[0].speed * 0.94), nitro: 0.62, track, dots, hint: words.hint_drift }, game.screens.playing.places),
+    pause: (about) => pauseScreen(about, { home: words.garage }),
     finish: (about) => finishScreen(about, longest
-      ? { place: 5, seconds: 108.95, stars: 0, race: game.races[race].name, news: ['New best time!'], hasNext: true, podium: [...[1, 2, 3].map((place) => ({ place, name: game.cars[car].name })), { place: 5, me: true }] }
-      : { place: 1, seconds: 78.95, stars: 3, race: game.races[race].name, news: ['New best time!'], hasNext: true, podium: [{ me: true, place: 1 }, { name: rival, place: 2 }, { place: 3, name: game.cars[Math.min(1, game.cars.length - 1)].name }] }),
+      ? { place: 5, seconds: 108.95, stars: 0, race: game.races[race].name, news: [words.new_best], hasNext: true, podium: [...[1, 2, 3].map((place) => ({ place, name: game.cars[car].name })), { place: 5, me: true }] }
+      : { place: 1, seconds: 78.95, stars: 3, race: game.races[race].name, news: [words.new_best], hasNext: true, podium: [{ me: true, place: 1 }, { name: rival, place: 2 }, { place: 3, name: game.cars[Math.min(1, game.cars.length - 1)].name }] }),
     settings: (about) => settingsScreen(about, { rows: [
-      { key: 'sound', text: 'Sound', on: true }, { key: 'music', text: 'Music', on: true }, { key: 'vibration', text: 'Vibration', on: true }, { key: 'calm', text: 'Less movement', on: false },
-      { key: 'steering', text: 'Steering', value: 'buttons', names: { buttons: 'Buttons', drag: 'Drag', tilt: 'Tilt' } },
+      { key: 'sound', text: words.sound, on: true }, { key: 'music', text: words.music, on: true }, { key: 'vibration', text: words.vibration, on: true }, { key: 'calm', text: words.less_movement, on: false },
+      { key: 'steering', text: words.steering, value: 'buttons', names: { buttons: words.by_buttons, drag: words.by_drag, tilt: words.by_tilt } },
     ] }),
   };
 }
 
+/**
+ * What else a player may read, as [name of the screen, how it is built][]: the smaller cards, words that flash up,
+ * hints, and what the garage and the finish say in other cases.
+ */
+export function wordScreens(game) {
+  const { words } = game;
+  const line = 'WVR-1-0-7-0-abcdef';
+  const card = (build, told) => ['card', (about) => build(about, { ...told, line, home: words.garage })];
+  const facts = { ...menuFacts(game, 0, 0, { stars: 0, won: 0, best: 0 }), track: null };
+  const menu = (more) => ['menu', (about) => menuScreen(about, { ...facts, ...more }, game.screens.menu.places)];
+  const hint = (key) => ['playing', (about) => playingScreen(about, { place: 1, cars: 6, lap: words.sprint, clock: '0:41.7', speed: 288, nitro: 0.5, track: null, dots: () => {}, hint: words[key] }, game.screens.playing.places)];
+  const flash = (build, text) => ['flash', (about) => ({ shade: null, parts: [{ name: 'said', place: 'middle', make: () => build(about, text, '#7dff8a') }] })];
+  const air = (time, weather) => `${words[time]}, ${words[weather]}`;
+  return [
+    ...['moved', 'wrong_line', 'move_how', 'copy_by_hand', 'copied'].map((key) => card(moveCard, { told: words[key] })),
+    card(testStoppedCard), card(testedCard, { good: true }), card(testedCard, { good: false }), card(testedCard, { told: words.copy_by_hand }), card(noPictureCard),
+    menu({ notice: words.no_tilt, need: 1, carNote: written(words.need_star, { n: 1 }), raceNote: `${written(words.laps, { n: 3 })} · ${air('day', 'rain')}`, best: words.one_rival }),
+    menu({ notice: words.not_kept, need: 12, carNote: written(words.need_stars, { n: 12 }), raceNote: `${words.one_lap} · ${air('dusk', 'dust')}`, best: written(words.rivals, { n: 5 }) }),
+    menu({ raceNote: `${words.sprint} · ${air('night', 'snow')}`, best: written(words.best, { time: '1:18.95' }) }),
+    ...['hint_buttons', 'hint_drag', 'hint_tilt', 'hint_nitro', 'hint_again', 'testing', 'no_tilt'].map(hint),
+    ...['perfect', 'near_miss', 'crash', 'knockout', 'knocked_out', 'last_lap', 'trick'].map((key) => flash(saidWord, words[key])),
+    ...['spin', 'roll', 'flip', 'trick'].flatMap((key) => ['double', 'triple'].map((times) => flash(saidWord, `${words[times]} ${words[key]}!`))),
+    ...['go', 'win', 'finish'].map((key) => flash(countWord, words[key])),
+    ...[1, 2, 3, 4].map((place) => ['finish', (about) => finishScreen(about, { place, seconds: 80, stars: 4 - place, race: game.races[0].name, news: [written(words.new_car, { car: game.cars[0].name })], podium: [{ place, me: true }], hasNext: place > 1 })]),
+  ];
+}
+
 const glowOf = (game) => game.looks[game.tracks.find(({ name }) => name === game.races[0].track).look].glow;
-const placed = (game, builders, size) => Object.entries(builders).map(([name, build]) => placeScreen(game, name, build, size, glowOf(game)));
+const placed = (game, screens, size) => screens.map(([name, build]) => placeScreen(game, name, build, size, glowOf(game)));
 
 /** The line of the game that a finding is about, in words. `key` is as in screenFindings. */
 function lineOf(key, find, title) {
   const [type, name, part] = key.split(' ');
   const rest = key.slice(type.length + 1);
-  const { file, line } = type === 'style' ? find.at('style', '', name) : type === 'screen' ? find.at('screen', name, part) : find.at(type, type === 'game' ? title : rest);
+  const { file, line } = ['style', 'words'].includes(type) ? find.at(type, '', name) : type === 'screen' ? find.at('screen', name, part) : find.at(type, type === 'game' ? title : rest);
   if (file) return `${JSON.stringify(file)} line ${line}`;
-  return type === 'style' ? `add a line "${name}: ..." to a style block` : `add a block: screen ${name} { ... }`;
+  return ['style', 'words'].includes(type) ? `add a line "${name}: ..." to a ${type} block` : `add a block: screen ${name} { ... }`;
 }
 
 /** What is wrong with the screens, and what is only told: { findings, notes }, both { level, text }[], each with the line to change. `find` is from makeFinder. */
 export function judgeScreens(game, find) {
   const seen = new Map();
-  for (const longest of [false, true]) {
+  const all = [...[false, true].map((longest) => Object.entries(buildersOf(game, longest))), wordScreens(game)];
+  for (const screens of all) {
     for (const size of JUDGED) {
-      for (const screen of placed(game, buildersOf(game, longest), size)) {
+      for (const screen of placed(game, screens, size)) {
         for (const { part, key, text, note, once } of screenFindings(screen)) {
           const same = once ?? `${screen.name} ${part} ${text.replace(/ when (the|a small) phone is held \w+/, '')}`;
           if (!seen.has(same)) seen.set(same, { level: note ? 'NOTE' : 'WARN', text: `Screen ${screen.name}: ${text} -> ${lineOf(key, find, game.title)}` });
@@ -70,8 +100,8 @@ export function judgeScreens(game, find) {
       }
     }
   }
-  const all = [...seen.values()];
-  return { findings: all.filter(({ level }) => level === 'WARN'), notes: all.filter(({ level }) => level === 'NOTE') };
+  const told = [...seen.values()];
+  return { findings: told.filter(({ level }) => level === 'WARN'), notes: told.filter(({ level }) => level === 'NOTE') };
 }
 
 /** The eye behind a car, where the page's camera settles, also for a phone held upright. */
@@ -114,7 +144,7 @@ function drawScreens(game, size, until) {
   const scene = new Scene(game, def, track);
   const [w, h] = SIZES[size];
   const pictures = {};
-  const all = placed(game, buildersOf(game, false), SIZES[size]);
+  const all = placed(game, Object.entries(buildersOf(game, false)), SIZES[size]);
   const drawn = [];
   for (const screen of all) {
     if (drawn.length && Date.now() > until) break;

@@ -26,7 +26,7 @@ const camera = new Chase();
 const racers = new Racers(9);
 const quality = new Quality((navigator.deviceMemory ?? 4) <= 4 && matchMedia('(pointer: coarse)').matches ? 0.7 : 0.9);
 const sound = new RaceSound(game, progress.settings);
-const hud = new Hud(screens, game.screens?.playing.places);
+const hud = new Hud(screens, game.screens.playing.places, game.words);
 const input = new Input();
 
 const app = {
@@ -57,7 +57,6 @@ const run = new Run({ stage, camera, racers, sound, hud, input, quality, setting
 const life = new Life(page, { stage, camera, quality, sound, menu }, {
   playing: 'race',
   turned: 'landscape',
-  testing: 'Testing. The game drives by itself for a moment.',
   parts: game.cars.length + 16,
   scene: run.scene,
   async first() { menu.race = menu.suggest(); await goTo(menu.race); },
@@ -216,7 +215,7 @@ function whenFinished(place, seconds) {
 }
 
 input.onNoTilt = () => {
-  const words = "This phone can't feel tilting here. Steering is back to buttons.";
+  const words = game.words.no_tilt;
   progress.settings.steering = 'buttons';
   app.settingsChanged();
   if (state.at === 'race') hud.hint(words, 5200);

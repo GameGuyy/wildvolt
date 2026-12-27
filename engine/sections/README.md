@@ -253,7 +253,6 @@ of the picture against its height, is set for you.
 |---|---|
 | `playing` | The word for `wvr.at` while a game is played, such as `'race'` |
 | `turned` | How the phone is held: `'landscape'`, `'portrait'` or `'any'` |
-| `testing` | What the phone test says when it starts |
 | `parts` | How many times `step` is called while loading, for the bar |
 | `scene` | What `stage.draw` is given |
 | `first()` | Goes to the first place |

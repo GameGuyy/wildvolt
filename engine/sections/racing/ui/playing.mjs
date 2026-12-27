@@ -8,14 +8,6 @@ import { outline } from './outline.mjs';
 /** Where the player's own car is while racing, in parts of the screen. Nothing may cover it. */
 const CAR = { wide: [0.42, 0.5, 0.16, 0.2], tall: [0.3, 0.53, 0.4, 0.17] };
 
-/** The words that teach the game, in the order in which they can come. */
-export const HINTS = {
-  steer: { buttons: 'Hold an arrow to steer.', drag: 'Drag from side to side to steer.', tilt: 'Tilt your phone to steer.' },
-  drift: 'Hold Drift while you steer. It fills your nitro.',
-  nitro: 'Touch Nitro for a burst of speed.',
-  again: 'Touch Nitro, then again in the yellow part of the ring.',
-};
-
 const live = (id, text, type, sample, more = {}) => say(text, type, { id, sample, live: true, tight: true, ...more });
 
 // ---- What the player reads ----
@@ -52,15 +44,15 @@ const timesOf = {
 
 const speedOf = {
   '[surface:glass': 0,
-  glass: ({ speed }) => row([live('speedNo', speed, 'speed', '888', { align: 'end', ink: undefined }), say('km/h', 'small', { align2: 'end' })], { skin: 'plate', gap: 6, h: 50, pad: [0, 20, 3, 14], justify: 'center' }),
+  glass: ({ speed }, unit) => row([live('speedNo', speed, 'speed', '888', { align: 'end', ink: undefined }), say(unit, 'small', { align2: 'end' })], { skin: 'plate', gap: 6, h: 50, pad: [0, 20, 3, 14], justify: 'center' }),
   ']surface:glass': 0,
   '[surface:paper': 0,
-  paper: ({ speed }) => ({ ...row([live('speedNo', speed, 'speed', '888', { align: 'end' }), say('km/h', 'small')], { skin: 'tag', h: 50, pad: [0, 12], gap: 5, justify: 'center' }), tilt: 1.5 }),
+  paper: ({ speed }, unit) => ({ ...row([live('speedNo', speed, 'speed', '888', { align: 'end' }), say(unit, 'small')], { skin: 'tag', h: 50, pad: [0, 12], gap: 5, justify: 'center' }), tilt: 1.5 }),
   ']surface:paper': 0,
   '[surface:metal': 0,
-  metal: ({ speed }) => ({ dir: 'over', skin: 'face', id: 'speedDial', w: 152, h: 114, kids: [
+  metal: ({ speed }, unit) => ({ dir: 'over', skin: 'face', id: 'speedDial', w: 152, h: 114, kids: [
     { kind: 'dial', id: 'needle', value: speed / 400, w: 152, h: 114, half: true, face: true },
-    { ...col([live('speedNo', speed, 'speed', '888', { align: 'center' }), say('km/h', 'small', { align: 'center', ink: 'dim', least: 0.85, scale: 0.9 })], { align: 'center', gap: 1 }), at: [0.5, 1], dy: -9 },
+    { ...col([live('speedNo', speed, 'speed', '888', { align: 'center' }), say(unit, 'small', { align: 'center', ink: 'dim', least: 0.85, scale: 0.9 })], { align: 'center', gap: 1 }), at: [0.5, 1], dy: -9 },
   ] }),
   ']surface:metal': 0,
 };
@@ -94,13 +86,13 @@ function steering(surface, tall) {
   ] };
 }
 
-function actions(nitro, tall) {
+function actions(words, nitro, tall) {
   const [big, less] = [94, 76];
   const word = (text) => say(text, 'button', { align: 'center', sure: true });
   const [a, b, w, h] = tall ? [[0.2, 1], [1, 0], 110, 172] : [[0, 1], [1, 0], big + less + 12, big + 12];
   return { dir: 'over', w, h, kids: [
-    { ...pad('drift', 'small', [word('Drift')], less, less), at: a },
-    { ...pad('nitro', 'large', [{ kind: 'ring', way: 'large', w: big, h: big, value: nitro }, word('Nitro')], big, big), at: b },
+    { ...pad('drift', 'small', [word(words.drift)], less, less), at: a },
+    { ...pad('nitro', 'large', [{ kind: 'ring', way: 'large', w: big, h: big, value: nitro }, word(words.nitro)], big, big), at: b },
   ] };
 }
 
@@ -108,41 +100,41 @@ function actions(nitro, tall) {
 
 /** `now`: { place, cars, lap, clock, speed, nitro, track, hint }, what it shows at first; the page then writes what changes. */
 export function playingScreen(ctx, now, places = {}) {
-  const { style, p, tall, unit } = ctx;
+  const { style, p, tall, unit, words } = ctx;
   const { surface } = style;
   const usual = { ...ctx.places, ...(tall ? ctx.places.tall : {}) };
-  const lap = () => live('lap', now.lap, 'clock', 'Lap 8/8');
+  const lap = () => live('lap', now.lap, 'clock', `${words.lap} 8/8`);
   const clock = () => live('clock', now.clock, 'clock', '8:88.8');
   // Lap and clock share a plate until the game moves one of them.
   const together = surface !== 'metal' && !places.lap && !places.clock;
   const [w, h, pieces] = BARS[surface];
   const all = [
     { name: 'steering', held: 'steer', make: () => steering(surface, tall) },
-    { name: 'buttons', held: 'act', make: () => actions(now.nitro, tall) },
-    { name: 'pause', first: true, make: () => iconButton('pause', 'pause', 'Pause', { id: 'pause' }) },
+    { name: 'buttons', held: 'act', make: () => actions(words, now.nitro, tall) },
+    { name: 'pause', first: true, make: () => iconButton('pause', 'pause', words.pause, { id: 'pause' }) },
     { name: 'place', first: true, make: () => placeOf[surface](now) },
     { name: 'lap', also: together ? 'clock' : undefined, make: () => timesOf[surface](together ? [lap(), clock()] : [lap()], tall) },
     ...(together ? [] : [{ name: 'clock', make: () => timesOf[surface]([clock()], tall) }]),
     { name: 'map', make: () => mapOf(now, style, p, unit) },
-    { name: 'speed', make: () => speedOf[surface](now) },
+    { name: 'speed', make: () => speedOf[surface](now, words.speed_unit) },
     { name: 'nitro_bar', make: () => ({ kind: 'bar', id: 'bar', value: now.nitro, pieces, w, h, keep: true }) },
   ].map((part) => ({ ...part, place: usual[part.name] }));
   return {
     shade: surface === 'glass' ? { way: 'down', stops: [[0, 0.55], [tall ? 0.24 : 0.34, 0], [1, 0]] } : null,
     keep: { what: 'the player\'s car', box: CAR[tall ? 'tall' : 'wide'] },
-    parts: [...placedAs(all, places), { name: 'hint', place: 'top', last: true, make: () => hintOf(now.hint, style, tall) }],
+    parts: [...placedAs(all, places), { name: 'hint', place: 'top', last: true, make: () => hintOf(now.hint, words, style, tall) }],
   };
 }
 
-function hintOf(text, style, tall) {
-  const words = say(text ?? '', 'note', { id: 'hint', most: tall ? 250 : 350, lines: tall ? 3 : 2, sample: text || HINTS.drift, align: 'center', attr: { role: 'status' }, ink: style.surface === 'metal' ? 'goldInk' : undefined });
-  return { ...col([words], { skin: 'hint', pad: [9, 14], id: 'hintBox', hide: !text }), tilt: tiltOf(style, -0.8) };
+function hintOf(text, words, style, tall) {
+  const line = say(text ?? '', 'note', { id: 'hint', most: tall ? 250 : 350, lines: tall ? 3 : 2, sample: text || words.hint_drift, align: 'center', attr: { role: 'status' }, ink: style.surface === 'metal' ? 'goldInk' : undefined });
+  return { ...col([line], { skin: 'hint', pad: [9, 14], id: 'hintBox', hide: !text }), tilt: tiltOf(style, -0.8) };
 }
 
 // ---- Words that flash up ----
 
 /** A short word about what just happened, on its plate. `tone` is the colour of what happened. */
-export const saidWord = ({ style }, text, tone) => col([say(text, 'said', { tone: style.surface === 'glass' ? tone : undefined, tight: true, align: 'center' })], { skin: 'said', tone, pad: { glass: [8, 26, 12, 24], paper: [6, 26, 14, 26], metal: [10, 34, 18, 34] }[style.surface] });
+export const saidWord = ({ style }, text, tone) => col([say(text, 'said', { least: 0.4, tone: style.surface === 'glass' ? tone : undefined, tight: true, align: 'center' })], { skin: 'said', tone, pad: { glass: [8, 26, 12, 24], paper: [6, 26, 14, 26], metal: [10, 34, 18, 34] }[style.surface] });
 /** The numbers before the start, and the word at the end. */
 export const countWord = ({ style }, text) => (style.surface === 'glass' ? say(text, 'count', { least: 0.35, ink: 'bright', tight: true, align: 'center' })
   : col([say(text, 'count', { least: 0.35, scale: text.length > 3 ? 0.62 : 1, tight: true, align: 'center' })], { skin: 'said', pad: style.surface === 'paper' ? [8, 34, 18, 34] : [16, 40, 24, 40] }));

@@ -2,3 +2,4 @@ node_modules/
 dist/
 *.volt
 *.volt.zip
+wildvolt-early.jsonl

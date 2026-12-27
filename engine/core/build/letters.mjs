@@ -137,6 +137,9 @@ export async function buildLetters() {
   const module = `// Made by build.mjs from the fonts in engine/letters.\nexport const packed = ${JSON.stringify(fonts)};\n/** The font that each comes from, and who made it. */\nexport const sources = ${JSON.stringify(sources)};\n`;
   await writeFile(new URL('letters.mjs', DIST), module);
   const licences = await Promise.all([...texts].map(async ([font, names]) => `==== ${font}, used for ${names.join(' and ')} ====\n\n${(await read(new URL(`${font}/LICENSE`, PACKAGES))).trim()}\n`));
-  await writeFile(new URL('LICENSES.txt', FOLDER), `The letters that Wildvolt builds into games come from these fonts. All are under the SIL Open Font License 1.1.\nEach is changed: only some signs are kept, and they may lean. In a game they carry names of our own.\n\n${licences.join('\n\n')}`);
+  const text = `The letters that Wildvolt builds into games come from these fonts. All are under the SIL Open Font License 1.1.\nEach is changed: only some signs are kept, and they may lean. In a game they carry names of our own.\n\n${licences.join('\n\n')}`;
+  // It is kept in Git: a build that changes nothing leaves it as it is, also with other ends of lines.
+  const kept = new URL('LICENSES.txt', FOLDER);
+  if (await read(kept).catch(() => '') !== text) await writeFile(kept, text);
   return module.length;
 }

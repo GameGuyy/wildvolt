@@ -1,7 +1,7 @@
 // The life of a page: loading, the first touch, Back, leaving and coming back, the picture taken away by the phone,
 // the size of the picture, the frames, and the phone test. What is played in between belongs to the section.
 
-import { cardScreen, note } from '../ui/parts.mjs';
+import { noPictureCard } from '../ui/cards.mjs';
 import { Cards } from './cards.js';
 import { runsWell } from './quality.js';
 import { Screens, setBar } from './screens.js';
@@ -123,8 +123,7 @@ export class Life {
   }
 
   refuse() {
-    const head = "This phone can't draw this game";
-    this.cards.open((about) => cardScreen(about, { head, body: [note('Try another browser, such as Chrome, or a newer phone.')] }), { label: head });
+    this.cards.open(noPictureCard, { label: this.game.words.no_picture });
   }
 
   // ---- From the title to the menu, into a game, and back ----
@@ -315,7 +314,7 @@ export class Life {
     const { state } = this;
     state.test = { gaps: new Float32Array(6000), count: 0, time: 0 };
     await this.play.test();
-    if (state.test) this.play.say(this.play.testing, 6000);
+    if (state.test) this.play.say(this.game.words.testing, 6000);
   }
 
   sample(gap) {

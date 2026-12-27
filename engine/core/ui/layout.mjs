@@ -40,7 +40,7 @@ export class Layout {
     return (this.measure(face, text) + track * [...text].length) * px;
   }
 
-  /** A text that has at most `most` points: broken into lines, then made smaller, and last cut short. */
+  /** A text that has at most `most` points: broken into lines, then made smaller, if need be than its `least`, and last cut short. */
   text(node, most) {
     const look = node.look = typeOf(this.style, node.type ?? 'body', node.ink === 'bright' || node.ink === 'goldBright');
     const full = Math.max(SMALLEST, look.px * this.unit * (node.scale ?? 1));
@@ -48,12 +48,14 @@ export class Layout {
     const text = look.caps ? said.toUpperCase() : said;
     const lines = node.lines ?? 1;
     const room = node.w ? node.w * this.unit : Math.min(most, (node.most ?? Infinity) * this.unit);
-    const least = Math.max(SMALLEST, full * (node.least ?? 0.62));
+    let least = Math.max(SMALLEST, full * (node.least ?? 0.62));
     node.cut = false;
     for (let px = full; ; px = Math.max(least, px * 0.94)) {
       const broken = lines === 1 ? [text] : this.breakUp(node, text, room, px);
       const wide = Math.max(0, ...broken.map((line) => this.widthOf(node, line, px)));
-      if ((wide <= room + 0.01 && broken.length <= lines) || px <= least) {
+      const fits = wide <= room + 0.01 && broken.length <= lines;
+      if (!fits && px <= least && least > SMALLEST) least = SMALLEST;
+      if (fits || px <= least) {
         node.px = px;
         node.said = broken.slice(0, lines);
         const last = node.said.length - 1;

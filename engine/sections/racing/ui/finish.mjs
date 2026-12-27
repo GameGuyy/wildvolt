@@ -11,21 +11,21 @@ const late = (won) => BUILD.rest + won * BUILD.each;
  * three, and the player too when that is not one of them.
  */
 export function finishScreen(ctx, end) {
-  const { style, tall, arrange } = ctx;
+  const { style, tall, arrange, words } = ctx;
   const after = late(end.stars);
-  const [home, again, next] = [['home', 'Garage'], ['again', 'Again'], ['next', end.hasNext ? 'Next race' : 'First race']];
+  const [home, again, next] = [['home', words.garage], ['again', words.again], ['next', end.hasNext ? words.next_race : words.first_race]];
   // Without a star there is no reason to go on: then the large button is for another try.
   const [first, last] = end.stars ? [next, again] : [again, next];
   const main = (more) => button(...first, { skin: 'main', ...more });
   const others = [button(...home), button(...last)];
   const later = (node) => ({ ...node, cls: `${node.cls ?? ''} late`.trim(), after });
-  const words = (more) => [
+  const told = (more) => [
     ...end.news.map((text) => later(say(text, 'button', { cls: 'news', ink: 'accentInk', align: 'center', lines: 2, ...more }))),
-    ...(end.stars ? [] : [say('Finish in the first three to win stars.', 'note', { cls: 'note', align: 'center', lines: 2, ink: 'dim', ...more })]),
+    ...(end.stars ? [] : [say(words.no_stars, 'note', { cls: 'note', align: 'center', lines: 2, ink: 'dim', ...more })]),
   ];
-  const won = (size, more) => stars(end.stars, 3, size, { cls: 'pop', after: BUILD.star, each: BUILD.each, ...more });
+  const won = (size, more) => stars(words, end.stars, 3, size, { cls: 'pop', after: BUILD.star, each: BUILD.each, ...more });
   const times = (type, more) => say(clockText(end.seconds), type, { cls: 'times', align: 'center', ...more });
-  const place = (type, more) => say(placeText(end.place), type, { cls: 'spot', after: BUILD.place, align: 'center', tight: true, ...more });
+  const place = (type, more) => say(placeText(words, end.place), type, { cls: 'spot', after: BUILD.place, align: 'center', tight: true, ...more });
 
   const ways = {
     '[finish:report': 0,
@@ -34,7 +34,7 @@ export function finishScreen(ctx, end) {
       const stamp = { dir: 'over', w: 112, h: 112, skin: 'spot', tilt: -11, cls: 'stamp', kids: [place('place', { cls: '', after: undefined, ink: 'accentInk', scale: 1.1 })] };
       const card = () => ({ ...col([
         row([stamp, col([say(end.race, 'item', { from: `race ${end.race}`, lines: 2, least: 0.7 }), won(34)], { gap: 6, align: 'start', grow: 1 })], { gap: 16 }),
-        line('Your time', clockText(end.seconds)), ...words(),
+        line(words.your_time, clockText(end.seconds)), ...told(),
       ], { skin: 'card', w: tall ? 326 : 356, pad: [18, 20, 16, 20], gap: 8 }), tilt: tiltOf(style, -1.8) });
       const upright = () => col([main({ w: 270, h: 60 }), pair(...others)], { gap: 10, w: 270, pad: [8, 0, 0, 0] });
       const sideways = () => col([{ ...main({ h: 74, w: 212, type: 'large' }), tilt: tiltOf(style, 2) }, ...others], { gap: 12, w: 212 });
@@ -48,7 +48,7 @@ export function finishScreen(ctx, end) {
     podium() {
       const [w, highs] = tall ? [76, [78, 60, 46]] : [84, [70, 52, 38]];
       const step = (one) => {
-        const name = say(one.me ? 'You' : one.name, 'note', { from: `car ${one.name}`, align: 'center', ink: one.me ? 'goldBright' : 'bright', lines: 2, least: 0.8, w });
+        const name = say(one.me ? words.you : one.name, 'note', { from: `car ${one.name}`, align: 'center', ink: one.me ? 'goldBright' : 'bright', lines: 2, least: 0.8, w });
         const block = { dir: 'col', pad: [15, 4, 3, 4], w, h: highs[one.place - 1] ?? 34, skin: 'step', on: Boolean(one.me), kids: [say(String(one.place), 'item', { align: 'center', tight: true })] };
         return col([name, block], { gap: 5 });
       };
@@ -57,7 +57,7 @@ export function finishScreen(ctx, end) {
       const steps = () => row([b, a, ...more].filter(Boolean).map(step), { gap: 4, align: 'end' });
       const head = () => col([
         row([place('place', { ink: 'bright' }), col([won(26, { open: true }), times('button', { ink: 'bright', align: 'start' })], { gap: 4, align: 'start' })], { gap: 16 }),
-        { skin: 'title', w: 190, h: 3 }, ...words({ ink: 'bright', align: 'start', w: 300 }),
+        { skin: 'title', w: 190, h: 3 }, ...told({ ink: 'bright', align: 'start', w: 300 }),
       ], { gap: 7, align: 'start' });
       const upright = () => col([main({ h: 56 }), pair(...others)], { gap: 10, w: 320 });
       const sideways = () => row([{ ...others[0], w: 116 }, main({ h: 56, w: 200 }), { ...others[1], w: 116 }], { gap: 10 });
@@ -73,7 +73,7 @@ export function finishScreen(ctx, end) {
       const top = () => row([{ skin: 'title', w: 8, h: 8, align2: 'fill' }, place('huge'), col([won(32), times('time', { scale: 1.33, align: 'start' })], { gap: 4, align: 'end', grow: 1 })], { gap: 14 });
       return { shade: tall ? shade.down(0, 0.8) : shade.right(0.85), parts: [
         { name: 'card', place: tall ? 'bottom' : 'right', make: () => col([
-          top(), say(end.race, 'item', { from: `race ${end.race}`, lines: 2, least: 0.7, ink: 'dim' }), ...words({ align: 'start' }), later(pair(...others)), later(main()),
+          top(), say(end.race, 'item', { from: `race ${end.race}`, lines: 2, least: 0.7, ink: 'dim' }), ...told({ align: 'start' }), later(pair(...others)), later(main()),
         ], { skin: 'card', w: tall ? 332 : 340, gap: 10, pad: [18, 20, 20, 22] }) },
       ] };
     },

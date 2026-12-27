@@ -208,7 +208,7 @@ describe('a file with only what a game uses', () => {
 describe('findings', () => {
   const screens = { menu: { arrange: null, usual: {}, places: {} } };
   const look = (parts, size = 'wide', style = STYLE) => {
-    const screen = placeScreen({ style, screens }, 'menu', () => ({ shade: null, parts }), SIZES[size]);
+    const screen = placeScreen({ style, screens, words: {} }, 'menu', () => ({ shade: null, parts }), SIZES[size]);
     return screenFindings(screen);
   };
   const part = (make, more = {}) => ({ name: 'card', place: 'middle', make, ...more });

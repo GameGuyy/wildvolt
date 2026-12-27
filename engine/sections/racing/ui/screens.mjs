@@ -2,6 +2,7 @@
 // `placeParts`. The page fills them with what the player has, the kit with an example, and both draw the same.
 import { button, col, iconButton, placedAs, row, say, shade, stars, tiltOf } from '../../../core/ui/parts.mjs';
 import { blend } from '../../../core/ui/style.mjs';
+import { written } from '../../../core/ui/texts.mjs';
 import { outline } from './outline.mjs';
 import { clockText, placeText } from './text.mjs';
 
@@ -9,8 +10,6 @@ export { finishScreen } from './finish.mjs';
 export { countWord, playingScreen, saidAt, saidWord } from './playing.mjs';
 export { clockText, placeText };
 
-const WEATHER = { clear: '', rain: ', rain', dust: ', dust', snow: ', snow' };
-const TIME = { day: 'Day', dusk: 'Dusk', night: 'Night' };
 const clamp1 = (v) => Math.max(0.06, Math.min(1, v));
 
 // ---- The garage ----
@@ -24,35 +23,40 @@ export function menuFacts(game, carIndex, raceIndex, have) {
   const [slow, fast] = [Math.min(...speeds, 250), Math.max(...speeds, 360)];
   const track = game.tracks.find((t) => t.name === race.track);
   const look = game.looks[track.look];
+  const { words } = game;
+  const laps = !track.loop ? words.sprint : race.laps > 1 ? written(words.laps, { n: race.laps }) : words.one_lap;
   return {
     title: game.title, have: have.stars, all: game.races.length * 3, need, car: car.name, won: have.won,
-    carNote: need ? `Win ${need} more star${need > 1 ? 's' : ''} to drive it` : `Car ${carIndex + 1} of ${game.cars.length}`,
-    stats: [['Speed', clamp1(0.3 + 0.7 * ((car.speed - slow) / (fast - slow)))], ['Grip', clamp1(0.15 + 0.85 * car.grip)], ['Nitro', clamp1(0.15 + 0.85 * car.nitro)]],
+    carNote: need ? written(need > 1 ? words.need_stars : words.need_star, { n: need }) : written(words.car_of, { n: carIndex + 1, all: game.cars.length }),
+    stats: [[words.speed, clamp1(0.3 + 0.7 * ((car.speed - slow) / (fast - slow)))], [words.grip, clamp1(0.15 + 0.85 * car.grip)], [words.nitro, clamp1(0.15 + 0.85 * car.nitro)]],
     race: race.name, where: race.track,
-    raceNote: `${track.loop && race.laps > 1 ? `${race.laps} laps` : track.loop ? '1 lap' : 'Sprint'} · ${TIME[look.time] ?? ''}${WEATHER[look.weather] ?? ''}`,
-    best: have.best ? `Best ${clockText(have.best)}` : `${race.rivals} rival${race.rivals > 1 ? 's' : ''}`,
+    raceNote: `${laps} · ${words[look.time]}${look.weather === 'clear' ? '' : `, ${words[look.weather]}`}`,
+    best: have.best ? written(words.best, { time: clockText(have.best) }) : race.rivals > 1 ? written(words.rivals, { n: race.rivals }) : words.one_rival,
   };
 }
 
 /** `facts` from menuFacts, with `track`, the built track, and `notice`, something to tell. `places`: the game's own. */
 export function menuScreen(ctx, facts, places = {}) {
-  const { style, p, tall, arrange } = ctx;
+  const { style, p, tall, arrange, words } = ctx;
   const { surface } = style;
   const arrow = (press, name, label, more = {}) => iconButton(press, name, label, { id: press, size: 46, skin: 'quiet', ...more });
   const chooser = (kind, name, note, more = {}) => row([
-    arrow(`${kind}Back`, 'back', kind === 'car' ? 'Car before' : 'Race before'),
+    arrow(`${kind}Back`, 'back', words[`${kind}_before`]),
     col([say(name, 'item', { id: `${kind}Name`, from: `${kind} ${name}`, align: 'center', least: 0.55, tag: 'b', attr: { 'aria-live': 'polite' }, ...more }), note], { grow: 1, gap: 0 }),
-    arrow(`${kind}Next`, 'next', kind === 'car' ? 'Next car' : 'Next race'),
+    arrow(`${kind}Next`, 'next', words[`next_${kind}`]),
   ], { gap: 6 });
   const { need } = facts;
+  /** Room for the names of the three gauges: as much as the longest needs. */
+  const nameWidth = (least) => Math.max(least, ...facts.stats.map(([name]) => name.length * 8));
   const carNote = (more) => say(facts.carNote, 'small', { id: 'carNote', align: 'center', least: 0.8, lines: 2, ink: need ? 'goldInk' : 'dim', ...more });
-  const raceNote = (more) => say([facts.where, ...facts.raceNote.split(' · ')].map((text) => text.replaceAll(' ', '\u00a0')).join(' · '), 'small', { id: 'raceNote', from: `race ${facts.race}`, align: 'center', lines: 2, least: 0.9, ink: 'dim', ...more });
+  const about = [facts.where, ...facts.raceNote.split(' · ')].map((text) => text.replaceAll(' ', '\u00a0')).join(' · ');
+  const raceNote = (more) => say(about, 'small', { id: 'raceNote', from: `race ${facts.race}`, align: 'center', lines: about.length > 40 ? 3 : 2, least: 0.9, ink: 'dim', ...more });
   const map = (w, h) => ({ kind: 'drawing', id: 'shape', w, h, shapes: (bw, bh) => (facts.track ? outline(facts.track, bw, bh, { ink: p.ink, under: surface === 'glass' ? '#06080e' : blend(p.panel, p.ink, 0.25), mark: surface === 'glass' ? p.gold : p.accent, wide: 3 * ctx.unit }).shapes : []) });
-  const won = (size) => stars(facts.won, 3, size, { id: 'raceStars' });
+  const won = (size) => stars(words, facts.won, 3, size, { id: 'raceStars' });
   const best = (more) => say(facts.best, 'note', { id: 'raceBest', ...more });
-  const go = (more = {}, words = need ? 'Locked' : 'Race') => button('go', words, { id: 'go', skin: 'main', off: need > 0, ...more });
-  const settings = { name: 'settings', place: 'top_right', make: () => iconButton('openSettings', 'settings', 'Settings', { id: 'openSettings' }) };
-  const total = (skin) => ({ ...row([stars(1, 1, 19), say(`${facts.have} / ${facts.all}`, 'button')], { gap: 5, id: 'total', skin, h: 34, pad: [0, 12], attr: { 'aria-label': `${facts.have} of ${facts.all} stars` } }) });
+  const go = (more = {}, text = need ? words.locked : words.race) => button('go', text, { id: 'go', skin: 'main', off: need > 0, ...more });
+  const settings = { name: 'settings', place: 'top_right', make: () => iconButton('openSettings', 'settings', words.settings, { id: 'openSettings' }) };
+  const total = (skin) => ({ ...row([stars(words, 1, 1, 19), say(`${facts.have} / ${facts.all}`, 'button')], { gap: 5, id: 'total', skin, h: 34, pad: [0, 12], attr: { 'aria-label': written(words.stars_of, { n: facts.have, all: facts.all }) } }) });
   const told = () => col([say(facts.notice, 'note', { id: 'notice', tag: 'p', w: tall ? 280 : 300, lines: 3, align: 'center', attr: { role: 'status' } })], { skin: 'tag', pad: [7, 16] });
   const notice = facts.notice ? [{ name: 'notice', place: 'top', make: told }] : [];
 
@@ -61,7 +65,7 @@ export function menuScreen(ctx, facts, places = {}) {
     '[menu:stack': 0,
     stack() {
       const w = tall ? 320 : 298;
-      const stat = ([name, value]) => row([say(name, 'note', { w: 52 }), { kind: 'bar', value, pieces: 6, grow: 1, h: 13, w: undefined }], { gap: 8 });
+      const stat = ([name, value]) => row([say(name, 'note', { w: nameWidth(52) }), { kind: 'bar', value, pieces: 6, grow: 1, h: 13, w: undefined }], { gap: 8 });
       const carBox = [chooser('car', facts.car, carNote()), col(facts.stats.map(stat), { gap: tall ? 4 : 3, pad: [0, 10] })];
       const raceBox = [chooser('race', facts.race, raceNote()), row([map(tall ? 84 : 78, tall ? 54 : 46), col([won(23), best()], { gap: 2, align: 'start' })], { gap: 14, justify: 'center' })];
       const apart = places.race?.place;
@@ -70,10 +74,10 @@ export function menuScreen(ctx, facts, places = {}) {
       return { shade: shade.all(0), parts: placedAs([
         { name: 'car', place: tall ? 'bottom' : 'left', gap: 10, make: apart ? sheet(carBox, -1) : sheet([...carBox, rule, ...raceBox], tall ? 0.6 : -1) },
         ...(apart ? [{ name: 'race', place: 'right', make: sheet(raceBox, 1) }] : []),
-        { name: 'go', place: tall ? { under: 'car' } : 'bottom_right', make: () => ({ ...go({ h: tall ? 56 : 74, w: tall ? 230 : 190, type: 'large' }, need ? 'Locked' : 'Race!'), tilt: tiltOf(style, tall ? -1.4 : -3.5) }) },
+        { name: 'go', place: tall ? { under: 'car' } : 'bottom_right', make: () => ({ ...go({ h: tall ? 56 : 74, w: tall ? 230 : 190, type: 'large' }, need ? words.locked : /\p{P}$/u.test(words.race) ? words.race : `${words.race}!`), tilt: tiltOf(style, tall ? -1.4 : -3.5) }) },
         { ...settings }, { name: 'stars', place: { beside: 'settings' }, make: () => ({ ...total('tag'), h: 46, tilt: tiltOf(style, 1.5) }) },
         { name: 'name', place: tall ? 'top_left' : { beside: 'stars' }, make: () => ({ ...col([say(facts.title, 'button', { id: 'name', tag: 'h2', from: 'game', lines: 2, most: 150, align: 'center', least: 0.8 })], { skin: 'tag', pad: [12, 14] }), tilt: tiltOf(style, -2) }) },
-        ...notice,
+        ...notice.map((one) => ({ ...one, place: tall ? 'top' : { over: 'go' } })),
       ], places) };
     },
     ']menu:stack': 0,
@@ -88,10 +92,10 @@ export function menuScreen(ctx, facts, places = {}) {
         { name: 'car', place: tall ? { under: 'name' } : 'top', wide: tall, make: () => col([
           say(facts.car, 'name', { id: 'carName', from: `car ${facts.car}`, tag: 'b', align: 'center', ink: 'bright', least: 0.5, w: tall ? 320 : 290, attr: { 'aria-live': 'polite' } }), { skin: 'title', h: 3, w: 150 }, carNote({ ink: need ? 'goldBright' : 'bright', w: 290 }),
         ], { align: 'center', gap: 4, pad: [tall ? 10 : 0, 0, 0, 0] }) },
-        { name: 'back', place: 'left', make: () => side('carBack', 'back', 'Car before') },
-        { name: 'next', place: 'right', make: () => side('carNext', 'next', 'Next car') },
+        { name: 'back', place: 'left', make: () => side('carBack', 'back', words.car_before) },
+        { name: 'next', place: 'right', make: () => side('carNext', 'next', words.next_car) },
         { name: 'race', place: tall ? 'bottom' : { beside: 'go' }, make: raceBox },
-        { name: 'go', place: tall ? { under: 'race' } : 'bottom_right', make: () => go(tall ? { h: 62, w: 326 } : { round: true, w: 108, h: 108, pad: 19 }) },
+        { name: 'go', place: tall ? { under: 'race' } : 'bottom_right', make: () => go(tall ? { h: 62, w: 326 } : (need ? words.locked : words.race).length > 6 ? { w: 140, h: 84, pad: 6 } : { round: true, w: 108, h: 108, pad: need || words.race.length > 5 ? 12 : 19 }) },
         { name: 'gauges', place: tall ? { over: 'race' } : 'bottom_left', make: () => row(facts.stats.map(gauge), { gap: tall ? 18 : 9 }) },
         ...notice,
       ], places) };
@@ -99,7 +103,7 @@ export function menuScreen(ctx, facts, places = {}) {
     ']menu:big_car': 0,
     '[menu:sides': 0,
     sides() {
-      const stat = ([name, value]) => row([say(name, 'note', { w: 46 }), { kind: 'bar', value, pieces: 12, h: 9, grow: 1 }], { gap: 8 });
+      const stat = ([name, value]) => row([say(name, 'note', { w: nameWidth(46) }), { kind: 'bar', value, pieces: 12, h: 9, grow: 1 }], { gap: 8 });
       const wide = (w) => (tall ? 332 : w);
       const race = () => col([
         chooser('race', facts.race, raceNote()),

@@ -7,12 +7,11 @@ import { openingSweep } from './chase.js';
 import { LEVELS } from '../../../core/page/quality.js';
 import { drive } from '../rules/drivers.mjs';
 import { stepRace } from '../rules/sim.mjs';
-import { HINTS } from '../ui/playing.mjs';
 
 const STEP = 1 / 60;
 const FIRE = ['#ff4d6d', '#ffd23f', '#35e0ff', '#7dff8a', '#c77dff'].map((c) => light(c).map((v) => v * 1.6));
 const TRICKS = { flat: 'spin', roll: 'roll', flip: 'flip' };
-const TIMES = ['', '', 'Double ', 'Triple '];
+const TIMES = ['', '', 'double', 'triple'];
 
 export class Run {
   /** `parts`: stage, racers, camera, sound, hud, input, settings, vibrate, what to do at the end, and `aside()`, where a card leaves room. */
@@ -168,15 +167,16 @@ export class Run {
     const { kind, car, power, other, n } = event;
     const { hud, sound, racers, stage, race } = this;
     const mine = car === 0;
+    const texts = this.game.words;
     const view = racers.shown[car] ?? racers.shown[0];
     const loud = mine ? 1 : clamp(1 - view.far / 60, 0, 1) * 0.6;
     const { effects } = stage;
     const smoke = SMOKE;
     switch (kind) {
       case 'count': hud.count(String(n)); sound.play('count'); this.buzz(20); break;
-      case 'go': hud.count('Go!'); sound.play('go'); this.buzz(60); this.shake(0.25); break;
+      case 'go': hud.count(texts.go); sound.play('go'); this.buzz(60); this.shake(0.25); break;
       case 'nitro': if (mine) { sound.play('nitro', 0.8, power > 0.5 ? 1.15 : 1); this.buzz(25); this.shake(0.3); } break;
-      case 'perfect': if (mine) { sound.play('perfect'); hud.say('Perfect nitro!', '#ffd23f', 3); this.buzz([20, 30, 50]); this.shake(0.55); } break;
+      case 'perfect': if (mine) { sound.play('perfect'); hud.say(texts.perfect, '#ffd23f', 3); this.buzz([20, 30, 50]); this.shake(0.55); } break;
       case 'boost': if (mine) { sound.play('boost', 0.8); this.buzz(18); this.shake(0.25); } break;
       case 'jump': if (mine) { sound.play('jump', 0.8); if (power > 0.42) this.slowly(0.5); } break;
       case 'land':
@@ -185,12 +185,11 @@ export class Run {
         if (mine) { this.shake(0.45 + power * 0.35); this.buzz(45); }
         break;
       case 'trick': if (mine) {
-        const trick = TRICKS[race.cars[0].trick] ?? 'trick';
-        const text = `${TIMES[Math.min(n, 3)] ?? ''}${trick}!`;
+        const text = `${[TIMES[Math.min(n, 3)], TRICKS[race.cars[0].trick] ?? 'trick'].filter(Boolean).map((key) => texts[key]).join(' ')}!`;
         hud.say(text[0].toUpperCase() + text.slice(1), '#7dff8a', 2);
         sound.play('trick');
       } break;
-      case 'near': if (mine) { hud.say('Near miss', '#fff', 1); sound.play('near', 0.9, 1.1); } break;
+      case 'near': if (mine) { hud.say(texts.near_miss, '#fff', 1); sound.play('near', 0.9, 1.1); } break;
       case 'hit':
         if (loud > 0.05) sound.play('hit', loud * (0.4 + power * 0.6), 0.9 + power * 0.2);
         if (view.far < 70) sparks(effects, view, 1, 8, 0.8);
@@ -203,15 +202,15 @@ export class Run {
       case 'crash':
         if (loud > 0.05) sound.play('crash', loud);
         if (view.far < 110) { cloud(effects, view, 14, smoke, 1.2); sparks(effects, view, 1, 14, 1.4); sparks(effects, view, -1, 14, 1.4); }
-        if (mine) { this.shake(1); this.buzz(140); this.slowly(0.35); hud.say('Crash!', '#ff6b5e', 3); }
+        if (mine) { this.shake(1); this.buzz(140); this.slowly(0.35); hud.say(texts.crash, '#ff6b5e', 3); }
         break;
       case 'back': view.flash = 1; if (mine) sound.play('up', 0.8); break;
       case 'knockout':
-        if (mine) { hud.say('Knockout!', '#ff8a3d', 4); sound.play('knockout'); this.shake(0.7); this.buzz([40, 30, 80]); this.slowly(0.55); }
+        if (mine) { hud.say(texts.knockout, '#ff8a3d', 4); sound.play('knockout'); this.shake(0.7); this.buzz([40, 30, 80]); this.slowly(0.55); }
         break;
-      case 'knocked': if (mine) { hud.say('Knocked out!', '#ff6b5e', 4); sound.play('knockout', 0.8, 0.85); } break;
+      case 'knocked': if (mine) { hud.say(texts.knocked_out, '#ff6b5e', 4); sound.play('knockout', 0.8, 0.85); } break;
       case 'lap': if (mine) sound.play('lap'); break;
-      case 'last_lap': if (mine) { this.last = true; hud.say('Last lap', '#ffd23f', 3); } break;
+      case 'last_lap': if (mine) { this.last = true; hud.say(texts.last_lap, '#ffd23f', 3); } break;
       case 'place': if (mine && race.time > 2) sound.play(power ? 'up' : 'down', 0.45); break;
       case 'finish': if (mine) this.finish(); break;
       default:
@@ -228,7 +227,7 @@ export class Run {
     sound.setMusic('end');
     this.buzz([60, 40, 120]);
     this.slowly(0.6);
-    this.hud.last(me.place === 1 ? 'You win!' : 'Finish');
+    this.hud.last(me.place === 1 ? this.game.words.win : this.game.words.finish);
     if (!this.trial) this.whenFinished(me.place, me.finishedAt);
   }
 
@@ -257,19 +256,20 @@ export class Run {
    */
   lesson(me) {
     const { hud, race, input } = this;
+    const texts = this.game.words;
     if (race.phase !== 'racing' || this.ended) return;
     const steers = Math.abs(input.now.steer) > 0.3;
     const ready = me.nitro > 0.3 && !me.burst;
     const tell = (words, ms) => { hud.hint(words, ms); this.taught++; this.learnt = race.time; };
     const learn = () => { hud.still('hint'); this.taught++; this.learnt = race.time; };
     const steps = [
-      () => { if (steers) { this.taught = 2; this.learnt = race.time; } else if (race.time > 1.2) tell(HINTS.steer[input.mode], Infinity); },
+      () => { if (steers) { this.taught = 2; this.learnt = race.time; } else if (race.time > 1.2) tell(texts[`hint_${input.mode}`], Infinity); },
       () => { if (steers) learn(); },
-      () => { if (me.drift) this.taught = 4; else if (steers && race.time > this.learnt + 0.8) tell(HINTS.drift, 5200); },
+      () => { if (me.drift) this.taught = 4; else if (steers && race.time > this.learnt + 0.8) tell(texts.hint_drift, 5200); },
       () => { if (me.drift && race.time > this.learnt + 1.5) learn(); else if (race.time > this.learnt + 5.2) this.taught++; },
-      () => { if (me.burst) this.taught = 6; else if (ready && race.time > 5) tell(HINTS.nitro, Infinity); },
+      () => { if (me.burst) this.taught = 6; else if (ready && race.time > 5) tell(texts.hint_nitro, Infinity); },
       () => { if (me.burst) learn(); },
-      () => { if (ready) tell(HINTS.again, Infinity); },
+      () => { if (ready) tell(texts.hint_again, Infinity); },
       () => { if (me.burst) learn(); },
     ];
     steps[this.taught]?.();

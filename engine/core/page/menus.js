@@ -1,7 +1,8 @@
 // The cards that every game has: settings, moving progress, pause, and the phone test. A section extends this with
 // its own menu, where the person chooses what to play, and with its own card for the end.
 
-import { button, cardScreen, field, note, pair, pauseScreen, settingsScreen } from '../ui/parts.mjs';
+import { moveCard, testedCard, testStoppedCard } from '../ui/cards.mjs';
+import { pauseScreen, settingsScreen } from '../ui/parts.mjs';
 import { copyText } from './cards.js';
 
 const $ = (id) => document.getElementById(id);
@@ -13,6 +14,7 @@ export class Menus {
    */
   constructor(app, home) {
     this.app = app;
+    this.texts = app.game.words;
     this.home = home;
   }
 
@@ -29,19 +31,19 @@ export class Menus {
     this.app.cards.again();
   }
 
-  unkept() { return this.app.store.state === 'blocked' ? "Progress won't be kept in this browser." : ''; }
+  unkept() { return this.app.store.state === 'blocked' ? this.texts.not_kept : ''; }
 
   settings() {
-    const { app } = this;
+    const { app, texts } = this;
     const { settings } = app.progress;
     this.words = '';
     const close = () => { app.sound.play('back'); app.cards.close(); this.write(); };
     const changed = () => { app.settingsChanged(); app.sound.play('click'); app.cards.again(); };
-    const switches = { sound: 'Sound', music: 'Music', vibration: 'Vibration', calm: 'Less movement' };
+    const switches = { sound: texts.sound, music: texts.music, vibration: texts.vibration, calm: texts.less_movement };
     app.cards.open((about) => settingsScreen(about, { unkept: this.words || this.unkept(), rows: [
       ...Object.entries(switches).map(([key, text]) => ({ key, text, on: settings[key] })),
       ...this.ownSettings().map((row) => ({ ...row, value: settings[row.key] })),
-    ] }), { name: 'settings', label: 'Settings', back: close, press: {
+    ] }), { name: 'settings', label: texts.settings, back: close, press: {
       close, move: () => this.moveProgress(), test: () => { app.cards.close(); app.testPhone(); },
       turn: (key) => { settings[key] = !settings[key]; changed(); },
       choose: (key, value) => { settings[key] = value; changed(); },
@@ -49,31 +51,28 @@ export class Menus {
   }
 
   moveProgress() {
-    const { app } = this;
-    let words = 'Copy this line, and paste it into the game on another phone.';
-    let mine = app.line();
-    const tell = (text) => { words = text; app.cards.again(); };
+    const { app, texts } = this;
+    let told = texts.move_how;
+    let line = app.line();
+    const tell = (text) => { told = text; app.cards.again(); };
     const back = () => { app.sound.play('back'); this.settings(); };
-    app.cards.open((about) => cardScreen(about, { head: 'Move progress', wide: true, body: [
-      note(words, { lines: 2 }), field({ id: 'mine', value: mine, fixed: true, attr: { 'aria-label': 'Your progress' } }), button('copy', 'Copy'),
-      field({ id: 'theirs', value: '', empty: 'Paste a line here', attr: { 'aria-label': 'Paste a line here', autocomplete: 'off' } }),
-    ], buttons: [pair(button('use', 'Use this line'), button('back', 'Back', { skin: 'main', h: 48 }))] }), { label: 'Move progress', back, press: {
+    app.cards.open((about) => moveCard(about, { told, line }), { label: texts.move_progress, back, press: {
       back,
-      copy: async () => tell((await copyText(mine, $('mine'))) ? 'Copied.' : 'Hold the line and choose Copy.'),
+      copy: async () => tell((await copyText(line, $('mine'))) ? texts.copied : texts.copy_by_hand),
       use: () => {
-        if (!app.takeLine($('theirs').value)) { app.sound.play('down'); tell("That line isn't right. Copy all of it and try again."); return; }
-        mine = app.line();
+        if (!app.takeLine($('theirs').value)) { app.sound.play('down'); tell(texts.wrong_line); return; }
+        line = app.line();
         $('theirs').value = '';
         app.sound.play('star');
         this.write();
-        tell('Progress moved to this phone. Better results that were here stay.');
+        tell(texts.moved);
       },
     } });
   }
 
   pause() {
     const { app } = this;
-    app.cards.open((about) => pauseScreen(about, { home: this.home }), { name: 'pause', label: 'Paused', back: () => app.resume(), press: {
+    app.cards.open((about) => pauseScreen(about, { home: this.home }), { name: 'pause', label: this.texts.paused, back: () => app.resume(), press: {
       resume: () => app.resume(),
       again: () => { app.sound.play('go2'); app.again(); },
       home: () => { app.sound.play('back'); app.toMenu(); },
@@ -83,19 +82,15 @@ export class Menus {
   stopped() {
     const { app } = this;
     const leave = () => { app.sound.play('back'); app.toMenu(); };
-    app.cards.open((about) => cardScreen(about, { head: 'Test stopped', body: [note('Leave the game open and untouched until the result comes.')],
-      buttons: [pair(button('test', 'Test again'), button('leave', this.home, { skin: 'main', h: 48 }))] }),
-    { label: 'Test stopped', back: leave, press: { leave, test: () => { app.cards.close(); app.testPhone(); } } });
+    app.cards.open((about) => testStoppedCard(about, { home: this.home }), { label: this.texts.test_stopped, back: leave, press: { leave, test: () => { app.cards.close(); app.testPhone(); } } });
   }
 
   tested(good, line) {
-    const { app } = this;
-    let copied = 'Copy';
-    app.cards.open((about) => cardScreen(about, { head: good ? 'Your phone runs this well' : 'Your phone had some trouble', body: [
-      note('Send this line back to the chat:'), field({ id: 'result', value: line, fixed: true, attr: { 'aria-label': 'Result' } }),
-    ], buttons: [pair(button('copy', copied), button('leave', 'Close', { skin: 'main', h: 48 }))] }), { label: 'Phone test', back: () => app.toMenu(), press: {
+    const { app, texts } = this;
+    let told;
+    app.cards.open((about) => testedCard(about, { good, line, told }), { label: texts.result, back: () => app.toMenu(), press: {
       leave: () => app.toMenu(),
-      copy: async () => { copied = (await copyText(line, $('result'))) ? 'Copied' : 'Hold the line to copy'; app.cards.again(); },
+      copy: async () => { told = (await copyText(line, $('result'))) ? texts.copied : texts.copy_by_hand; app.cards.again(); },
     } });
   }
 }

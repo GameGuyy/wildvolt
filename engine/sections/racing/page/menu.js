@@ -1,6 +1,7 @@
 // The garage, where a car and a race are chosen, and the screen after a race.
 
 import { Menus } from '../../../core/page/menus.js';
+import { written } from '../../../core/ui/texts.mjs';
 import { BUILD } from '../ui/finish.mjs';
 import { finishScreen, menuFacts, menuScreen, placeText } from '../ui/screens.mjs';
 import { allStars, bestOf, starsOf } from './save.js';
@@ -10,7 +11,7 @@ const $ = (id) => document.getElementById(id);
 export class Menu extends Menus {
   /** `app` also has game, showCar, showRace, startRace and nextRace. */
   constructor(app) {
-    super(app, 'Garage');
+    super(app, app.game.words.garage);
     this.car = app.progress.car;
     this.race = 0;
     this.track = null;
@@ -35,7 +36,7 @@ export class Menu extends Menus {
   /** How many more stars the chosen car needs. */
   locked(car = this.car) { return Math.max(0, this.app.game.cars[car].stars - allStars(this.app.progress, this.app.game)); }
 
-  ownSettings() { return [{ key: 'steering', text: 'Steering', names: { buttons: 'Buttons', drag: 'Drag', tilt: 'Tilt' } }]; }
+  ownSettings() { const { texts } = this; return [{ key: 'steering', text: texts.steering, names: { buttons: texts.by_buttons, drag: texts.by_drag, tilt: texts.by_tilt } }]; }
 
   show() { $('menu').hidden = false; this.write(false); }
   hide() { $('menu').hidden = true; this.words = ''; }
@@ -79,9 +80,9 @@ export class Menu extends Menus {
   // ---- After a race ----
 
   finish({ place, seconds, stars, better, unlocked, race, hasNext, podium }) {
-    const { app } = this;
-    const news = [...(better.faster ? ['New best time!'] : []), ...unlocked.map((car) => `New car: ${car.name}`)];
-    app.cards.open((about) => finishScreen(about, { place, seconds, stars, race: race.name, news, hasNext, podium }), { name: 'finish', label: `You came ${placeText(place)}`, press: {
+    const { app, texts } = this;
+    const news = [...(better.faster ? [texts.new_best] : []), ...unlocked.map((car) => written(texts.new_car, { car: car.name }))];
+    app.cards.open((about) => finishScreen(about, { place, seconds, stars, race: race.name, news, hasNext, podium }), { name: 'finish', label: written(texts.came, { place: placeText(texts, place) }), press: {
       home: () => { app.sound.play('back'); app.toMenu(); },
       again: () => { app.sound.play('go2'); app.again(); },
       next: () => { app.sound.play('go2'); app.nextRace(); },

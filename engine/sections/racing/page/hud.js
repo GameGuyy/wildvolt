@@ -12,10 +12,11 @@ const BURST_SHOWN = 1.35; // seconds that one turn of the ring stands for
 
 export class Hud extends Callouts {
   /** `places` are the game's own places for the parts. */
-  constructor(screens, places) {
+  constructor(screens, places, texts) {
     super(screens.style.motion);
     this.screens = screens;
     this.places = places;
+    this.texts = texts;
     this.now = { place: 1, cars: 6, lap: '', clock: clockText(0).slice(0, -1), speed: 0, nitro: 0, track: null };
     this.el = {};
     this.draw();
@@ -58,7 +59,7 @@ export class Hud extends Callouts {
     this.update(race, 1);
   }
 
-  lapText(lap) { return this.laps > 1 ? `Lap ${lap}/${this.laps}` : 'Sprint'; }
+  lapText(lap) { return this.laps > 1 ? `${this.texts.lap} ${lap}/${this.laps}` : this.texts.sprint; }
 
   update(race, dt) {
     const car = race.cars[0];

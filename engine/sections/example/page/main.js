@@ -1,5 +1,6 @@
 // Starts an example game and moves between the menu, a level and the cards.
 import { button, cardScreen, pair, say } from '../../../core/ui/parts.mjs';
+import { written } from '../../../core/ui/texts.mjs';
 import { Camera } from '../../../core/page/camera.js';
 import { Controls } from '../../../core/page/controls.js';
 import { Life, openPage } from '../../../core/page/life.js';
@@ -28,6 +29,7 @@ function clean(data, game) {
 
 const page = openPage({ empty, clean });
 const { game, gameId, progress } = page;
+const texts = game.words;
 const stage = new LanternStage($('view'), game);
 const camera = new Camera({ long: 1.8, wide: 1.8 });
 const quality = new Quality();
@@ -48,7 +50,7 @@ class LevelMenu extends Menus {
     const level = game.levels[index];
     $('name').textContent = game.title;
     $('levelName').textContent = level.name;
-    $('levelNote').textContent = `${level.need} of ${level.swings} lights${progress.won.includes(keyOf(level.name)) ? ', won' : ''}`;
+    $('levelNote').textContent = `${written(texts.lights, { n: level.need, all: level.swings })}${progress.won.includes(keyOf(level.name)) ? `, ${texts.won}` : ''}`;
     const words = this.words || this.unkept();
     $('notice').textContent = words;
     $('notice').hidden = !words;
@@ -72,14 +74,13 @@ const app = {
   },
   again: () => start(), resume: () => life.resume(), toMenu: () => life.toMenu(), testPhone: () => life.testPhone(),
 };
-const menu = new LevelMenu(app, 'Menu');
+const menu = new LevelMenu(app, texts.menu);
 
 // ---- The life of the page ----
 
 const life = new Life(page, { stage, camera, quality, sound, menu }, {
   playing: 'level',
   turned: 'any',
-  testing: 'Testing. The game plays by itself for a moment.',
   parts: 2,
   scene,
   first: () => goTo(),
@@ -125,7 +126,7 @@ async function start() {
   round = createRound(game.levels[index]);
   [touched, left] = [false, 0];
   $('hud').hidden = false;
-  $('hint').textContent = 'Touch when the lantern is over the post';
+  $('hint').textContent = texts.hint;
   sound.setMusic('play');
   life.started();
 }
@@ -146,13 +147,17 @@ function play(dt) {
   life.save();
   life.ended();
   sound.setMusic('end');
-  const head = won ? 'Lit' : 'Still dark';
-  const words = `${round.lit} of ${round.level.need} lights`;
-  page.cards.open((about) => cardScreen(about, { head, body: [say(words)], buttons: [pair(button('home', 'Menu'), button('again', 'Play again', { skin: 'main', h: 48 }))] }), {
+  const head = won ? texts.lit : texts.still_dark;
+  const words = written(texts.lights, { n: round.lit, all: round.level.need });
+  page.cards.open((about) => cardScreen(about, { head, body: [say(words)], buttons: [pair(button('home', texts.menu), button('again', texts.play_again, { skin: 'main', h: 48 }))] }), {
     name: 'finish', label: head, press: { home: () => life.toMenu(), again: () => start() },
   });
 }
 
+$('go').textContent = texts.play;
+$('openSettings').setAttribute('aria-label', texts.settings);
+$('pause').setAttribute('aria-label', texts.pause);
+$('levelNext').setAttribute('aria-label', texts.next_level);
 $('go').addEventListener('click', () => { sound.play('go2'); start(); });
 $('openSettings').addEventListener('click', () => { sound.play('click'); menu.settings(); });
 $('levelNext').addEventListener('click', () => { index = (index + 1) % game.levels.length; sound.play('click'); goTo(); menu.write(); });

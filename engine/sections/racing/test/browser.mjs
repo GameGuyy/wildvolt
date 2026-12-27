@@ -386,7 +386,8 @@ describe('racing page', { concurrency: 4 }, () => {
     for (const r of of.races) r.name = `${nasty} ${r.name}`;
     const page = await open(t, { of, name: 'nasty' });
     assert.equal(await page.title(), nasty);
-    assert.equal(await page.getAttribute('#name', 'aria-label'), nasty, 'the whole name, though it is cut off on the screen');
+    const [said, label] = await page.evaluate(() => [document.getElementById('name').textContent, document.getElementById('name').getAttribute('aria-label')]);
+    assert.equal(label ?? said.replaceAll('\n', ' '), nasty, 'the whole name, though there is little room for it');
     await layout(page, 'long names');
     await race(page);
     await driver(page, 'careful');
