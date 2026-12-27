@@ -70,7 +70,7 @@ export function menuScreen(ctx, facts, places = {}) {
       return { shade: shade.all(0), parts: placedAs([
         { name: 'car', place: tall ? 'bottom' : 'left', gap: 10, make: apart ? sheet(carBox, -1) : sheet([...carBox, rule, ...raceBox], tall ? 0.6 : -1) },
         ...(apart ? [{ name: 'race', place: 'right', make: sheet(raceBox, 1) }] : []),
-        { name: 'go', place: tall ? { under: 'car' } : 'bottom_right', make: () => ({ ...go({ h: tall ? 56 : 74, w: tall ? 230 : 190, type: 'name' }, need ? 'Locked' : 'Race!'), tilt: tiltOf(style, tall ? -1.4 : -3.5) }) },
+        { name: 'go', place: tall ? { under: 'car' } : 'bottom_right', make: () => ({ ...go({ h: tall ? 56 : 74, w: tall ? 230 : 190, type: 'large' }, need ? 'Locked' : 'Race!'), tilt: tiltOf(style, tall ? -1.4 : -3.5) }) },
         { ...settings }, { name: 'stars', place: { beside: 'settings' }, make: () => ({ ...total('tag'), h: 46, tilt: tiltOf(style, 1.5) }) },
         { name: 'name', place: tall ? 'top_left' : { beside: 'stars' }, make: () => ({ ...col([say(facts.title, 'button', { id: 'name', tag: 'h2', from: 'game', lines: 2, most: 150, align: 'center', least: 0.8 })], { skin: 'tag', pad: [12, 14] }), tilt: tiltOf(style, -2) }) },
         ...notice,

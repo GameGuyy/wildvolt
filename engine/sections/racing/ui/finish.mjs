@@ -37,7 +37,7 @@ export function finishScreen(ctx, end) {
         line('Your time', clockText(end.seconds)), ...words(),
       ], { skin: 'card', w: tall ? 326 : 356, pad: [18, 20, 16, 20], gap: 8 }), tilt: tiltOf(style, -1.8) });
       const upright = () => col([main({ w: 270, h: 60 }), pair(...others)], { gap: 10, w: 270, pad: [8, 0, 0, 0] });
-      const sideways = () => col([{ ...main({ h: 74, w: 212, type: 'name' }), tilt: tiltOf(style, 2) }, ...others], { gap: 12, w: 212 });
+      const sideways = () => col([{ ...main({ h: 74, w: 212, type: 'large' }), tilt: tiltOf(style, 2) }, ...others], { gap: 12, w: 212 });
       return { shade: shade.all(0.16), parts: [
         { name: 'card', place: tall ? 'bottom' : 'left', make: card },
         { name: 'do', place: tall ? { under: 'card' } : 'right', after, make: tall ? upright : sideways },

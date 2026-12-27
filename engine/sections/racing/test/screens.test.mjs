@@ -124,6 +124,19 @@ test('words over the open game are strong enough in every style with all letters
   }
 });
 
+test('the large button of every screen has the heavier letters', () => {
+  for (const base of Object.keys(STYLES)) {
+    const { game } = made(`style { base: ${base}, letters: thin }`);
+    for (const [name, build] of Object.entries(buildersOf(game, false))) {
+      for (const part of placeScreen(game, name, build, [800, 360]).placed.parts) {
+        for (const [node, above] of walk(part.node)) {
+          if (node.text !== undefined && above.some((box) => box.skin === 'main' && box.press !== 'steering')) assert.equal(node.look.face, 'text', `${base} ${name} ${node.text}`);
+        }
+      }
+    }
+  }
+});
+
 test('large buttons never lie on the car: there they get smaller, and the author is told', () => {
   for (const base of Object.keys(STYLES)) {
     const text = `style { base: ${base} }\nscreen playing {\n  buttons: L\n}`;
