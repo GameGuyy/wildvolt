@@ -165,7 +165,11 @@ describe('texts', () => {
   });
 
   test('a new game starts in a style that fits the words of the person, and says so in one line', async () => {
-    for (const [words, base] of [['A cute game for my kids', 'paper'], ['hand-drawn cars', 'paper'], ['a luxery classic car game', 'chrome'], ['clasic cars', 'chrome'], ['Neon Coast', 'street'], ['fast racing with police', 'street'], ['Skidmark', 'street']]) {
+    const wishes = {
+      'A cute game for my kids': 'paper', 'hand-drawn cars': 'paper', 'a luxery classic car game': 'chrome', 'clasic cars': 'chrome',
+      'Neon Coast': 'street', 'fast racing with police': 'street', Skidmark: 'street',
+    };
+    for (const [words, base] of Object.entries(wishes)) {
       assert.equal(styleFor(words).base, base, words);
       assert.equal(compileAll(starter('T', words)).game.style.base, base);
     }

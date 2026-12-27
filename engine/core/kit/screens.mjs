@@ -173,7 +173,9 @@ export function screenFindings({ name, about, keep, placed }) {
     for (const [node, above] of walk(part.node)) {
       if (node.hide || above.some((box) => box.hide)) continue;
       if (node.press && (node.box[2] < TOUCH - 0.5 || node.box[3] < TOUCH - 0.5)) say(part.name, key, `the button ${node.press} is smaller than a finger needs (44)`);
-      if (node.text !== undefined) for (const one of textFindings(node, [...above, node].filter((box) => box.skin), about, held)) say(part.name, one.key ?? (node.cut && part.wants === 'L' ? key : null) ?? node.from ?? wordKey(node.text) ?? key, one.text, one);
+      if (node.text === undefined) continue;
+      const from = (node.cut && part.wants === 'L' ? key : null) ?? node.from ?? wordKey(node.text) ?? key;
+      for (const one of textFindings(node, [...above, node].filter((box) => box.skin), about, held)) say(part.name, one.key ?? from, one.text, one);
     }
   }
   return found.map(({ part, key, text, note, once }) => ({ part, key, text, note, once }));

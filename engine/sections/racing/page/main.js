@@ -70,7 +70,10 @@ const app = {
   nextRace() { menu.race = (state.raceIndex + 1) % game.races.length; startRace(menu.race, progress.car); },
 };
 const menu = new Menu(app);
-const run = new Run({ stage, camera, racers, sound, hud, input, quality, settings: progress.settings, feel: () => screens.now.feel, vibrate: page.buzz, whenFinished, tall: () => innerHeight > innerWidth, aside: () => (state.at === 'end' ? 1 - screens.middle('cards', 0.5)[0] * 2 : 0) });
+const run = new Run({
+  stage, camera, racers, sound, hud, input, quality, settings: progress.settings, feel: () => screens.now.feel, vibrate: page.buzz, whenFinished,
+  tall: () => innerHeight > innerWidth, aside: () => (state.at === 'end' ? 1 - screens.middle('cards', 0.5)[0] * 2 : 0),
+});
 
 const life = new Life(page, { stage, camera, quality, sound, menu }, {
   playing: 'race',
