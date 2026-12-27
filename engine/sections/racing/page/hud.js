@@ -49,7 +49,13 @@ export class Hud extends Callouts {
     this.screens.sign(el, (about) => (big ? countWord(about, text) : saidWord(about, text, colour)), (w, h, about) => {
       const y = saidAt(boxes, w, h, about, big);
       // Nothing is read under such a word. After a count it comes back, after the word at the end it does not.
-      if (big) for (const { box: [px, py, pw, ph], el: part, held } of parts) if (!held) part.style.opacity = py < y + h && py + ph > y && px < (about.w + w) / 2 && px + pw > (about.w - w) / 2 ? 0 : '';
+      if (big) for (const { box: [px, py, pw, ph], el: part, held, name } of parts) {
+        if (held) continue;
+        const under = py < y + h && py + ph > y && px < (about.w + w) / 2 && px + pw > (about.w - w) / 2;
+        // How strong a hint is seen is moved already.
+        if (name === 'hint') part.style.visibility = under && this.now.extra ? 'hidden' : '';
+        else part.style.opacity = under ? 0 : '';
+      }
       return y;
     });
   }
@@ -57,7 +63,7 @@ export class Hud extends Callouts {
   count(text) {
     super.count(text);
     clearTimeout(this.bare);
-    if (!this.over) this.bare = setTimeout(() => { for (const { el } of this.screens.shown.get('hud').placed.parts) el.style.opacity = ''; }, 1050); // a little longer than from one number to the next
+    if (!this.over) this.bare = setTimeout(() => { for (const { el } of this.screens.shown.get('hud').placed.parts) el.style.opacity = el.style.visibility = ''; }, 1050); // a little longer than from one number to the next
   }
 
   still(name) { super.still(name); if (name === 'hint') this.hintUntil = 0; }

@@ -3,6 +3,7 @@
 import { clearOf } from '../../../core/ui/layout.mjs';
 import { col, icon, iconButton, placedAs, row, say, tiltOf } from '../../../core/ui/parts.mjs';
 import { blend } from '../../../core/ui/style.mjs';
+import { raceParts } from './duel.mjs';
 import { outline } from './outline.mjs';
 import { speedIn } from './text.mjs';
 
@@ -112,7 +113,7 @@ function actions(words, nitro, tall, size) {
 
 // ---- The whole screen ----
 
-/** `now`: { place, cars, lap, clock, speed, nitro, track, hint }, with the speed in km/h, what it shows at first; the page then writes what changes. */
+/** `now`: { place, cars, lap, clock, speed, nitro, track, hint }, with the speed in km/h, what it shows at first; the page then writes what changes. `extra`: see raceParts. */
 export function playingScreen(ctx, now, places = {}) {
   const { style, p, tall, unit, words } = ctx;
   const { surface } = style;
@@ -132,7 +133,7 @@ export function playingScreen(ctx, now, places = {}) {
     { name: 'map', make: () => mapOf(now, style, p, unit) },
     { name: 'speed', make: () => speedOf[surface]({ dial: now.speed / 400, speed: Math.round(speedIn(words, now.speed)) }, words.speed_unit) },
     { name: 'nitro_bar', make: () => ({ kind: 'bar', id: 'bar', value: now.nitro, pieces, w, h, keep: true }) },
-  ].map((part) => ({ ...part, place: usual[part.name] }));
+  ].map((part) => ({ ...part, place: usual[part.name] })).concat(now.extra ? raceParts(ctx, now.extra) : []);
   return {
     shade: surface === 'glass' ? { way: 'down', stops: [[0, 0.55], [tall ? 0.24 : 0.34, 0], [1, 0]] } : null,
     keep: { what: 'the player\'s car', ...carBox(ctx) },

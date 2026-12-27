@@ -84,6 +84,7 @@ export class Run {
     this.trails(flow);
     this.hear(me);
     this.hud.update(race, dt);
+    this.rewards?.tellRace(this);
     if (this.ended) this.celebrate(flow);
     if (this.teach) this.lesson(me);
   }
@@ -282,7 +283,7 @@ export class Run {
       () => { if (steers) { this.taught = 2; this.learnt = race.time; } else if (race.time > 1.2) tell(texts[`hint_${input.mode}`], Infinity); },
       () => { if (steers) learn(); },
       () => { if (me.drift) this.taught = 4; else if (steers && race.time > this.learnt + 0.8) tell(texts.hint_drift, 5200); },
-      () => { if (me.drift && race.time > this.learnt + 1.5) learn(); else if (race.time > this.learnt + 5.2) this.taught++; },
+      () => { if (me.drift && (this.rewards || race.time > this.learnt + 1.5)) learn(); else if (race.time > this.learnt + 5.2) this.taught++; },
       () => { if (me.burst) this.taught = 6; else if (ready && race.time > 5) tell(texts.hint_nitro, Infinity); },
       () => { if (me.burst) learn(); },
       () => { if (ready) tell(texts.hint_again, Infinity); },

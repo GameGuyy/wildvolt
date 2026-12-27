@@ -67,6 +67,7 @@ export const SCREENS = {
     parts: {
       place: '', lap: '', clock: '', map: '', speed: '', nitro_bar: '', pause: 'without it the player cannot stop',
       steering: 'without it the player cannot steer', buttons: 'without them the player has no drift and no nitro',
+      goal: '', rival: '', // only in a game with rewards
     },
   },
   pause: { arrange: ['side', 'note', 'band'], parts: {} },

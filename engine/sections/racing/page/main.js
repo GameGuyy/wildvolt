@@ -101,8 +101,9 @@ const life = new Life(page, { stage, camera, quality, sound, menu }, {
   async restore(step) {
     const { race, raceIndex } = state;
     await stage.prepare(step);
+    rewards?.look(state.at === 'menu' ? menu.car : progress.car); // drawn as soon as the place is there
     await stage.enter(race.track, game.races[raceIndex].track, step);
-    if (state.at === 'menu') show(menu.car); else rewards?.look(progress.car);
+    if (state.at === 'menu') show(menu.car);
   },
   startAgain() { startRace(menu.race, progress.car, menu.round); },
   test() { run.driver = 'average'; return startRace(menu.race, progress.car); },
@@ -225,13 +226,15 @@ async function startRace(index, car, round = 1) {
   state.round = round;
   $('hud').hidden = false;
   $('flash').hidden = false;
+  hud.now.extra = rewards?.begin(race, index, round);
   hud.begin(race, race.laps);
   input.clear();
   input.measure();
-  rewards?.begin(race, index, round);
-  run.begin(race, game, { teach: !state.test && allStars(progress, game) === 0, trial: Boolean(state.test), own: rewards?.look(car) });
-  const told = app.toSay || rewards?.before();
-  if (told) { hud.hint(told, 5200); app.toSay = ''; }
+  const teach = !state.test && allStars(progress, game) === 0;
+  document.body.classList.toggle('first', teach && !!rewards);
+  run.begin(race, game, { teach, trial: Boolean(state.test), own: rewards?.look(car) });
+  const told = app.toSay || rewards?.before(teach);
+  if (told) { hud.hint(told, rewards ? 6500 : 5200); app.toSay = ''; }
   life.started();
 }
 

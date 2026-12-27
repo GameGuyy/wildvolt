@@ -8,6 +8,8 @@
 .ring .run { stroke-dasharray: 0 200; } .ring .mark { opacity: 0; }
 .timing .mark { opacity: 1; } .timing .run { stroke: #fff; }
 .now .ring .mark { stroke-dasharray: none; opacity: .8; }
+/* In the first race of a game with rewards the moment for a perfect nitro is large. */
+.first .timing .ring { overflow: visible; transform: scale(1.3); } .first .now .ring { transform: scale(1.5); }
 .empty { opacity: .62; }
 .low svg:last-child { filter: grayscale(1) brightness(1.3); }
 /* A pad that is held: glass leans in, paper is pressed flat, metal sinks. */

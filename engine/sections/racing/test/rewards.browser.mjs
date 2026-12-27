@@ -96,6 +96,75 @@ describe('rewards', { concurrency: 4 }, () => {
     assert.equal((await purse(page)).steps.engine, 1);
   });
 
+  test('the race shows the goal as it counts, who passed whom, the name over a near rival, and the gap in the last race', async (t) => {
+    const page = await open(t, { name: 'duel', start: false });
+    await have(page, `for (const key of window.wvr.hooks.keys.slice(0, -1)) progress.races[key] = { stars: 1, best: 90 };`);
+    await page.tap('#start');
+    await at(page, 'menu');
+    await page.tap('#raceBack'); // from the first to the last
+    await page.tap('#go');
+    await at(page, 'race');
+    assert.match(await text(page, 'hint'), /^Vex: \S/, 'the rival has a word before the start');
+    await layout(page, 'race with goal and gap');
+    assert.ok((await text(page, 'goalNow')).length > 3);
+    await toGo(page);
+    await driver(page, 'careful');
+    await skip(page, 'race.time > 6');
+    const put = (ahead) => page.evaluate((m) => { const { cars } = window.wvr.hooks.state.race; cars[1].s = cars[0].s + m; cars[1].dist = cars[0].dist + m; cars[1].x = cars[0].x + 3; }, ahead);
+    await put(18);
+    await page.waitForFunction(() => { const tag = document.querySelector('#flash i'); return tag?.textContent === 'Vex' && tag.style.opacity > 0.5; });
+    await page.waitForFunction(() => /^\+0\.[1-9]$/.test(document.getElementById('gap').textContent));
+    await put(-6);
+    await page.waitForFunction(() => /You passed Vex|Vex passed you/i.test(document.getElementById('say').textContent));
+    await page.waitForFunction(() => document.getElementById('gap').textContent.startsWith('−'));
+    // The goal of this race is met on the way, and says so before the finish.
+    await page.evaluate(() => { const { watch } = window.wvr.hooks.run.rewards; watch.ready = true; watch.judge = () => {}; });
+    await page.waitForFunction(() => document.getElementById('goalCount') === null);
+  });
+
+  test('in the first race a hint goes as soon as the thing is done, and the moment for a perfect nitro is large', async (t) => {
+    const page = await open(t, { name: 'hints' });
+    await race(page);
+    await toGo(page);
+    const { words, large } = await page.evaluate(() => {
+      const { run, state } = window.wvr.hooks;
+      const me = state.race.cars[0];
+      state.busy = true;
+      const now = [];
+      const say = (time, change = {}, steer = 0) => {
+        state.race.time = time;
+        Object.assign(me, { nitro: 0, burst: 0, drift: 0 }, change);
+        run.input.now.steer = steer;
+        run.lesson(me);
+        now.push(document.getElementById('hintBox').getAnimations().length ? document.getElementById('hint').textContent : '');
+      };
+      say(2); say(3, {}, 1); say(5, {}, 1); say(5.1, { drift: 1 }, 1); say(8, { nitro: 0.6 }); say(8.1, { nitro: 0.6, burst: 1 }); say(8.2, { nitro: 0.6, burst: 1 });
+      const { nitro } = run.hud.el;
+      nitro.classList.add('timing', 'now');
+      return { words: now, large: new DOMMatrix(getComputedStyle(nitro.querySelector('.ring')).transform).a };
+    });
+    assert.match(words[0], /arrow/);
+    assert.equal(words[1], '');
+    assert.match(words[2], /^Hold Drift/);
+    assert.equal(words[3], '', 'the drift is held: the line has done its work');
+    assert.match(words[4], /^Touch Nitro/);
+    assert.deepEqual(words.slice(5), ['', ''], 'nitro burns');
+    assert.ok(large > 1.3);
+  });
+
+  test('when the phone takes the picture away, the own car is there again before anything is drawn', async (t) => {
+    const page = await open(t, { name: 'again' });
+    const there = await page.evaluate(() => new Promise((done) => {
+      const { stage, run } = window.wvr.hooks;
+      const { enter } = stage;
+      stage.enter = function entered(...all) { stage.enter = enter; done(Boolean(this.garage[run.scene.views[0].car])); return enter.apply(this, all); };
+      const cut = stage.gl.getExtension('WEBGL_lose_context');
+      cut.loseContext();
+      setTimeout(() => cut.restoreContext(), 200);
+    }));
+    assert.equal(there, true);
+  });
+
   /** The car in the garage as it is drawn. */
   const seen = (page) => page.evaluate(() => { const [{ flame, smokes, paint, nitro }] = window.wvr.hooks.run.scene.views; return { flame: Boolean(flame), smokes: Boolean(smokes), paint: paint && [...paint], burns: nitro > 0.5 }; });
 

@@ -88,6 +88,7 @@ export const tiny = (text, more) => say(text, 'note', { scale: 0.93, least: 0.9,
 
 const FLAG = [['M', 6, 21, 'L', 6, 4], poly([[6, 4], [19, 4], [15.5, 8.5], [19, 13], [6, 13]])];
 const TICK = [['M', 4, 13, 'L', 10, 19, 'L', 21, 5]];
+const CROSS = [['M', 5, 5, 'L', 19, 19], ['M', 19, 5, 'L', 5, 19]];
 const BAG = [poly([[4.5, 8.5], [19.5, 8.5], [18, 20.5], [6, 20.5]]), ['M', 8.5, 11, 'Q', 8.5, 3, 12, 3, 'Q', 15.5, 3, 15.5, 11]];
 /** A small drawing in lines, in the ink of its panel. */
 const sign = (lines, size, ink) => ({ kind: 'drawing', w: size, h: size, shapes: (w) => lines.map((d) => ({ d: d.map((v) => (typeof v === 'number' ? (v * w) / 24 : v)), stroke: ink, width: w * 0.11 })) });
@@ -95,14 +96,20 @@ const sign = (lines, size, ink) => ({ kind: 'drawing', w: size, h: size, shapes:
 /** How many coins there are. */
 export const purseOf = ({ words }, coins, more) => ({ ...row([coin(20), say(String(coins), 'button', { id: 'coinCount' })], { gap: 6, id: 'coins', skin: 'tag', h: 34, pad: [0, 12], attr: { 'aria-label': `${words.coins}: ${coins}` }, ...more }) });
 
+/** The mark before a goal: a flag, a tick when it is met or `ready`, a cross when it is `lost`. */
+export const goalMark = (p, state) => (state === 'lost' ? sign(CROSS, 14, p.ink) : sign(state ? TICK : FLAG, 16, state ? p.accentInk : p.ink));
+
 /** The goal of the race, with a spot of the paint that it wins. */
 export const goalLine = ({ p }, { text, met, paint }, more) => row([
-  sign(met ? TICK : FLAG, 16, met ? p.accentInk : p.ink), say(text, 'note', { lines: 2, least: 0.8, grow: 1, ...more }), ...(paint ? [paintSpot(paint, 16, p.ink)] : []),
+  goalMark(p, met), say(text, 'note', { lines: 2, least: 0.8, grow: 1, ...more }), ...(paint ? [paintSpot(paint, 16, p.ink)] : []),
 ], { gap: 7 });
+
+/** A line in the colour of a rival. */
+export const rivalMark = (p, colour) => ({ kind: 'drawing', w: 5, h: 5, align2: 'fill', shapes: (w, h) => [{ d: poly([[0, 0], [w, 0], [w, h], [0, h]]), fill: colour, stroke: p.edge, width: 1 }] });
 
 /** The rival of the race and what that one says. */
 export const rivalLine = ({ p }, { name, tag, colour, says }) => row([
-  { kind: 'drawing', w: 5, h: 5, align2: 'fill', shapes: (w, h) => [{ d: poly([[0, 0], [w, 0], [w, h], [0, h]]), fill: colour, stroke: p.edge, width: 1 }] },
+  rivalMark(p, colour),
   col([row([say(name, 'note', { ink: 'accentInk', from: `rival ${name}`, least: 0.8, id: 'rivalName' }), tiny(tag, { ink: 'dim', grow: 1, short: true })], { gap: 6 }), tiny(says, { lines: 2, id: 'rivalSays' })], { gap: 1, grow: 1 }),
 ], { gap: 8 });
 

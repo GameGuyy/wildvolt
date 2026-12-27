@@ -11,6 +11,7 @@ import { priceOf } from '../rules/rewards.mjs';
 import { buyGood } from '../rules/shop.mjs';
 import { Watch } from '../rules/watch.mjs';
 import { homeFacts, placesOf, rivalOf } from '../ui/home.mjs';
+import { gapText, goalNow } from '../ui/duel.mjs';
 import { leadOf, paceOf, payFacts } from '../ui/payday.mjs';
 import { gainText } from '../ui/reward-texts.mjs';
 import { shelfOf, shelfScreen } from '../ui/shelf.mjs';
@@ -22,6 +23,8 @@ const STEEL = [0.5, 0.54, 0.58];
 const REV = 1.1; // seconds that the engine is heard after an upgrade
 const STANDING = { top: 50, slide: 0, steer: 0, burst: 0, pad: 0, crashed: 0, wallRest: 0 };
 const TOLD = 3600; // ms that the garage says what was bought
+const NEAR = 70; // metres within which the rival's name is seen over the car
+const AGAIN = 4; // seconds in which only one of the two is said to have passed the other
 
 const counts = new Map();
 /** Lets the number in the element `id` run from one value to another, and calls `each` now and then. `ms` 0: it is there at once. */
@@ -77,16 +80,63 @@ export class Rewards {
 
   // ---- The race ----
 
-  /** A race begins: from now on it is watched for what pays, the goal and the rival. */
+  /** A race begins: from now on it is watched for what pays, the goal and the rival. Gives `extra` for the screen: see raceParts. */
   begin(race, index, round) {
-    this.watch = new Watch(race, this.game.races[index].goals[round - 1]);
-    this.duel = new Duel(race, race.cars.length - 1 && 1);
+    const { game } = this;
+    this.watch = new Watch(race, game.races[index].goals[round - 1]);
+    this.duel = new Duel(race, 1);
+    this.rival = game.rivals[race.cars[1].who];
+    this.passed = '';
+    this.saidAt = -AGAIN;
+    this.line = `${this.rival.name}: ${rivalOf(game, this.progress, index, round).says}`;
+    // A goal that has paid already is not asked for again.
+    this.extra = { goal: this.purse.goals[this.keys[index]] & round ? null : goalNow(this.watch, game.words), gap: index === this.keys.length - 1 ? this.rival : null };
+    return this.extra;
   }
 
   /** After every step of the race, before the page tells what happened in it. */
   note(race) {
     this.watch.note(race);
-    this.duel.note(race);
+    this.passed = this.duel.note(race) || this.passed;
+  }
+
+  /** Every frame of a race: how far the goal is, and where the rival. */
+  tellRace({ race, hud, racers, camera, ended }) {
+    const { extra, watch, duel, rival, passed, sound } = this;
+    const { words } = this.game;
+    this.nameOver(racers.shown[1], camera, hud.about, ended);
+    if (ended) return;
+    if (extra.goal) {
+      const now = goalNow(watch, words);
+      if (now.state !== extra.goal.state || now.count !== extra.goal.count) {
+        extra.goal = now;
+        hud.draw();
+        if (now.state !== 'lost') { sound.play(now.state ? 'star' : 'pick', 0.7); this.beat('goalTag'); }
+      }
+    }
+    if (extra.gap) hud.set('gap', gapText(duel.gap, race.cars[0].speed), (text) => { const el = $('gap'); if (el) el.textContent = el.words = text; });
+    // A stronger word is up: this one waits.
+    if (!passed || performance.now() < hud.said) return;
+    this.passed = '';
+    if (race.time < 2 || race.time - this.saidAt < AGAIN) return;
+    this.saidAt = race.time;
+    hud.say(written(passed === 'you' ? words.you_passed : words.passed_you, { rival: rival.name }), passed === 'you' ? '#7dff8a' : rival.colour, 1);
+  }
+
+  /** The name of the rival on a small tag over that car, while it is near and before the eye. */
+  nameOver(view, camera, { p, style }, ended) {
+    const tag = this.tag ??= $('flash').appendChild(document.createElement('i'));
+    const to = view.pos.map((v, i) => v + view.baseUp[i] * 1.9 - camera.eye[i]);
+    const along = (way) => to.reduce((sum, v, i) => sum + v * way[i], 0);
+    const far = along(camera.forward);
+    const seen = !ended && view.shown && far > 4 && far < NEAR;
+    if (seen !== this.named) {
+      this.named = seen;
+      const { name, colour } = this.rival;
+      tag.textContent = name;
+      tag.style.cssText = `position:absolute;left:0;top:0;padding:2px 9px;font:13px wv-text,sans-serif;white-space:nowrap;background:${p.panel};color:${p.ink};border-left:4px solid ${colour};border-radius:${{ glass: 0, paper: 4, metal: 12 }[style.surface]}px;opacity:${seen ? 0.92 : 0};transition:opacity .2s`;
+    }
+    if (seen) tag.style.transform = `translate(${(0.5 + along(camera.right) / far / camera.wide / camera.aspect / 2) * innerWidth}px,${(0.5 - along(camera.up) / far / camera.wide / 2) * innerHeight}px) translate(-50%,-100%)`;
   }
 
   // ---- The finish ----
@@ -281,11 +331,11 @@ export class Rewards {
     if (!calm) $(id)?.animate([{ scale: 1 }, { scale: 1.12, offset: 0.3 }, { scale: 1 }], { duration: 260, easing: 'ease-out' });
   }
 
-  /** What is said at the start of a race: what the last upgrade brought, once. */
-  before() {
-    const { fresh } = this;
+  /** What is said at the start of a race: what the last upgrade brought, once, or a line of the rival. A new player reads how to drive instead. */
+  before(teach) {
+    const said = this.fresh || (teach ? '' : this.line);
     this.fresh = '';
-    return fresh;
+    return said;
   }
 
   /** Every frame in the garage: there is less room than in others, so the eye stands further back, and glides when something comes or goes. */

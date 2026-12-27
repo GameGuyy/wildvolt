@@ -13,6 +13,7 @@ import { frameAt } from '../rules/track.mjs';
 import { keyOf } from '../../../core/page/store.js';
 import { emptyProgress } from '../page/save.js';
 import { earn } from '../rules/purse.mjs';
+import { goalNow } from '../ui/duel.mjs';
 import { homeFacts } from '../ui/home.mjs';
 import { outline } from '../ui/outline.mjs';
 import { payFacts } from '../ui/payday.mjs';
@@ -41,6 +42,13 @@ const rewardsOf = (game, car, race) => {
   if (!game.rewards) return {};
   const { progress, keys } = richPlayer(game);
   return homeFacts(game, keys, progress, { car, race });
+};
+
+/** What a race shows more: the goal with the longest words, and the gap in the last race. */
+const extraOf = (game) => {
+  if (!game.rewards) return undefined;
+  const all = game.races.flatMap(({ goals }) => goals).map((goal) => goalNow({ goal, at: 0, of: goal.size ?? 1 }, game.words));
+  return { goal: all.sort((a, b) => b.text.length - a.text.length)[0], gap: game.rivals.find(({ main }) => main) };
 };
 
 /** The card of the paints or of the shop, with one thing picked, as [name of the screen, how it is built]. */
@@ -88,7 +96,7 @@ export function buildersOf(game, longest, have = { stars: Math.min(7, game.races
     menu: (about) => menuScreen(about, { ...menuFacts(game, car, race, have), track: roadOf(game, game.races[race]).track, ...rewardsOf(game, car, race) }, game.screens.menu.places),
     playing: (about) => steeredBy(game.controls.steer, playingScreen(about, {
       place: 2, cars, lap: game.races[0].laps > 1 ? `${words.lap} 1/${game.races[0].laps}` : words.sprint, clock: '0:41.7',
-      speed: Math.round(game.cars[0].speed * 0.94), nitro: 0.62, track, dots, hint: words.hint_drift,
+      speed: Math.round(game.cars[0].speed * 0.94), nitro: 0.62, track, dots, hint: words.hint_drift, extra: extraOf(game),
     }, game.screens.playing.places)),
     pause: (about) => pauseScreen(about, { home: words.garage }),
     finish: (about) => endOf(game, about, longest
@@ -128,6 +136,7 @@ export function wordScreens(game) {
     ...['perfect', 'near_miss', 'crash', 'knockout', 'knocked_out', 'last_lap', 'trick'].map((key) => flash(saidWord, words[key])),
     ...['spin', 'roll', 'flip', 'trick'].flatMap((key) => ['double', 'triple'].map((times) => flash(saidWord, `${words[times]} ${words[key]}!`))),
     ...['go', 'win', 'finish'].map((key) => flash(countWord, words[key])),
+    ...(game.rewards ? ['passed_you', 'you_passed'].map((key) => flash(saidWord, written(words[key], { rival: game.rivals.find(({ main }) => main).name }))) : []),
     ...[1, 2, 3, 4].map((place) => ['finish', (about) => endOf(game, about, { place, seconds: 80, stars: 4 - place, news: [written(words.new_car, { car: game.cars[0].name })], podium: [{ place, me: true }], hasNext: place > 1 })]),
     ...shelves(game),
   ];
