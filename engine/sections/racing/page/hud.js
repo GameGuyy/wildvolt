@@ -19,6 +19,7 @@ export class Hud extends Callouts {
     this.texts = texts;
     this.now = { place: 1, cars: 6, lap: '', clock: clockText(0).slice(0, -1), speed: 0, nitro: 0, track: null };
     this.el = {};
+    this.held = false; // whether only what is held is shown, as behind the Tune card
     this.draw();
   }
 
@@ -27,7 +28,8 @@ export class Hud extends Callouts {
     this.screens.draw('playing', (about) => {
       this.about = about;
       this.at = null;
-      return playingScreen(about, this.now, this.places);
+      const screen = playingScreen(about, this.now, this.places);
+      return this.held ? { ...screen, shade: null, parts: screen.parts.filter(({ held }) => held) } : screen;
     }, { into: 'hud', quiet: true });
     for (const id of ['placeNo', 'placeAll', 'lap', 'clock', 'map', 'speedNo', 'needle', 'bar', 'nitro']) this.el[id] = $(id);
     const { nitro } = this.el;

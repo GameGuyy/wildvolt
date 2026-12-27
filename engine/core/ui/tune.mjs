@@ -28,17 +28,20 @@ export const ACCENTS = ['#ff5a3c', '#ffc02e', '#2fd07a', '#2fb4ff', '#9d6bff', '
 /** A bar on the card has this many pieces; a level is from 0 to one less. */
 export const LEVELS = 5;
 const SIZES = ['S', 'M', 'L'];
-export const levelOf = (value) => Math.round(value * (LEVELS - 1));
+const EACH = Array.from({ length: LEVELS }, (_, i) => i);
+/** What can be chosen, in order. The colour 0 is the game's own. */
+const CHOICES = { size: SIZES, see: EACH, left: [false, true], distance: EACH, shake: EACH, accent: [0, ...ACCENTS.map((_, i) => i + 1)] };
+/** After the last of these comes the first again. */
+const ROUND = ['left', 'steer', 'accent'];
 
 /** Only what makes sense of what was stored: { size, see, left, steer, distance, shake, accent }, each only when it was chosen. */
 export function cleanTune(data, steers = []) {
-  const [level, colour] = [LEVELS - 1, ACCENTS.length].map((most) => (v) => Number.isInteger(v) && v >= 0 && v <= most);
-  const makes = { size: (v) => SIZES.includes(v), see: level, left: (v) => typeof v === 'boolean', steer: (v) => steers.includes(v), distance: level, shake: level, accent: (v) => colour(v) && v > 0 };
-  return Object.fromEntries(Object.entries(makes).filter(([key, fits]) => data && Object.hasOwn(data, key) && fits(data[key])).map(([key]) => [key, data[key]]));
+  const all = Object.entries({ ...CHOICES, steer: steers });
+  return Object.fromEntries(all.filter(([key, list]) => data && Object.hasOwn(data, key) && list.includes(data[key]) && !(key === 'accent' && !data[key])).map(([key]) => [key, data[key]]));
 }
 
 /** All of it but the steering as one whole number, for the line that goes to another phone; and back. */
-const PACKED = [['size', SIZES], ['left', [false, true]], ...['see', 'distance', 'shake'].map((key) => [key, Array.from({ length: LEVELS }, (_, i) => i)]), ['accent', ACCENTS.map((_, i) => i + 1)]];
+const PACKED = ['size', 'left', 'see', 'distance', 'shake', 'accent'].map((key) => [key, key === 'accent' ? CHOICES.accent.slice(1) : CHOICES[key]]);
 export const packTune = (tune) => PACKED.reduceRight((sum, [key, all]) => sum * (all.length + 1) + all.indexOf(tune[key]) + 1, 0);
 export function unpackTune(number) {
   const tune = {};
@@ -51,18 +54,41 @@ export function unpackTune(number) {
 }
 
 /**
- * What counts now, for a game and the player's { tune, calm }: { steer, size, asked, see, left, turned, accent, feel }.
+ * What counts now, for a game and the player's { tune, calm }: { steer, size, asked, see, left, turned, accent, feel }, and
+ * `shake` and `distance` from 0 to 1.
  * `asked`: the player chose the size; `turned`: the player holds it the other way round than the author.
  */
 export function tuned(game, { tune = {}, calm = false } = {}) {
   const { steer, buttons = 'M', buttons_see: see = MIDDLE, left_handed: left = false } = game.controls ?? {};
-  const level = (key, usual) => (tune[key] === undefined ? usual : tune[key] / (LEVELS - 1));
+  const level = (key, usual = MIDDLE) => (tune[key] === undefined ? usual : tune[key] / (LEVELS - 1));
   const mine = tune.left ?? left;
+  const [shake, distance] = [level('shake', game.feel?.shake), level('distance', game.feel?.camera_distance)];
   return {
     steer: tune.steer ?? steer, size: tune.size ?? buttons, asked: tune.size !== undefined, see: level('see', see), left: mine, turned: mine !== left,
     accent: tune.accent ? ACCENTS[tune.accent - 1] : game.style?.accent ?? null,
-    feel: feelOf({ ...game.feel, shake: level('shake', game.feel?.shake), camera_distance: level('distance', game.feel?.camera_distance) }, calm),
+    shake: calm ? 0 : shake, distance: calm ? Math.max(MIDDLE, distance) : distance, feel: feelOf({ ...game.feel, shake, camera_distance: distance }, calm),
   };
+}
+
+/**
+ * One row of the Tune card: { at, all, less, more }, which of `all` choices counts now, and whether there is one before
+ * and after it. `steers`: the ways to steer.
+ */
+export function choiceOf(key, game, settings, steers) {
+  const now = tuned(game, settings);
+  const list = key === 'steer' ? steers : CHOICES[key];
+  const at = key === 'accent' ? settings.tune.accent ?? 0 : list === EACH ? Math.round(now[key] * (LEVELS - 1)) : list.indexOf(now[key]);
+  if (ROUND.includes(key)) return { at, all: list.length, less: true, more: true };
+  // Less movement: nothing shakes, and the camera comes no closer.
+  const [least, most] = !settings.calm ? [0, list.length - 1] : { shake: [0, 0], distance: [(LEVELS - 1) / 2, LEVELS - 1] }[key] ?? [0, list.length - 1];
+  return { at, all: list.length, less: at > least, more: at < most };
+}
+
+/** What the player chose, after `by` steps from what counts now. */
+export function turnTune(key, by, game, settings, steers) {
+  const { at, all } = choiceOf(key, game, settings, steers);
+  const next = ROUND.includes(key) ? (at + by + all) % all : Math.min(all - 1, Math.max(0, at + by));
+  return cleanTune({ ...settings.tune, [key]: (key === 'steer' ? steers : CHOICES[key])[next] }, steers);
 }
 
 // ---- The parts that are held ----

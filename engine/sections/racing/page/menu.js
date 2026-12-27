@@ -36,7 +36,13 @@ export class Menu extends Menus {
   /** How many more stars the chosen car needs. */
   locked(car = this.car) { return Math.max(0, this.app.game.cars[car].stars - allStars(this.app.progress, this.app.game)); }
 
-  ownSettings() { const { texts } = this; return [{ key: 'steering', text: texts.steering, names: { buttons: texts.by_buttons, drag: texts.by_drag, tilt: texts.by_tilt } }]; }
+  tunes() {
+    const { texts } = this;
+    return { keys: ['size', 'see', 'left', 'steer', 'distance', 'shake', 'accent'], steers: { buttons: texts.by_buttons, drag: texts.by_drag, tilt: texts.by_tilt } };
+  }
+
+  tuning(on) { this.app.tuning(on); }
+  turned(key) { if (key === 'shake') this.app.jolt(); }
 
   show() { $('menu').hidden = false; this.write(false); }
   hide() { $('menu').hidden = true; this.words = ''; }

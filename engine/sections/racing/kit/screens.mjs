@@ -2,9 +2,10 @@
 import { clamp } from '../../../core/maths.mjs';
 import { drawScreen, JUDGED, placeScreen, screenFindings, screenSheet, SIZES } from '../../../core/kit/screens.mjs';
 import { openMiddle } from '../../../core/ui/layout.mjs';
-import { moveCard, noPictureCard, testedCard, testStoppedCard } from '../../../core/ui/cards.mjs';
+import { moveCard, noPictureCard, testedCard, testStoppedCard, tuneCard } from '../../../core/ui/cards.mjs';
 import { pauseScreen, settingsScreen, startScreen } from '../../../core/ui/parts.mjs';
 import { written } from '../../../core/ui/texts.mjs';
+import { tuned } from '../../../core/ui/tune.mjs';
 import { Chase } from '../page/chase.js';
 import { OWN } from '../../../core/ui/words.mjs';
 import { frameAt } from '../rules/track.mjs';
@@ -43,7 +44,6 @@ export function buildersOf(game, longest, have = { stars: Math.min(7, game.races
       : { place: 1, seconds: 78.95, stars: 3, race: game.races[race].name, news: [words.new_best], hasNext: true, podium: [{ me: true, place: 1 }, { name: rival, place: 2 }, { place: 3, name: game.cars[Math.min(1, game.cars.length - 1)].name }] }),
     settings: (about) => settingsScreen(about, { rows: [
       { key: 'sound', text: words.sound, on: true }, { key: 'music', text: words.music, on: true }, { key: 'vibration', text: words.vibration, on: true }, { key: 'calm', text: words.less_movement, on: false },
-      { key: 'steering', text: words.steering, value: 'buttons', names: { buttons: words.by_buttons, drag: words.by_drag, tilt: words.by_tilt } },
     ] }),
   };
 }
@@ -60,8 +60,12 @@ export function wordScreens(game) {
   const menu = (more) => ['menu', (about) => menuScreen(about, { ...facts, ...more }, game.screens.menu.places)];
   const hint = (key) => ['playing', (about) => playingScreen(about, { place: 1, cars: 6, lap: words.sprint, clock: '0:41.7', speed: 288, nitro: 0.5, track: null, dots: () => {}, hint: words[key] }, game.screens.playing.places)];
   const flash = (build, text) => ['flash', (about) => ({ shade: null, parts: [{ name: 'said', place: 'middle', make: () => build(about, text, '#7dff8a') }] })];
+  const tune = (name, notice) => ['tune', (about) => tuneCard(about, { notice, rows: [['size', 'button_size', 1, 3], ['see', 'button_strength', 2, 5], ['left', 'left_handed', 0, 2],
+    ['steer', 'steering', 0, 3, name], ['distance', 'camera_distance', 2, 5], ['shake', 'shaking', 2, 5], ['accent', 'colour', 0, 7]]
+    .map(([key, text, at, all, one]) => ({ key, text: words[text], at, all, less: true, more: true, name: one && words[one] })) })];
   const air = (time, weather) => `${words[time]}, ${words[weather]}`;
   return [
+    ...['by_buttons', 'by_drag', 'by_tilt'].map((name) => tune(name)), tune('by_buttons', words.no_tilt),
     ...['moved', 'wrong_line', 'move_how', 'copy_by_hand', 'copied'].map((key) => card(moveCard, { told: words[key] })),
     card(testStoppedCard), card(testedCard, { good: true }), card(testedCard, { good: false }), card(testedCard, { told: words.copy_by_hand }), card(noPictureCard),
     menu({ notice: words.no_tilt, need: 1, carNote: written(words.need_star, { n: 1 }), raceNote: `${written(words.laps, { n: 3 })} · ${air('day', 'rain')}`, best: words.one_rival }),
@@ -109,8 +113,9 @@ export function judgeScreens(game, find) {
 }
 
 /** The eye behind a car, where the page's camera settles, also for a phone held upright. */
-function follow({ pos, forward, up, right, speed }, tall) {
+function follow({ pos, forward, up, right, speed }, tall, feel) {
   const camera = new Chase();
+  camera.feel = feel;
   const view = { pos, travel: forward, road: { forward, up, right } };
   camera.jump(view);
   for (let i = 0; i < 40; i++) camera.follow(view, { speed: clamp(speed / 80, 0, 1), nitro: 0, slide: 0, air: false, sweep: 0, crashed: false }, 0.1, tall, true);
@@ -127,7 +132,7 @@ function behind(game, scene, track, middle, kind, [w, h], fine) {
     const s = track.length * 0.1;
     const rivals = [[14, 2.4], [30, -2.2]].map(([ahead, x], i) => ({ ...spot(s + ahead, x), car: game.cars[(i + 1) % game.cars.length] }));
     const me = spot(s, 0);
-    return { width: half[0], height: half[1], bytes: scene.picture(...half, follow(me, tall), [me, ...rivals]) };
+    return { width: half[0], height: half[1], bytes: scene.picture(...half, follow(me, tall, tuned(game).feel), [me, ...rivals]) };
   }
   const me = spot(Math.min(34, track.length / 4), 0);
   const camera = new Chase();

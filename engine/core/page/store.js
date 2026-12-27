@@ -1,12 +1,14 @@
 // Keeps progress and settings on this phone, and packs them into one line that a person can copy to another.
 // What progress is, a section decides; the settings here are the ones that every game has.
 
+import { cleanTune, packTune, unpackTune } from '../ui/tune.mjs';
 import { hashText } from './gl.js';
 
 const FLAGS = ['sound', 'music', 'vibration', 'calm'];
 const HEAD = 'WVR';
 
-export const SETTINGS = { sound: true, music: true, vibration: true, calm: false };
+/** `tune`: what was chosen on the Tune card, see core/ui/tune.mjs. */
+export const SETTINGS = { sound: true, music: true, vibration: true, calm: false, tune: {} };
 
 /** A short name for a level, so that its result stays when others move round it. */
 export const keyOf = (name) => hashText(name).toString(36).slice(0, 5);
@@ -15,14 +17,24 @@ const check = (text) => hashText(text).toString(36).padStart(7, '0').slice(-6);
 /** A stored number as a whole one from 0 to `most`. */
 export const whole = (v, most) => (Number.isFinite(v) ? Math.max(0, Math.min(most, Math.floor(v))) : 0);
 
-/** Copies the switches that make sense from what was stored. */
-export function takeSettings(into, stored) {
+/** Copies the settings that make sense from what was stored. `steers`: the section's ways to steer, the usual one first. */
+export function takeSettings(into, stored, steers = []) {
   for (const flag of FLAGS) if (typeof stored[flag] === 'boolean') into[flag] = stored[flag];
+  into.tune = cleanTune(stored.tune, steers);
 }
 
-/** The switches as one number below 16, and back. */
-export const packSettings = (settings) => FLAGS.reduce((sum, flag, i) => sum + (settings[flag] ? 1 << i : 0), 0);
-export const unpackSettings = (n) => Object.fromEntries(FLAGS.map((flag, i) => [flag, Boolean(n & (1 << i))]));
+/**
+ * The settings as a whole number of up to four signs in base 36, and back: the switches, the way to steer in two bits
+ * (0 not chosen, 3 the usual one), and the rest of the Tune card.
+ */
+export function packSettings(settings, steers = []) {
+  const steer = steers.indexOf(settings.tune.steer);
+  return FLAGS.reduce((sum, flag, i) => sum + (settings[flag] ? 1 << i : 0), 0) + (steer < 0 ? 0 : steer || 3) * 16 + packTune(settings.tune) * 64;
+}
+export function unpackSettings(n, steers = []) {
+  const steer = (n >> 4) & 3;
+  return { ...Object.fromEntries(FLAGS.map((flag, i) => [flag, Boolean(n & (1 << i))])), tune: { ...unpackTune(n >> 6), ...(steer ? { steer: steers[steer % 3] } : {}) } };
+}
 
 /** Joins parts into a line that shows when any of it is wrong or from another game. */
 export function sealLine(parts, gameId) {

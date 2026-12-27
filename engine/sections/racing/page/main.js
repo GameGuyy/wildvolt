@@ -29,10 +29,18 @@ const sound = new RaceSound(game, progress.settings);
 const hud = new Hud(screens, game.screens.playing.places, game.words);
 const input = new Input();
 
+/** What the game wants and the person chose, for the parts that obey it. */
+function tune() {
+  const { steer, feel } = screens.tune(progress.settings);
+  input.setMode(steer);
+  camera.feel = feel;
+}
+camera.feel = screens.now.feel;
+
 const app = {
   ...page, sound,
   save: () => life.save(),
-  settingsChanged() { input.setMode(progress.settings.steering); sound.apply(); app.save(); },
+  settingsChanged() { tune(); sound.apply(); app.save(); },
   line: () => toLine(progress, gameId),
   /** Takes progress from another phone. False when the line is wrong. */
   takeLine(line) {
@@ -46,13 +54,23 @@ const app = {
     return true;
   },
   showCar(index) { show(index); },
+  /** Behind the Tune card the car stands as it is seen in a race, over its buttons. */
+  tuning(on) {
+    state.tuning = hud.held = on;
+    document.body.classList.toggle('tuning', on);
+    $('menu').hidden = on;
+    $('hud').hidden = !on;
+    hud.draw();
+    if (on) camera.jump(racers.shown[0]); else menu.write();
+  },
+  jolt() { camera.jolt(0.8); },
   showRace() { clearTimeout(app.waiting); app.waiting = setTimeout(() => visit(), 260); },
   startRace, again: () => startRace(state.raceIndex, progress.car),
   toMenu: () => life.toMenu(), resume: () => life.resume(), testPhone: () => life.testPhone(),
   nextRace() { menu.race = (state.raceIndex + 1) % game.races.length; startRace(menu.race, progress.car); },
 };
 const menu = new Menu(app);
-const run = new Run({ stage, camera, racers, sound, hud, input, quality, settings: progress.settings, vibrate: page.buzz, whenFinished, tall: () => innerHeight > innerWidth, aside: () => (state.at === 'end' ? 1 - screens.middle('cards', 0.5)[0] * 2 : 0) });
+const run = new Run({ stage, camera, racers, sound, hud, input, quality, settings: progress.settings, feel: () => screens.now.feel, vibrate: page.buzz, whenFinished, tall: () => innerHeight > innerWidth, aside: () => (state.at === 'end' ? 1 - screens.middle('cards', 0.5)[0] * 2 : 0) });
 
 const life = new Life(page, { stage, camera, quality, sound, menu }, {
   playing: 'race',
@@ -61,7 +79,7 @@ const life = new Life(page, { stage, camera, quality, sound, menu }, {
   scene: run.scene,
   async first() { menu.race = menu.suggest(); await goTo(menu.race); },
   behindTitle() { show(menu.car); },
-  touched() { if (progress.settings.steering === 'tilt') input.setMode('tilt'); },
+  touched() { tune(); },
   toMenu,
   advance(dt) { if (state.at === 'race' || state.at === 'end') run.advance(dt); else garage(dt); },
   quiet() { input.clear(); sound.drive(QUIET, true, 0, 0); },
@@ -149,6 +167,9 @@ function toMenu() {
 }
 const QUIET = { speed: 0, top: 50, slide: 0, steer: 0, burst: 0, pad: 0, crashed: 0, wallRest: 0 };
 
+/** As at a middling speed. */
+const TUNING = { speed: 0.6, nitro: 0, slide: 0, air: false, sweep: 0, standing: false, crashed: false };
+
 let angle = 2.5; // the front of the car, and its side
 
 function garage(dt) {
@@ -158,9 +179,10 @@ function garage(dt) {
   run.time += dt;
   racers.blend(race, 1, dt, camera.eye, stage.world.parts.tile, stage.air.night > 0.2 ? 1 : 0);
   const view = racers.shown[0];
+  if (state.tuning) camera.follow(view, TUNING, dt, tall, progress.settings.calm);
   // In the middle of what the panels leave free.
   const [x, y] = screens.middle($('menu').hidden ? 'title' : 'menu');
-  camera.circle(view, angle, tall ? 7 : 7.4, tall ? 2 : 1.35, tall ? 0.86 : 0.36, dt, (tall ? 3.4 : 2.4) * (y - 0.5) - 0.15, 1 - x * 2);
+  if (!state.tuning) camera.circle(view, angle, tall ? 7 : 7.4, tall ? 2 : 1.35, tall ? 0.86 : 0.36, dt, (tall ? 3.4 : 2.4) * (y - 0.5) - 0.15, 1 - x * 2);
   stage.effects.begin();
   groundCar(stage.effects, view, 0, stage.air);
   stage.effects.update(dt);
@@ -216,7 +238,7 @@ function whenFinished(place, seconds) {
 
 input.onNoTilt = () => {
   const words = game.words.no_tilt;
-  progress.settings.steering = 'buttons';
+  progress.settings.tune = { ...progress.settings.tune, steer: 'buttons' };
   app.settingsChanged();
   if (state.at === 'race') hud.hint(words, 5200);
   else if (state.at === 'starting') app.toSay = words;
@@ -224,6 +246,7 @@ input.onNoTilt = () => {
 };
 
 dress(game.races[0]);
-input.setMode(progress.settings.steering === 'tilt' ? 'buttons' : progress.settings.steering);
+// A phone may only be asked to feel tilting from a touch.
+if (screens.now.steer !== 'tilt') input.setMode(screens.now.steer);
 requestAnimationFrame(life.tick);
 life.boot(began);

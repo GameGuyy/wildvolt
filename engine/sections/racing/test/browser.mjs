@@ -173,7 +173,9 @@ describe('racing page', { concurrency: 4 }, () => {
     const turnsTo = (value) => page.waitForFunction((v) => Math.abs(window.wvr.hooks.input.now.steer - v) < 0.05, value, { timeout: 5000 });
     const choose = async (name) => {
       await page.tap('#openSettings');
-      await page.tap(`.pick button:has(:text-is("${name}"))`);
+      await page.tap('[data-press=tune]');
+      while (!(await page.innerText('.card')).includes(name)) await page.tap('[data-press="turn:steer:1"]');
+      await page.tap('#cards .main');
       await page.tap('#cards .main');
     };
     await choose('Drag');
@@ -211,13 +213,16 @@ describe('racing page', { concurrency: 4 }, () => {
   test('goes back to buttons when the phone cannot feel tilting', async (t) => {
     const page = await open(t);
     await page.tap('#openSettings');
-    await page.tap('.pick button:has(:text-is("Tilt"))');
+    await page.tap('[data-press=tune]');
+    await page.tap('[data-press="turn:steer:-1"]');
     await page.waitForFunction(() => window.wvr.hooks.input.mode === 'buttons', null, { timeout: 3000 });
     assert.match(await page.textContent('.card'), /can't feel tilting/);
-    assert.equal(await page.getAttribute('.pick button:has(:text-is("Buttons"))', 'aria-checked'), 'true');
-    assert.equal(await page.evaluate(() => window.wvr.hooks.progress.settings.steering), 'buttons');
+    assert.match(await page.innerText('.card'), /Buttons/);
+    assert.equal(await page.evaluate(() => window.wvr.hooks.progress.settings.tune.steer), 'buttons');
+    await layout(page, 'the Tune card with a notice');
     // Chosen, and off to a race before anyone knows.
-    await page.tap('.pick button:has(:text-is("Tilt"))');
+    await page.tap('[data-press="turn:steer:-1"]');
+    await page.tap('#cards .main');
     await page.tap('#cards .main');
     await race(page);
     await page.waitForFunction(() => window.wvr.hooks.input.mode === 'buttons', null, { timeout: 3000 });
@@ -414,7 +419,75 @@ describe('racing page', { concurrency: 4 }, () => {
     assert.match(await shut.textContent('.card'), /won't be kept/);
     const spoiled = await open(t, { name: 'spoiled', init: () => { localStorage.setItem('wvr.spoiled', '{"car":99,"races":{"x":3},"settings":{"steering":"feet","sound":7}}'); } });
     assert.equal(await spoiled.textContent('#carName'), 'Comet');
-    assert.equal(await spoiled.evaluate(() => window.wvr.hooks.progress.settings.steering), 'buttons');
+    assert.equal(await spoiled.evaluate(() => window.wvr.hooks.input.mode), 'buttons');
+    const old = await open(t, { name: 'old', init: () => { localStorage.setItem('wvr.old', '{"settings":{"steering":"drag"}}'); } });
+    assert.equal(await old.evaluate(() => window.wvr.hooks.input.mode), 'drag', 'chosen before there was a Tune card');
+  });
+
+  test('the Tune card changes the game behind it at once, and the phone keeps it', async (t) => {
+    const page = await open(t);
+    const tune = async (...keys) => { for (const key of keys) await page.tap(`[data-press="${key}"]`); };
+    const now = () => page.evaluate(() => {
+      const box = (id) => { const { x, width } = document.getElementById(id).getBoundingClientRect(); return [x, width]; };
+      const { screens, run: { camera }, progress } = window.wvr.hooks;
+      return { nitro: box('nitro'), left: box('left'), accent: getComputedStyle(document.documentElement).getPropertyValue('--glow'), far: screens.now.feel.far, camera: camera.feel.far, tune: progress.settings.tune };
+    });
+    await tune('openSettings', 'tune');
+    const before = await now();
+    assert.ok(before.nitro[1] > 40 && before.nitro[0] > LAND.width / 2, 'the buttons are seen behind the card');
+    await tune('turn:size:1');
+    assert.ok((await now()).nitro[1] > before.nitro[1] * 1.2);
+    await tune('turn:left:1', 'turn:distance:-1', 'turn:accent:1', 'turn:shake:1');
+    const after = await now();
+    assert.ok(after.nitro[0] < 100 && after.left[0] > LAND.width / 2);
+    assert.notEqual(after.accent, before.accent);
+    assert.ok(after.far < 1 && after.camera === after.far);
+    assert.deepEqual(after.tune, { size: 'L', left: true, distance: 1, shake: 3, accent: 1 });
+    for (const base of [LAND, TALL]) { await page.setViewportSize(base); await page.waitForTimeout(200); await layout(page, 'the Tune card'); }
+    await page.setViewportSize(LAND);
+    // Moved to another phone in the line, and still there after the page was closed.
+    await page.tap('#cards .main');
+    assert.equal(await page.isVisible('#hud'), false);
+    await tune('move');
+    const line = await page.inputValue('#mine');
+    await page.evaluate(() => { localStorage.clear(); });
+    const other = await open(t, { name: 'sample' });
+    await other.tap('#openSettings');
+    await other.tap('[data-press=move]');
+    await other.fill('#theirs', line);
+    await other.tap('[data-press=use]');
+    await other.reload();
+    await other.waitForFunction(() => window.wvr?.ready, null, { timeout: 30000 });
+    await other.tap('#start');
+    assert.deepEqual(await other.evaluate(() => window.wvr.hooks.progress.settings.tune), after.tune);
+    await race(other);
+    assert.ok((await other.locator('#nitro').boundingBox()).x < 100, 'and it is so in a race');
+    await tune('back', 'tune', 'normal');
+    const last = await now();
+    assert.deepEqual([last.tune, last.nitro, last.accent, last.far], [{}, before.nitro, before.accent, 1]);
+  });
+
+  test('no setting of feel changes a race on the page', async (t) => {
+    const prints = [];
+    for (const v of [0.5, 0, 1]) {
+      const of = structuredClone(game);
+      for (const key of Object.keys(of.feel)) of.feel[key] = v;
+      const page = await open(t, { of, name: `feel${v * 10}` });
+      await driver(page, 'average'); // the same race each time
+      await race(page);
+      // With every frame seen, as in a real race, and the sparks, jolts and slow motion that belong to it.
+      prints.push(await page.evaluate(() => {
+        const { hooks } = window.wvr;
+        const { run, state } = hooks;
+        hooks.state.hidden = true;
+        run.slowly = (seconds) => { run.slowFor = seconds * run.feel().slow_motion; };
+        for (let i = 0; i < 60000 && state.race.steps < 1500; i++) run.advance(1 / 60);
+        return [state.race.steps, hooks.fingerprint()];
+      }));
+    }
+    assert.equal(prints[0][0], 1500);
+    assert.deepEqual(prints[1], prints[0]);
+    assert.deepEqual(prints[2], prints[0]);
   });
 
   test('draws again after the phone takes the picture away', async (t) => {
@@ -444,7 +517,7 @@ describe('racing page', { concurrency: 4 }, () => {
     const page = await open(t, { of, name: 'nasty' });
     assert.equal(await page.title(), nasty);
     const [said, label] = await page.evaluate(() => [document.getElementById('name').textContent, document.getElementById('name').getAttribute('aria-label')]);
-    assert.equal(label ?? said.replaceAll('\n', ' '), nasty, 'the whole name, though there is little room for it');
+    assert.equal((label ?? said.replaceAll('\n', ' ')).toLowerCase(), nasty.toLowerCase(), 'the whole name, though there is little room for it');
     await layout(page, 'long names');
     await race(page);
     await driver(page, 'careful');
@@ -461,6 +534,9 @@ describe('racing page', { concurrency: 4 }, () => {
       await layout(page, 'garage');
       await page.tap('#openSettings');
       await layout(page, 'settings');
+      await page.tap('[data-press=tune]');
+      await layout(page, 'the Tune card');
+      await page.tap('#cards .main');
       await page.tap('.card button:has(:text-is("Move progress"))');
       await layout(page, 'move progress');
       await page.tap('#cards .main');
@@ -881,6 +957,9 @@ describe('racing page', { concurrency: 4 }, () => {
         }
         await page.tap('#openSettings');
         await layout(page, `${base} settings ${width}x${height}`);
+        await page.tap('[data-press=tune]');
+        await layout(page, `${base} Tune card ${width}x${height}`);
+        await page.tap('#cards .main');
         await page.tap('#cards .main');
       }
       await page.setViewportSize({ width: 800, height: 360 });

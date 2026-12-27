@@ -1,8 +1,9 @@
 // The cards that every game has: settings, moving progress, pause, and the phone test. A section extends this with
 // its own menu, where the person chooses what to play, and with its own card for the end.
 
-import { moveCard, testedCard, testStoppedCard } from '../ui/cards.mjs';
+import { moveCard, testedCard, testStoppedCard, tuneCard } from '../ui/cards.mjs';
 import { pauseScreen, settingsScreen } from '../ui/parts.mjs';
+import { choiceOf, turnTune } from '../ui/tune.mjs';
 import { copyText } from './cards.js';
 
 const $ = (id) => document.getElementById(id);
@@ -21,8 +22,17 @@ export class Menus {
   /** For a section: writes the menu again. `this.words` is what matters until the next game. */
   write() {}
 
-  /** For a section: its own rows for the settings card, where one of several is chosen: { key, text, names }. */
-  ownSettings() { return []; }
+  /**
+   * For a section: the rows of the Tune card that its game obeys, of size, see, left, steer, distance, shake and accent;
+   * and `steers`, { way: its name }, the usual one first.
+   */
+  tunes() { return { keys: ['distance', 'shake', 'accent'], steers: {} }; }
+
+  /** For a section: the Tune card is open or not. What it changes should be seen behind it. */
+  tuning() {}
+
+  /** For a section: `key` of the Tune card was changed. */
+  turned() {}
 
   /** Says something that matters until the next game, in the menu and in open settings. */
   say(words) {
@@ -40,13 +50,32 @@ export class Menus {
     const close = () => { app.sound.play('back'); app.cards.close(); this.write(); };
     const changed = () => { app.settingsChanged(); app.sound.play('click'); app.cards.again(); };
     const switches = { sound: texts.sound, music: texts.music, vibration: texts.vibration, calm: texts.less_movement };
-    app.cards.open((about) => settingsScreen(about, { unkept: this.words || this.unkept(), rows: [
-      ...Object.entries(switches).map(([key, text]) => ({ key, text, on: settings[key] })),
-      ...this.ownSettings().map((row) => ({ ...row, value: settings[row.key] })),
-    ] }), { name: 'settings', label: texts.settings, back: close, press: {
+    app.cards.open((about) => settingsScreen(about, {
+      unkept: this.words || this.unkept(), rows: Object.entries(switches).map(([key, text]) => ({ key, text, on: settings[key] })),
+    }), { name: 'settings', label: texts.settings, back: close, press: {
       close, move: () => this.moveProgress(), test: () => { app.cards.close(); app.testPhone(); },
       turn: (key) => { settings[key] = !settings[key]; changed(); },
-      choose: (key, value) => { settings[key] = value; changed(); },
+      tune: () => { app.sound.play('click'); this.tune(); },
+    } });
+  }
+
+  /** The card that makes a game yours: what it changes counts at once, for the game behind it too. */
+  tune() {
+    const { app, texts } = this;
+    const { settings } = app.progress;
+    const { keys, steers } = this.tunes();
+    const ways = Object.keys(steers);
+    const names = { size: texts.button_size, see: texts.button_strength, left: texts.left_handed, steer: texts.steering, distance: texts.camera_distance, shake: texts.shaking, accent: texts.colour };
+    const back = () => { app.sound.play('back'); this.tuning(false); this.settings(); };
+    const set = (tune, key) => { this.words = ''; settings.tune = tune; app.settingsChanged(); app.sound.play('click'); this.turned(key); app.cards.again(); };
+    this.words = '';
+    this.tuning(true);
+    app.cards.open((about) => tuneCard(about, { notice: this.words, rows: keys.map((key) => {
+      const one = choiceOf(key, app.game, settings, ways);
+      return { key, text: names[key], ...one, name: key === 'steer' ? steers[ways[one.at]] : undefined };
+    }) }), { name: 'tune', label: texts.tune, back, press: {
+      close: back, normal: () => set({}),
+      turn: (key, by) => set(turnTune(key, Number(by), app.game, settings, ways), key),
     } });
   }
 

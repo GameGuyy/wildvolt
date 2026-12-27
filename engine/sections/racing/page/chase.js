@@ -10,6 +10,7 @@ export class Chase extends Camera {
   constructor() {
     super(HALF);
     this.kick = 0; // how much of a nitro burst is felt
+    this.feel = { shake: 1, far: 1, quick: 1 }; // see feelOf in core/ui/tune.mjs
   }
 
   /** Goes straight to where it should be. */
@@ -25,18 +26,19 @@ export class Chase extends Camera {
   follow(view, state, dt, tall, calm) {
     this.time += dt;
     const { speed, nitro, slide, air, sweep, standing, crashed } = state;
+    const { shake, far, quick: follows } = this.feel;
     const quick = ease(crashed ? 2 : 9, dt);
     for (let i = 0; i < 3; i++) {
       const to = view.travel[i] - view.road.right[i] * slide * 0.12;
-      this.way[i] += (to - this.way[i]) * ease(7.5, dt);
+      this.way[i] += (to - this.way[i]) * ease(7.5 * follows, dt);
       // Along the ground it stays with the car; up and down it lags a little.
       this.place[i] = i === 1 ? mix(this.place[1], view.pos[1], ease(air ? 7 : 16, dt)) : view.pos[i];
       this.lean[i] += (mix(UP[i], view.road.up[i], calm ? 0.2 : 0.62) - this.lean[i]) * quick;
     }
     normalise(this.way);
     this.kick += ((calm ? nitro * 0.3 : nitro) - this.kick) * ease(nitro > this.kick ? 7 : 2.2, dt);
-    const back = 5.1 + speed * 1.25 + this.kick * 1.15 + (air ? 0.9 : standing || tall ? 0.9 : 0);
-    this.back += (back - this.back) * ease(5, dt);
+    const back = (5.1 + speed * 1.25 + this.kick * 1.15 + (air ? 0.9 : standing || tall ? 0.9 : 0)) * far;
+    this.back += (back - this.back) * ease(5 * follows, dt);
     const half = tall ? 0.63 : 0.47;
     const wide = half + speed * speed * (calm ? 0.05 : 0.135) + this.kick * (calm ? 0.03 : 0.15);
     this.wide += (wide - this.wide) * ease(6, dt);
@@ -44,10 +46,10 @@ export class Chase extends Camera {
     // that is beyond the wall, so it looks over it.
     const aside = soft(0, 0.6, sweep);
     if (standing) this.back = Math.max(mix(back, 6.6, aside), this.room(sweep));
-    this.aim(sweep, this.back, mix(1.72 + (air ? 0.35 : 0) + (tall ? 0.7 : 0), tall ? 3.7 : 1.6, aside), mix(1.08, tall ? 0.3 : 0.62, aside), mix(7, 0.3, soft(0, 0.1, sweep)));
+    this.aim(sweep, this.back, mix((1.72 + (air ? 0.35 : 0) + (tall ? 0.7 : 0)) * far, tall ? 3.7 : 1.6, aside), mix(1.08, tall ? 0.3 : 0.62, aside), mix(7, 0.3, soft(0, 0.1, sweep)));
     // Trembling: a little from speed, more from nitro, most from hits.
     this.shake *= Math.exp(-4.2 * dt);
-    this.tremble(calm ? 0 : this.shake * this.shake * 0.30 + this.kick * 0.012 + speed ** 4 * 0.005);
+    this.tremble(calm ? 0 : (this.shake * this.shake * 0.30 + this.kick * 0.012 + speed ** 4 * 0.005) * shake);
   }
 }
 

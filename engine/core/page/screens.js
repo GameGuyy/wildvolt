@@ -52,7 +52,7 @@ export class Screens {
     const { style = PLAIN, screens = {}, title, words } = game;
     this.game = game;
     this.now = tuned(game);
-    this.style = style;
+    this.style = { ...style, own: style.accent };
     this.asked = screens;
     this.title = title;
     this.words = words;
@@ -90,7 +90,7 @@ export class Screens {
   /** What the builders of screens get to know. */
   about(name) {
     const [w, h] = [innerWidth, innerHeight];
-    return { style: this.style, words: this.words, see: this.now.see, near: 1 / this.now.feel.far, p: this.p, w, h, tall: isTall(w, h), unit: unitFor(w, h), arrange: this.asked[name]?.arrange, places: this.asked[name]?.usual ?? {} };
+    return { style: this.style, words: this.words, see: this.now.see, near: 1 / this.now.feel.far, p: this.p, w, h, tall: isTall(w, h), unit: unitFor(w, h), glow: this.glow, arrange: this.asked[name]?.arrange, places: this.asked[name]?.usual ?? {} };
   }
 
   /** Draws one tree into `el`, which is no part of a screen, in the middle and `top(w, h, about)` points from the top. */

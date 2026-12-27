@@ -18,7 +18,7 @@ export const JUDGED = [...Object.values(SIZES), [667, 320], [360, 640]];
 /** Places the parts of one screen: { name, about, shade, placed }. `build` and `asked` are as for the page's Screens, `settings` what a player chose. */
 export function placeScreen(game, name, build, [w, h], glow, settings) {
   const now = tuned(game, settings);
-  const style = { ...game.style, accent: now.accent };
+  const style = { ...game.style, own: game.style.accent, accent: now.accent };
   const asked = game.screens[name];
   const about = { style, words: game.words, see: now.see, near: 1 / now.feel.far, p: paletteOf(style, glow), w, h, tall: isTall(w, h), unit: unitFor(w, h), arrange: asked?.arrange, places: asked?.usual ?? {} };
   const { shade, parts, keep } = build(about);

@@ -1,13 +1,12 @@
 // What a race game keeps: stars, the chosen car, best times and settings, and
 // the line that carries them to another phone.
 
+import { STEERS } from '../ui/words.mjs';
 import { SETTINGS, keyOf, openLine, packSettings, sealLine, takeSettings, unpackSettings, whole } from '../../../core/page/store.js';
 
-const STEERING = ['buttons', 'drag', 'tilt'];
-const DEFAULTS = { ...SETTINGS, steering: 'buttons' };
 
 export function emptyProgress(game) {
-  return { opens: 0, car: Math.max(0, game.cars.findIndex((car) => car.name === game.startCar)), races: {}, settings: { ...DEFAULTS } };
+  return { opens: 0, car: Math.max(0, game.cars.findIndex((car) => car.name === game.startCar)), races: {}, settings: { ...SETTINGS } };
 }
 
 export const starsOf = (progress, race) => progress.races[keyOf(race.name)]?.stars ?? 0;
@@ -49,8 +48,9 @@ export function clean(data, game) {
   }
   const { settings } = data;
   if (settings && typeof settings === 'object') {
-    takeSettings(progress.settings, settings);
-    if (STEERING.includes(settings.steering)) progress.settings.steering = settings.steering;
+    // Before there was a Tune card, the way to steer was a setting of its own.
+    const { steering } = settings;
+    takeSettings(progress.settings, { ...settings, tune: settings.tune ?? (steering === STEERS[0] ? {} : { steer: steering }) }, STEERS);
   }
   // A car that is still locked cannot be the chosen one.
   if (game.cars[progress.car].stars > allStars(progress, game)) progress.car = emptyProgress(game).car;
@@ -59,14 +59,14 @@ export function clean(data, game) {
 
 /** The line to copy: WVR-opens-car-settings-races-check. */
 export function toLine(progress, gameId) {
-  const flags = packSettings(progress.settings) + STEERING.indexOf(progress.settings.steering) * 16;
+  const flags = packSettings(progress.settings, STEERS);
   const races = Object.entries(progress.races).map(([key, { stars, best }]) => `${key}.${stars}.${Math.round(best * 1000).toString(36)}`).join('_') || '0';
   return sealLine([progress.opens.toString(36), progress.car.toString(36), flags.toString(36), races], gameId);
 }
 
 /** Reads a line back, or gives null when any of it is wrong. */
 export function fromLine(line, gameId, game) {
-  const parts = openLine(line, gameId, '([0-9a-z]{1,6})-([0-9a-z]{1,2})-([0-9a-z]{1,2})-([0-9a-z._]{1,2000})');
+  const parts = openLine(line, gameId, '([0-9a-z]{1,6})-([0-9a-z]{1,2})-([0-9a-z]{1,4})-([0-9a-z._]{1,2000})');
   if (!parts) return null;
   const [opens, car, flags] = parts.slice(0, 3).map((part) => parseInt(part, 36));
   const races = {};
@@ -77,5 +77,5 @@ export function fromLine(line, gameId, game) {
       races[key] = { stars: Number(stars), best: parseInt(best, 36) / 1000 };
     }
   }
-  return clean({ opens, car, races, settings: { ...unpackSettings(flags), steering: STEERING[flags >> 4] } }, game);
+  return clean({ opens, car, races, settings: unpackSettings(flags, STEERS) }, game);
 }

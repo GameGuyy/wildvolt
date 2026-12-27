@@ -22,9 +22,14 @@ export function openPage({ empty, clean }) {
   const progress = kept ? clean(kept, game) : empty(game);
   if (!kept && matchMedia('(prefers-reduced-motion: reduce)').matches) progress.settings.calm = true;
   progress.opens++;
-  /** Shakes the phone for some ms, or for a list of on and off, unless the person turned that off. */
-  const buzz = (ms) => { if (progress.settings.vibration) navigator.vibrate?.(ms); };
   const screens = new Screens(game);
+  screens.tune(progress.settings);
+  /** Shakes the phone for some ms, or for a list of on and off, as strongly as the game and the person want it. */
+  const buzz = (ms) => {
+    const much = screens.now.feel.buzz;
+    const on = (one, i = 0) => (i % 2 ? one : Math.round(one * much));
+    if (progress.settings.vibration && much) navigator.vibrate?.(Array.isArray(ms) ? ms.map(on) : on(ms));
+  };
   return { game, gameId, version, store, progress, buzz, screens, cards: new Cards(screens) };
 }
 
@@ -261,7 +266,7 @@ export class Life {
     const { state, sound, stage } = this;
     addEventListener('keydown', (e) => { if (state.at === 'title' && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); this.touch(); } });
     // Browsers drop a click that comes right after a swipe, so lifting the finger counts too.
-    for (const kind of ['pointerup', 'click']) $('pause').addEventListener(kind, () => { sound.play('click'); this.stop(); });
+    for (const kind of ['pointerup', 'click']) $('hud').addEventListener(kind, ({ target }) => { if (target.closest('#pause')) { sound.play('click'); this.stop(); } });
     addEventListener('keydown', (e) => { if (e.key === 'Escape' || e.key === 'p') this.stop(); });
     addEventListener('popstate', () => {
       if (!state.guarded) return;

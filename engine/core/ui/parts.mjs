@@ -18,6 +18,8 @@ export const iconButton = (press, name, label, { size = 46, skin = 'icon', ...mo
   dir: 'over', tag: 'button', press, skin, touch: true, w: size, h: size, kids: [icon(name, size * 0.54)], attr: { 'aria-label': label }, ...more,
 });
 
+export const switchButton = (press, label, on) => ({ kind: 'switch', tag: 'button', press, on, w: 56, h: 30, touch: true, attr: { role: 'switch', 'aria-label': label, 'aria-checked': String(on) } });
+
 /** Where the author of a game wants the parts, over where the style has them. `given` is { part: { place, size } }. */
 export const placedAs = (parts, given = {}) => parts.map((part) => {
   const own = given[part.name];
@@ -116,25 +118,15 @@ export function pauseScreen({ style, words, tall, arrange }, { home }) {
   ] };
 }
 
-/** `rows`: { key, text, on } for a switch, or { key, text, value, names } to choose one of several. */
+/** `rows`: { key, text, on }, a switch each. */
 export function settingsScreen({ style, words, tall }, { rows, unkept = '' }) {
-  const line = (kids) => row(kids, { h: 50, gap: 10, line: true });
-  const choice = ({ key, text, value, names }) => {
-    const long = tall && [text, ...Object.values(names)].join('').length > 32;
-    const one = ([way, name]) => button(`choose:${key}:${way}`, name, { skin: 'quiet', on: way === value, h: 44, pad: [0, long ? 5 : 11], grow: long ? 1 : undefined, attr: { role: 'radio', 'aria-checked': String(way === value), 'data-way': way } });
-    const all = row(Object.entries(names).map(one), { gap: 4, cls: 'pick', attr: { role: 'radiogroup', 'aria-label': text } });
-    return long ? col([say(text), all], { gap: 2 }) : line([say(text, 'body', { grow: 1 }), all]);
-  };
-  const one = (each) => (each.names
-    ? choice(each)
-    : line([say(each.text, 'body', { grow: 1 }), { kind: 'switch', tag: 'button', press: `turn:${each.key}`, on: each.on, w: 56, h: 30, touch: true, attr: { role: 'switch', 'aria-label': each.text, 'aria-checked': String(each.on) } }]));
-  const switches = rows.filter(({ names }) => !names).map(one);
+  const switches = rows.map(({ key, text, on }) => row([say(text, 'body', { grow: 1 }), switchButton(`turn:${key}`, text, on)], { h: 50, gap: 10, line: true }));
   const half = Math.ceil(switches.length / 2);
   const more = [button('move', words.move_progress), button('test', words.test_phone)];
   const done = button('close', words.done, { skin: 'main', h: 50 });
   return cardScreen({ style, tall }, { head: words.settings, wide: true, buttons: tall ? [pair(...more), done] : [pair(...more, done)], body: [
     ...(tall ? switches : [row([col(switches.slice(0, half), { gap: 0, grow: 1 }), col(switches.slice(half), { gap: 0, grow: 1 })], { gap: 34, align: 'start' })]),
-    ...rows.filter(({ names }) => names).map(one),
+    button('tune', words.tune),
     note(unkept, { hide: !unkept }),
   ] });
 }

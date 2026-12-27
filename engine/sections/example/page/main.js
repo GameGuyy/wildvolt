@@ -46,6 +46,8 @@ let [index, round, touched, driver, left] = [0, createRound(game.levels[0]), fal
 // ---- The menu ----
 
 class LevelMenu extends Menus {
+  tuning(on) { $('menu').hidden = on; }
+  turned(key) { if (key === 'shake') camera.jolt(0.8); }
   write() {
     const level = game.levels[index];
     $('name').textContent = game.title;
@@ -60,11 +62,11 @@ class LevelMenu extends Menus {
 const app = {
   ...page, sound,
   save: () => life.save(),
-  settingsChanged() { sound.apply(); app.save(); },
+  settingsChanged() { page.screens.tune(progress.settings); sound.apply(); app.save(); },
   line: () => sealLine([progress.opens.toString(36), packSettings(progress.settings).toString(36), progress.won.join('_') || '0'], gameId),
   /** Takes progress from another phone. False when the line is wrong. */
   takeLine(line) {
-    const parts = openLine(line, gameId, '([0-9a-z]{1,6})-([0-9a-z])-([0-9a-z_]{1,2000})');
+    const parts = openLine(line, gameId, '([0-9a-z]{1,6})-([0-9a-z]{1,4})-([0-9a-z_]{1,2000})');
     if (!parts) return false;
     const found = clean({ opens: 0, won: parts[2].split('_'), settings: unpackSettings(parseInt(parts[1], 36)) }, game);
     progress.won = [...new Set([...progress.won, ...found.won])];
@@ -114,8 +116,10 @@ function look(dt) {
   scene.time += dt;
   scene.place = placeOf(round);
   scene.bright += ((round.event === 'lit' || round.used ? 1.6 : 0.5) - scene.bright) * Math.min(1, dt * 8);
-  camera.circle({ pos: [0, 0, 0], baseForward: [0, 0, -1], baseUp: [0, 1, 0] }, 0, 5, 0.8, 0.5, dt, 0);
-  camera.tremble(progress.settings.calm ? 0 : 0.004);
+  const { feel } = page.screens.now;
+  camera.circle({ pos: [0, 0, 0], baseForward: [0, 0, -1], baseUp: [0, 1, 0] }, 0, 5 * feel.far, 0.8, 0.5, dt, 0);
+  camera.shake *= Math.exp(-4 * dt);
+  camera.tremble(progress.settings.calm ? 0 : (0.004 + camera.shake ** 2 * 0.2) * feel.shake);
 }
 
 async function start() {

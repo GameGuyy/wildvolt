@@ -9,12 +9,13 @@ import { drive } from '../rules/drivers.mjs';
 import { stepRace } from '../rules/sim.mjs';
 
 const STEP = 1 / 60;
+const SLOW = 0.32; // how fast time goes in slow motion
 const FIRE = ['#ff4d6d', '#ffd23f', '#35e0ff', '#7dff8a', '#c77dff'].map((c) => light(c).map((v) => v * 1.6));
 const TRICKS = { flat: 'spin', roll: 'roll', flip: 'flip' };
 const TIMES = ['', '', 'double', 'triple'];
 
 export class Run {
-  /** `parts`: stage, racers, camera, sound, hud, input, settings, vibrate, what to do at the end, and `aside()`, where a card leaves room. */
+  /** `parts`: stage, racers, camera, sound, hud, input, settings, `feel()`, vibrate, what to do at the end, and `aside()`, where a card leaves room. */
   constructor(parts) {
     Object.assign(this, parts);
     this.scene = { camera: this.camera, views: [], time: 0, dt: 0, blur: 0, rush: 0, floor: 0, velocity: [0, 0, 0] };
@@ -63,7 +64,7 @@ export class Run {
   advance(dt) {
     const { race, racers, stage, camera } = this;
     if (this.slowFor > 0) this.slowFor -= dt;
-    this.slow += ((this.slowFor > 0 ? 0.32 : 1) - this.slow) * ease(this.slowFor > 0 ? 24 : 7, dt);
+    this.slow += ((this.slowFor > 0 ? SLOW : 1) - this.slow) * ease(this.slowFor > 0 ? 24 : 7, dt);
     const flow = dt * this.slow;
     this.hold += flow;
     let steps = 0;
@@ -115,7 +116,7 @@ export class Run {
       camera.follow(view, follow, dt, tall, calm);
     }
     const rush = this.ended ? 0 : clamp((share - 0.72) * 1.5, 0, 0.5) + (me.burst ? 0.2 + me.burst * 0.1 : 0);
-    this.rush += (rush * (calm ? 0.3 : 1) - this.rush) * ease(5, dt);
+    this.rush += (rush * (calm ? 0.3 : 1) * this.feel().speed_lines - this.rush) * ease(5, dt);
     scene.time = this.time;
     scene.dt = dt * this.slow;
     scene.blur = clamp(me.speed / 58, 0, 1) * (calm ? 0.6 : 1);
@@ -137,7 +138,7 @@ export class Run {
       trailCar(effects, view, car, garage[view.car], effectState, dt);
     }
     const me = race.cars[0];
-    if (me.wallRest > 0.1 && me.speed > 12 && !me.crashed) sparks(effects, racers.shown[0], this.wallSide || 1, 1, 0.7);
+    if (me.wallRest > 0.1 && me.speed > 12 && !me.crashed) this.sparks(racers.shown[0], this.wallSide || 1, 1, 0.7);
     effects.update(dt);
   }
 
@@ -161,7 +162,9 @@ export class Run {
 
   shake(power) { if (!this.settings.calm) this.camera.jolt(power); }
   buzz(ms) { if (!this.driver) this.vibrate(ms); }
-  slowly(seconds) { if (!this.settings.calm && !this.driver) this.slowFor = Math.max(this.slowFor, seconds); }
+  slowly(seconds) { if (!this.settings.calm && !this.driver) this.slowFor = Math.max(this.slowFor, seconds * this.feel().slow_motion); }
+  /** Part of a spark is a chance of one. */
+  sparks(view, side, count, power) { sparks(this.stage.effects, view, side, Math.floor(count * this.feel().sparks + Math.random()), power); }
 
   happen(event) {
     const { kind, car, power, other, n } = event;
@@ -192,16 +195,16 @@ export class Run {
       case 'near': if (mine) { hud.say(texts.near_miss, '#fff', 1); sound.play('near', 0.9, 1.1); } break;
       case 'hit':
         if (loud > 0.05) sound.play('hit', loud * (0.4 + power * 0.6), 0.9 + power * 0.2);
-        if (view.far < 70) sparks(effects, view, 1, 8, 0.8);
+        if (view.far < 70) this.sparks(view, 1, 8, 0.8);
         if (mine || other === 0) { this.shake(0.25 + power * 0.45); this.buzz(30); }
         break;
       case 'wall':
-        if (view.far < 70) sparks(effects, view, n, 7, 0.5 + power);
+        if (view.far < 70) this.sparks(view, n, 7, 0.5 + power);
         if (mine) { this.wallSide = n; sound.play('wall', 0.35 + power * 0.65); this.shake(0.15 + power * 0.5); this.buzz(20); }
         break;
       case 'crash':
         if (loud > 0.05) sound.play('crash', loud);
-        if (view.far < 110) { cloud(effects, view, 14, smoke, 1.2); sparks(effects, view, 1, 14, 1.4); sparks(effects, view, -1, 14, 1.4); }
+        if (view.far < 110) { cloud(effects, view, 14, smoke, 1.2); this.sparks(view, 1, 14, 1.4); this.sparks(view, -1, 14, 1.4); }
         if (mine) { this.shake(1); this.buzz(140); this.slowly(0.35); hud.say(texts.crash, '#ff6b5e', 3); }
         break;
       case 'back': view.flash = 1; if (mine) sound.play('up', 0.8); break;
@@ -242,7 +245,7 @@ export class Run {
     const side = (Math.random() - 0.5) * 22;
     const { forward } = this.camera; // where the player can see them
     const [x, y, z] = [0, 1, 2].map((i) => view.pos[i] + view.velocity[i] * 0.6 + this.camera.right[i] * side + forward[i] * 16 + (i === 1 ? 6 + Math.random() * 4 : 0));
-    for (let i = 0; i < 34; i++) {
+    for (let i = 0; i < 34 * this.feel().sparks; i++) {
       const a = Math.random() * 6.283;
       const up = Math.random() * 2 - 1;
       const flat = Math.sqrt(1 - up * up) * (8 + Math.random() * 3);

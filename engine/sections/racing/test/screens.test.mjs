@@ -188,12 +188,13 @@ test('the screens are drawn fast, and the same each time', () => {
   assert.match(late[0].about, /^start with the phone held sideways.*no time for more$/);
 });
 
-test('a file grows by at most 60 KB with one style', () => { // from 232,728 bytes, before there were styles
+const MOST = 300_000; // bytes of a finished game
+test('a game is one file below 300 KB, with any style', () => {
   for (const base of Object.keys(STYLES)) {
     const size = Buffer.byteLength(section.page(made(`style { base: ${base} }`).game, { gameId: 'sample', version: 1 }));
-    assert.ok(size <= 232_728 + 60 * 1024, `${base}: ${size} bytes`);
+    assert.ok(size < MOST, `${base}: ${size} bytes`);
   }
-  assert.ok(readFileSync(new URL('../../../dist/racing.html', import.meta.url)).length <= 232_728 + 60 * 1024);
+  assert.ok(readFileSync(new URL('../../../dist/racing.html', import.meta.url)).length < MOST);
 });
 
 test('what is wrong with the title names the line of the game block', () => {

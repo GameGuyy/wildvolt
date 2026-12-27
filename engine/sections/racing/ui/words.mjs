@@ -25,7 +25,7 @@ export const WORDS = {
   again: ['Again', 10], your_time: ['Your time', 16], you: ['You', 9], came: ['You came {place}', 30], new_best: ['New best time!', 24], new_car: ['New car: {car}', 16],
   no_stars: ['Finish in the first three to win stars.', 60],
   // Ways to steer
-  steering: ['Steering', 14], by_buttons: ['Buttons', 10], by_drag: ['Drag', 9], by_tilt: ['Tilt', 9],
+  steering: ['Steering', 12], by_buttons: ['Buttons', 9], by_drag: ['Drag', 9], by_tilt: ['Tilt', 9],
 };
 
 /** What the blocks `words`, `feel` and `controls` of a racing game can hold. */

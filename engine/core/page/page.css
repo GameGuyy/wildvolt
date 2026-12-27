@@ -48,6 +48,8 @@ button:disabled { cursor: default; }
 /* What lies under a card. */
 [inert] > .part, [inert] > .zone { opacity: .18; }
 [inert] > .hint { visibility: hidden; }
+/* Behind the Tune card the game is seen as it will be. */
+.tuning [inert] > :is(.part, .zone) { opacity: 1; }
 
 /* What is left of a button whose screen has gone: see answer() in motion.js. */
 .ghost { position: fixed; }

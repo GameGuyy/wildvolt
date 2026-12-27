@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { after, before, test } from 'node:test';
+import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright-core';
 
 const file = new URL('../../../dist/example.html', import.meta.url);
@@ -151,7 +152,17 @@ test('settings, moving progress and the phone test work', async (t) => {
   await page.tap('#openSettings');
   await page.getByRole('button', { name: 'Move progress' }).tap();
   assert.match(await page.inputValue('.line'), /^WVR-1-/);
-  await page.getByRole('button', { name: 'Back' }).tap();
+  await page.getByRole('button', { name: /^back$/i }).tap();
+  // The Tune card has the rows that this game obeys.
+  await page.getByRole('button', { name: 'Make it yours' }).tap();
+  assert.equal(await page.getByRole('button', { name: /, more$/ }).count(), 3);
+  const { feel, accent } = await page.evaluate(() => window.wvr.hooks.screens.now);
+  await page.getByRole('button', { name: 'Camera distance, more' }).tap();
+  await page.getByRole('button', { name: 'Colour, more' }).tap();
+  const now = await page.evaluate(() => window.wvr.hooks.screens.now);
+  assert.ok(now.feel.far > feel.far && now.accent !== accent);
+  await page.screenshot({ path: fileURLToPath(new URL('../../../dist/shots/example-tune.png', import.meta.url)) });
+  await page.getByRole('button', { name: 'Done' }).tap();
   await page.getByRole('button', { name: 'Test my phone' }).tap();
   await page.waitForSelector('text=Send this line back to the chat', { timeout: 60000 });
   assert.match(await page.inputValue('.line'), /^WVR v1 fps=\d+/);

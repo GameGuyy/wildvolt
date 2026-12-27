@@ -8,8 +8,11 @@ import { createRace, fingerprint, stepRace } from '../rules/sim.mjs';
 import { placeScreen } from '../../../core/kit/screens.mjs';
 import { walk } from '../../../core/ui/layout.mjs';
 import { inkOf, shapesOf } from '../../../core/ui/paint.mjs';
-import { ACCENTS, cleanTune, feelOf, packTune, tuned, unpackTune } from '../../../core/ui/tune.mjs';
+import { ACCENTS, choiceOf, cleanTune, feelOf, packTune, tuned, turnTune, unpackTune } from '../../../core/ui/tune.mjs';
+import { sealLine } from '../../../core/page/store.js';
 import { buildersOf } from '../kit/screens.mjs';
+import { Chase } from '../page/chase.js';
+import { clean, emptyProgress, fromLine, toLine } from '../page/save.js';
 import { STYLES } from '../ui/styles.mjs';
 import { files, game as sample } from './sample.mjs';
 
@@ -128,6 +131,47 @@ test('a closer camera shows a larger car, and the buttons keep off it', () => {
   const keep = (v) => playing(made(`feel { camera_distance: ${v} }`).game, [800, 360]).keep.box;
   assert.ok(keep(0)[2] > keep(0.5)[2] && keep(0.5)[2] > keep(1)[2]);
   assert.deepEqual(keep(0.5), playing(sample, [800, 360]).keep.box);
+});
+
+test('the line to another phone carries the Tune card, and old lines and saves still count', () => {
+  const progress = emptyProgress(sample);
+  const back = (tune) => fromLine(toLine({ ...progress, settings: { ...progress.settings, tune } }, 'g'), 'g', sample).settings;
+  for (const tune of [{}, { steer: 'buttons' }, { steer: 'tilt', size: 'S' }, { see: 4, distance: 4, shake: 4, accent: ACCENTS.length, size: 'L', left: true, steer: 'drag' }]) assert.deepEqual(back(tune).tune, tune);
+  // What was chosen before there was a card: 7 + 16 is dragging with sound, music and vibration.
+  assert.deepEqual(fromLine(sealLine(['1', '0', (23).toString(36), '0'], 'g'), 'g', sample).settings.tune, { steer: 'drag' });
+  assert.deepEqual(clean({ settings: { steering: 'tilt' } }, sample).settings.tune, { steer: 'tilt' });
+  assert.deepEqual(clean({ settings: { steering: 'buttons' } }, sample).settings.tune, {}, 'the usual way was never chosen');
+});
+
+test('each row of the card steps through what there is', () => {
+  const steers = ['buttons', 'drag', 'tilt'];
+  const settings = { calm: false, tune: {} };
+  assert.deepEqual(choiceOf('size', sample, settings, steers), { at: 1, all: 3, less: true, more: true });
+  assert.deepEqual(turnTune('size', 1, sample, settings, steers), { size: 'L' });
+  assert.equal(choiceOf('size', sample, { calm: false, tune: { size: 'L' } }, steers).more, false);
+  assert.deepEqual(turnTune('steer', -1, sample, settings, steers), { steer: 'tilt' });
+  assert.deepEqual(turnTune('accent', -1, sample, settings, steers), { accent: ACCENTS.length });
+  assert.deepEqual(turnTune('accent', 1, sample, { calm: false, tune: { accent: ACCENTS.length } }, steers), {}, "round to the game's own colour");
+  const calm = { calm: true, tune: { shake: 4 } };
+  assert.deepEqual(choiceOf('shake', sample, calm, steers), { at: 0, all: 5, less: false, more: false }, 'less movement: nothing shakes');
+  assert.equal(choiceOf('distance', sample, calm, steers).less, false);
+});
+
+test('the camera obeys: further, slower, and still when it should be', () => {
+  const after = (feel, calm = false) => {
+    const camera = new Chase();
+    Object.assign(camera.feel, feelOf(feel, calm));
+    const road = { forward: [0, 0, 1], up: [0, 1, 0], right: [-1, 0, 0] };
+    camera.jump({ pos: [0, 0, 0], travel: [0, 0, 1], road });
+    camera.jolt(1);
+    const turned = { pos: [0, 0, 0], travel: [1, 0, 0], road };
+    for (let i = 0; i < 12; i++) camera.follow(turned, { speed: 0.7, nitro: 0, slide: 0, sweep: 0 }, 1 / 60, false, calm);
+    return camera;
+  };
+  assert.ok(after({ camera_distance: 1 }).back > after({}).back && after({}).back > after({ camera_distance: 0 }).back);
+  assert.ok(after({ camera_lag: 0 }).way[0] > after({}).way[0] && after({}).way[0] > after({ camera_lag: 1 }).way[0]);
+  assert.notDeepEqual(after({ shake: 1 }).eye, after({ shake: 0 }).eye);
+  assert.deepEqual(after({ shake: 1 }, true).eye, after({ shake: 0 }, true).eye);
 });
 
 test('what a player tuned is kept, moved to another phone, and cleaned of what makes no sense', () => {
