@@ -9,8 +9,10 @@ let browser;
 before(async () => { browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--enable-unsafe-swiftshader'] }); });
 after(() => browser?.close());
 
-async function open(t) {
-  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+/** `early` runs in the page before anything else, with `given`. */
+async function open(t, { early, given, ...more } = {}) {
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, ...more });
+  if (early) await context.addInitScript(early, given);
   const wrong = [];
   t.after(async () => { await context.close(); assert.deepEqual(wrong, []); });
   const page = await context.newPage();
@@ -53,6 +55,95 @@ test('a touch counts, Back pauses, and the menu comes back', async (t) => {
   await at(page, 'menu');
   await page.tap('#levelNext');
   assert.equal(await page.innerText('#levelName'), 'Wet Night');
+});
+
+test('several fingers are told apart, and nothing is held after the page loses them', async (t) => {
+  const page = await open(t);
+  await page.tap('#go');
+  await at(page, 'level');
+  const seen = await page.evaluate(() => {
+    const { controls } = window.wvr.hooks;
+    const area = document.getElementById('touch');
+    const told = [];
+    controls.move = (touch, dx, dy) => told.push(`moved ${dx} ${dy}`);
+    controls.up = (touch) => told.push(`lifted ${touch.at}`);
+    const send = (kind, pointerId, clientX, clientY) => area.dispatchEvent(new PointerEvent(kind, { pointerId, clientX, clientY, bubbles: true, cancelable: true }));
+    const held = () => [...controls.touches.values()].map((touch) => `${touch.area} ${touch.from} > ${touch.at}`).join('; ');
+    send('pointerdown', 11, 40, 500);
+    send('pointerdown', 12, 300, 500);
+    send('pointermove', 11, 60, 490);
+    told.push(held());
+    send('pointerup', 11, 60, 490);
+    send('pointermove', 11, 90, 490); // no longer down
+    send('pointercancel', 12, 0, 0); // taken away: that is no lift
+    told.push(held());
+    send('pointerdown', 13, 5, 5);
+    dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyA' }));
+    told.push(`${held()} ${[...controls.keys]}`);
+    dispatchEvent(new Event('blur'));
+    told.push(`${held()}${[...controls.keys]}`);
+    return told;
+  });
+  assert.deepEqual(seen, ['moved 20 -10', 'all 40,500 > 60,490; all 300,500 > 300,500', 'lifted 60,490', '', 'all 5,5 > 5,5 KeyA', '']);
+});
+
+test('tilting is felt, and a phone that cannot feel it says so', async (t) => {
+  const page = await open(t);
+  const tilts = await page.evaluate(() => {
+    const { controls } = window.wvr.hooks;
+    controls.feelTilt(true);
+    const lean = (gamma) => { dispatchEvent(new DeviceOrientationEvent('deviceorientation', { beta: 0, gamma })); return controls.tilt; };
+    const felt = [lean(12), lean(1), lean(-80)];
+    controls.feelTilt(false);
+    return [...felt, controls.tilt, lean(12)];
+  });
+  assert.deepEqual(tilts, [0.5, 0, -1, 0, 0]);
+  await page.evaluate(() => new Promise((done) => {
+    const { controls } = window.wvr.hooks;
+    controls.onNoTilt = done;
+    controls.feelTilt(true);
+  }));
+});
+
+test('the phone shakes only when the person wants that', async (t) => {
+  const page = await open(t, { early: () => { window.shaken = []; navigator.vibrate = (ms) => window.shaken.push(ms); } });
+  await page.evaluate(() => { const { buzz, progress } = window.wvr.hooks; buzz(20); progress.settings.vibration = false; buzz(30); });
+  assert.deepEqual(await page.evaluate(() => window.shaken), [20]);
+});
+
+test('a place that asks for nothing afterwards is entered too', async (t) => {
+  const page = await open(t);
+  await page.evaluate(() => window.wvr.hooks.enter('other', async () => {}));
+});
+
+test('a phone that wants less movement starts calm, until the person says otherwise', async (t) => {
+  const page = await open(t, { reducedMotion: 'reduce' });
+  const calm = () => page.evaluate(() => window.wvr.hooks.progress.settings.calm);
+  assert.equal(await calm(), true);
+  await page.tap('#openSettings');
+  await page.getByRole('switch', { name: 'Less movement' }).tap();
+  assert.equal(await calm(), false);
+  await page.reload();
+  await page.waitForFunction(() => window.wvr?.ready, null, { timeout: 30000 });
+  assert.equal(await calm(), false);
+});
+
+test('in an app, the app keeps the progress', async (t) => {
+  const shell = ({ kept, broken }) => {
+    window.WildvoltShell = {
+      load() { if (broken) throw new Error('shut'); return kept; },
+      save(text) { if (broken) throw new Error('shut'); window.given = text; },
+    };
+  };
+  const page = await open(t, { early: shell, given: { kept: null } });
+  const text = await page.evaluate(() => window.given);
+  assert.equal(JSON.parse(text).opens, 1);
+  assert.equal(await page.evaluate(() => localStorage.length), 0);
+  const again = await open(t, { early: shell, given: { kept: text } });
+  assert.equal(await again.evaluate(() => JSON.parse(window.given).opens), 2);
+  assert.equal(await again.evaluate(() => window.wvr.result().saves), 'kept');
+  const shut = await open(t, { early: shell, given: { broken: true } });
+  assert.equal(await shut.innerText('#notice'), "Progress won't be kept in this browser.");
 });
 
 test('settings, moving progress and the phone test work', async (t) => {

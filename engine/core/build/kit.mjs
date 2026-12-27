@@ -45,7 +45,11 @@ export async function buildKit({ dist = DIST, list = path('sections/index.mjs') 
   const licence = Buffer.from(`${await text('../LICENSE')}\n\n${await text('letters/LICENSES.txt')}`);
 
   // The guides that the program holds are those of its ready sections.
-  const kinds = Object.keys(metafile.inputs).map((name) => name.match(/sections\/(\w+)\/guide\.md$/)?.[1]).filter(Boolean);
+  const having = (file) => Object.keys(metafile.inputs).map((name) => name.match(/sections\/([^/]+)\/([\w.]+)$/)).filter((found) => found?.[2] === file).map(([, kind]) => kind).sort();
+  const [kinds, ready] = ['guide.md', 'index.mjs'].map(having);
+  const odd = ready.find((kind) => !/^[a-z][a-z0-9]*$/.test(kind));
+  if (odd) throw new Error(`"${odd}" cannot be the name of a section: its folder is named as its kind, one word of small letters and digits, as in game "Name" { kind: racing }.`);
+  if (kinds.join() !== ready.join()) throw new Error(`Each section takes its own guide.md in. Sections: ${ready.join(', ')}. Guides: ${kinds.join(', ')}.`);
   const guides = await Promise.all(kinds.map(async (kind) => ({ name: `wildvolt/guides/${kind}.md`, data: Buffer.from(await text(`sections/${kind}/guide.md`)) })));
   await writeFile(new URL('wildvolt.zip', dist), writeZip([
     { name: 'wildvolt/SKILL.md', data: Buffer.from(await text('core/kit/SKILL.md')) },

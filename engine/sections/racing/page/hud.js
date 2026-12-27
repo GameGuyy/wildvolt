@@ -1,6 +1,7 @@
 // What the player reads while racing. Nothing here is written unless it changed.
 
-import { countDown, flash } from '../../../core/page/motion.js';
+import { Callouts } from '../../../core/page/callouts.js';
+import { stay } from '../../../core/page/motion.js';
 import { setBar, setNeedle } from '../../../core/page/screens.js';
 import { LETTERS } from '../../../core/ui/style.mjs';
 import { KMH, NITRO_MIN, PERFECT_FROM, PERFECT_TO } from '../rules/sim.mjs';
@@ -10,15 +11,14 @@ import { clockText, playingScreen } from '../ui/screens.mjs';
 const $ = (id) => document.getElementById(id);
 const BURST_SHOWN = 1.35; // seconds that one turn of the ring stands for
 
-export class Hud {
+export class Hud extends Callouts {
   /** `places` are the game's own places for the parts. */
   constructor(screens, places) {
+    super(screens.style.motion);
     this.screens = screens;
     this.places = places;
     this.now = { place: 1, cars: 6, lap: '', clock: clockText(0).slice(0, -1), speed: 0, nitro: 0, track: null };
-    this.el = { say: $('say'), big: $('big') };
-    this.said = 0;
-    this.was = {};
+    this.el = {};
     this.draw();
   }
 
@@ -30,16 +30,17 @@ export class Hud {
       this.at = null;
       return playingScreen(about, this.now, this.places);
     }, { into: 'hud', quiet: true });
-    for (const id of ['placeNo', 'placeAll', 'lap', 'clock', 'map', 'speedNo', 'needle', 'bar', 'hint', 'hintBox', 'nitro']) this.el[id] = $(id);
+    for (const id of ['placeNo', 'placeAll', 'lap', 'clock', 'map', 'speedNo', 'needle', 'bar', 'nitro']) this.el[id] = $(id);
     const { nitro } = this.el;
     this.run = nitro.querySelector('.run');
     const [a, b] = [PERFECT_FROM, PERFECT_TO].map((t) => (t / BURST_SHOWN) * 100);
     nitro.querySelector('.mark').setAttribute('stroke-dasharray', `0 ${a} ${b - a} 100`);
     this.pen = this.el.map?.getContext('2d');
+    this.words.hint = $('hintBox');
     // Words that flash up stand clear of the hint.
     const [, y, , h] = this.screens.boxOf('hud', 'hint');
-    this.el.say.style.top = `${y + h + 8}px`;
-    this.el.big.style.top = `${Math.max(y + h, innerHeight * 0.26)}px`;
+    this.words.say.style.top = `${y + h + 8}px`;
+    this.words.big.style.top = `${Math.max(y + h, innerHeight * 0.26)}px`;
   }
 
   begin(race, laps) {
@@ -47,20 +48,12 @@ export class Hud {
     Object.assign(this.now, { track: race.track, cars: race.cars.length, place: race.cars[0].place, lap: this.lapText(1) });
     this.draw();
     this.screens.comeIn('hud');
-    this.was = {};
+    this.clear();
     this.tick = 0;
-    this.said = 0;
-    for (const id of ['say', 'hintBox', 'big']) this.el[id].getAnimations?.().forEach((a) => a.cancel());
     this.update(race, 1);
   }
 
   lapText(lap) { return this.laps > 1 ? `Lap ${lap}/${this.laps}` : 'Sprint'; }
-
-  set(key, value, write) {
-    if (this.was[key] === value) return;
-    this.was[key] = value;
-    write(value);
-  }
 
   update(race, dt) {
     const car = race.cars[0];
@@ -103,28 +96,10 @@ export class Hud {
     }
   }
 
-  /** A short word about what just happened. A weaker one never covers a stronger one. */
-  say(text, colour = '#fff', weight = 1) {
-    const time = performance.now();
-    if (weight < this.weight && time < this.said) return;
-    this.weight = weight;
-    this.said = time + 900;
-    const { say } = this.el;
-    say.textContent = text;
-    say.style.setProperty('--said', colour);
-    flash(say, this.about.style.motion);
-  }
-
-  count(text) {
-    const { big } = this.el;
-    big.textContent = text;
-    countDown(big, this.about.style.motion);
-  }
-
+  /** The hint is a part of the screen, with a box that grows with its words. */
   hint(text, ms = 4200) {
-    const { hintBox } = this.el;
     this.now.hint = text;
     this.draw();
-    hintBox.animate([{ opacity: 0 }, { opacity: 1, offset: 0.06 }, { opacity: 1, offset: 0.92 }, { opacity: 0 }], { duration: ms });
+    stay(this.words.hint, ms);
   }
 }

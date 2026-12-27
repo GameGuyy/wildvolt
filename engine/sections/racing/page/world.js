@@ -3,7 +3,8 @@
 
 import { FRAME, inSight, makeMesh, startPrograms } from '../../../core/page/gl.js';
 import { SHAPE_PARTS, Shape } from '../../../core/page/shape.js';
-import { RUNS, SHINE, skin } from './props.js';
+import { RUNS, skin } from '../../../core/page/lit.js';
+import { LAYER } from './art.js';
 import { LAMP_GAP, LAMPS } from './air.js';
 import { BOOST_LENGTH, BOOST_WIDTH, frameAt, newFrame, rampHeight } from '../rules/track.mjs';
 
@@ -179,8 +180,8 @@ function buildRoad(track, land, alone) {
   const wu = new Uint8Array(sides);
   const P = (i, x, y) => [0, 1, 2].map((a) => track.pos[i * 3 + a] + track.right[i * 3 + a] * x + track.up[i * 3 + a] * y);
   const looks = {
-    kerb: skin([1, 1, 1], { layer: 'barrier' }), wall: skin([1, 1, 1], { layer: 'barrier', shine: SHINE.windows }),
-    turn: skin([1, 1, 1], { layer: 'arrows', shine: SHINE.sign }), top: skin([0.72, 0.72, 0.7]),
+    kerb: skin([1, 1, 1], { layer: LAYER.barrier }), wall: skin([1, 1, 1], { layer: LAYER.barrier, shine: 'windows' }),
+    turn: skin([1, 1, 1], { layer: LAYER.arrows, shine: 'sign' }), top: skin([0.72, 0.72, 0.7]),
     bank: skin([1, 1, 1], { tint: true }), deck: skin([0.5, 0.5, 0.53]),
   };
   const byteLooks = Object.fromEntries(Object.entries(looks).map(([k, l]) => [k, l.slice(0, 4).map((v) => Math.round(v * 255))]));
@@ -254,8 +255,9 @@ function buildRoad(track, land, alone) {
 function buildExtras(track) {
   const shape = new Shape();
   const at = newFrame();
-  const pad = skin([1, 1, 1], { layer: 'arrows', shine: SHINE.sign });
-  const steel = skin([0.3, 0.31, 0.36], { layer: 'metal' });
+  const arrows = { layer: LAYER.arrows, shine: 'sign' };
+  const [slope, pad] = [skin([1, 1, 1], arrows), skin([1, 1, 1], { ...arrows, moves: RUNS })];
+  const steel = skin([0.3, 0.31, 0.36], { layer: LAYER.metal });
   const edge = skin([0.95, 0.95, 0.95]);
   const point = (road, s, x, y) => {
     frameAt(road, s, x, at);
@@ -268,8 +270,7 @@ function buildExtras(track) {
         const [a, b] = [i, i + 1].map((k) => s + (k / steps - 0.5) * BOOST_LENGTH);
         const [l, r] = [x - BOOST_WIDTH / 2, x + BOOST_WIDTH / 2];
         const v = (k) => (k / steps) * 2;
-        const u = RUNS * 100;
-        shape.quad(point(road, a, l, 0.05), point(road, a, r, 0.05), point(road, b, r, 0.05), point(road, b, l, 0.05), pad, [u, v(i), u + 1, v(i), u + 1, v(i + 1), u, v(i + 1)]);
+        shape.quad(point(road, a, l, 0.05), point(road, a, r, 0.05), point(road, b, r, 0.05), point(road, b, l, 0.05), pad, [0, v(i), 1, v(i), 1, v(i + 1), 0, v(i + 1)]);
       }
     }
   };
@@ -285,7 +286,7 @@ function buildExtras(track) {
       for (let k = 0; k < lanes; k++) {
         const [l, r] = [k, k + 1].map((n) => -half + (n / lanes) * half * 2);
         const v = (n) => (n / steps) * 4;
-        const look = k === 0 || k === lanes - 1 ? steel : pad;
+        const look = k === 0 || k === lanes - 1 ? steel : slope;
         shape.quad(point(track, a, l, ya), point(track, a, r, ya), point(track, b, r, yb), point(track, b, l, yb), look, [0, v(i), 1, v(i), 1, v(i + 1), 0, v(i + 1)]);
       }
     }
@@ -359,7 +360,7 @@ function drawRuns(gl, mesh, starts, road, view, eye, reach, stats) {
   }
 }
 
-/** Tells the prop shader that places are already where they belong. */
+/** Tells the program of copies that places are already where they belong. */
 function inPlace(gl, tint) {
   gl.vertexAttrib4f(4, 0, 0, 0, 0);
   gl.vertexAttrib4f(5, 1, 1, 1, 0);
@@ -376,7 +377,7 @@ export function drawRoads(gl, programs, world, air, view, eye, reach, stats) {
     drawRuns(gl, road.surface, road.roadStarts, road, view, eye, reach, stats);
   }
   gl.disable(gl.POLYGON_OFFSET_FILL);
-  gl.useProgram(programs.prop.program);
+  gl.useProgram(programs.copies.program);
   inPlace(gl, air.ground);
   for (let i = 0; i < world.roads.length; i++) drawRuns(gl, world.roads[i].walls, world.roads[i].wallStarts, world.roads[i], view, eye, reach, stats);
   if (world.extras) {

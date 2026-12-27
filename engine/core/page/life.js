@@ -11,7 +11,7 @@ const $ = (id) => document.getElementById(id);
 const TEST_SECONDS = Number(new URLSearchParams(location.search).get('testSeconds')) || 20;
 
 /**
- * What the page was made with, and what this phone kept: { game, gameId, version, store, progress },
+ * What the page was made with, and what this phone kept: { game, gameId, version, store, progress, buzz },
  * with `screens` and `cards`, which put the game's screens on the page.
  * `empty(game)` gives new progress, with `opens` and `settings`; `clean(stored, game)` keeps what makes sense of old.
  */
@@ -22,8 +22,10 @@ export function openPage({ empty, clean }) {
   const progress = kept ? clean(kept, game) : empty(game);
   if (!kept && matchMedia('(prefers-reduced-motion: reduce)').matches) progress.settings.calm = true;
   progress.opens++;
+  /** Shakes the phone for some ms, or for a list of on and off, unless the person turned that off. */
+  const buzz = (ms) => { if (progress.settings.vibration) navigator.vibrate?.(ms); };
   const screens = new Screens(game);
-  return { game, gameId, version, store, progress, screens, cards: new Cards(screens) };
+  return { game, gameId, version, store, progress, buzz, screens, cards: new Cards(screens) };
 }
 
 export class Life {
@@ -65,8 +67,8 @@ export class Life {
   }
 
   /**
-   * Goes to a place. One at a time; only the newest `wish` counts. `make` builds it, and gives what to do once it is
-   * there and still wanted.
+   * Goes to a place. One at a time; only the newest `wish` counts. `make` builds it, and may give a function: what to
+   * do once the place is there and still wanted.
    */
   enter(wish, make) {
     const { state } = this;
@@ -77,7 +79,7 @@ export class Life {
       state.busy = true;
       try { then = await make(); } finally { state.busy = false; }
       if (this.wish !== wish) return;
-      then();
+      then?.();
       this.fit();
     });
     return this.loading;

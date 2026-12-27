@@ -3,7 +3,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import * as control from '../../../core/page/quality.js';
+import { Racers } from '../page/racers.js';
 import * as saves from '../page/save.js';
+import { compile } from '../rules/lang.mjs';
+import { createRace } from '../rules/sim.mjs';
 
 const { LEVELS, Quality } = control;
 const LAST = LEVELS.length - 1;
@@ -62,4 +65,34 @@ test('progress from another phone never takes away a better result', () => {
   assert.deepEqual(both.races, { a: { stars: 3, best: 60 }, b: { stars: 2, best: 75 }, c: { stars: 2, best: 90 }, d: { stars: 1, best: 50 } });
   assert.equal(both.opens, 9);
   assert.equal(both.car, 2);
+});
+
+test('no rain falls in a tunnel, on the main road or on a shortcut', () => {
+  const { game, problems } = compile([{ name: 'game.wv', text: `game "Dry" { kind: racing }
+look grey { weather: rain }
+car "Mole" {}
+track "Under" {
+  look: grey, loop: no
+  straight 300 { scenery: tunnel }
+  fork left 300 { scenery: tunnel }
+  straight 300
+}
+race "One" { track: "Under", rivals: 1 }
+` }]);
+  assert.ok(game, JSON.stringify(problems));
+  const race = createRace(game, 0, { seed: 1, car: 0 });
+  const [me] = race.cars;
+  const [fork] = race.track.forks;
+  const racers = new Racers(2);
+  racers.enter(race, game);
+  const roof = (place) => {
+    Object.assign(me, { fork: -1, along: 0 }, place);
+    racers.blend(race, 1, 1 / 60, [0, 0, 0], 24, 0);
+    return racers.shown[0].roof;
+  };
+  const middle = (fork.split + fork.join) / 2;
+  assert.equal(roof({ s: 150 }), true);
+  assert.equal(roof({ s: middle }), false, 'the main road beside the shortcut');
+  assert.equal(roof({ s: middle, fork: 0, along: fork.path.length / 2 }), true, 'the shortcut');
+  assert.equal(roof({ s: fork.to + 100 }), false);
 });

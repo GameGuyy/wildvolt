@@ -60,3 +60,5 @@ export function countDown(el, motion) {
   const [from, still, to] = WAYS[motion]?.counted ?? STILL;
   el.animate([{ opacity: 0, transform: from, easing: motion === 'bounce' ? 'cubic-bezier(.3,1.75,.5,1)' : 'ease-out' }, { opacity: 1, transform: still, offset: 0.24 }, { opacity: 1, transform: still, offset: 0.7 }, { opacity: 0, transform: to }], { duration: 900 });
 }
+/** A line that stays for `ms`. */
+export const stay = (el, ms) => { el.animate([{ opacity: 0 }, { opacity: 1, offset: 0.06 }, { opacity: 1, offset: 0.92 }, { opacity: 0 }], { duration: ms }); };

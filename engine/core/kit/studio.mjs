@@ -1,9 +1,11 @@
 // The studio for pictures without a browser: the light, the sky and the haze of the page, worked out in plain JavaScript.
 // A section extends `Studio` with the things that stand in its places. Clouds, fine grain and mirrors are simpler here.
 import { clamp, crossInto, light, mix, normalise, random, soft } from '../page/gl.js';
+import { COPY_FLOATS } from '../page/copies.js';
+import { COVERED, LAYER, STORMY, WINDY } from '../page/lit.js';
 import { CORNER, Raster } from './raster.mjs';
 
-/** The kind of surface of a shadow. Kind 0 shows its colour as it is; the others are the section's own. */
+/** The kind of surface of a shadow. */
 export const SHADE = 24;
 
 /** The page's curve from light to screen. */
@@ -51,6 +53,7 @@ export function shapeOf(key, make, crease) {
       corners.push({
         at: [floats[i * 7], floats[i * 7 + 1], floats[i * 7 + 2]],
         normal: normalise([signed[n + 12], signed[n + 13], signed[n + 14]]),
+        moves: signed[n + 15],
         look: [looks[n + 16] / 255, looks[n + 17] / 255, looks[n + 18] / 255, looks[n + 19]],
         u: floats[i * 7 + 5], v: floats[i * 7 + 6],
       });
@@ -123,14 +126,134 @@ export class Studio {
   }
 
   /**
-   * The light of one point of a surface, written into `out` from `at`. A section paints its own kinds and leaves the rest
-   * to this. `r`, `g`, `b` is the colour in its light, `far` how far away it is.
+   * The light of one point of a surface, written into `out` from `at`. Kinds are the layers of lit.js, whose patterns
+   * fade with distance, where they would only flicker. A section paints its own kinds and leaves the rest to this.
+   * `r`, `g`, `b` is the colour in its light, `far` how far away it is.
    */
-  shade(out, at, kind, u, v, r, g, b, glow) {
+  shade(out, at, kind, u, v, r, g, b, glow, far) {
     if (kind === SHADE) {
       const k = 1 - glow;
       out[at] *= k; out[at + 1] *= k; out[at + 2] *= k;
-    } else { out[at] = r; out[at + 1] = g; out[at + 2] = b; }
+      return;
+    }
+    const { accent } = this;
+    let p = 1, q = 1, s = 1, shine = 0; // the pattern's colour, and how much of it shines
+    if (kind === LAYER.office || kind === LAYER.glass) {
+      const n = 8, m = kind === LAYER.office ? 8 : 16;
+      const i = Math.floor(u * n), j = Math.floor(v * m);
+      const x = part(u * n), y = part(v * m);
+      const lights = kind === LAYER.office ? hashOf(i & 7, j & 7) < 0.42 : hashOf(3, j & 15) < 0.3;
+      const pane = kind === LAYER.office ? x > 0.19 && x < 0.81 && y > 0.2 && y < 0.8 : y > 0.2 && x > 0.08;
+      const clear = clamp(1.6 - far / 260, 0, 1); // windows melt together far away
+      const wall = kind === LAYER.office ? 0.62 : 0.12, dark = kind === LAYER.office ? 0.05 : 0.24;
+      const near = pane ? (lights ? 0.6 : dark) : wall;
+      p = mix(kind === LAYER.office ? 0.4 : 0.24, near, clear);
+      q = p * (kind === LAYER.glass ? 1.35 : 1); s = p * (kind === LAYER.glass ? 1.8 : 0.96);
+      shine = mix(0.16, pane && lights ? 0.9 : 0, clear);
+    } else if (kind === LAYER.crowd) {
+      const [i, j] = [Math.floor(u * 22), Math.floor(v * 8)];
+      const h = hashOf(i & 63, j & 63);
+      if (part(v * 8) < 0.2) p = q = s = 0.1;
+      else if (h < 0.12) p = q = s = 0.03;
+      else if (h < 0.45) [p, q, s] = accent;
+      else { p = 0.1 + hashOf(i, j + 99) * 0.5; q = 0.1 + hashOf(i + 99, j) * 0.4; s = 0.1 + hashOf(i + 50, j + 50) * 0.5; }
+      shine = 0.05;
+    } else if (kind === LAYER.neon) {
+      const [i, j] = [Math.floor(u * 2), Math.floor(v * 2)];
+      const [x, y] = [part(u * 2), part(v * 2)];
+      const line = Math.max(Math.abs(x - 0.5), Math.abs(y - 0.5));
+      const sign = (line > 0.38 && line < 0.45) || (Math.abs(x - 0.5) < 0.22 && Math.abs(part(y * 4) - 0.5) < 0.2 && y > 0.2 && y < 0.8);
+      const hue = [[0.1, 0.9, 1], [1, 0.12, 0.6], [1, 0.7, 0.1], [0.5, 0.2, 1]][(i & 1) + (j & 1) * 2];
+      p = sign ? hue[0] : 0.01; q = sign ? hue[1] : 0.01; s = sign ? hue[2] : 0.02;
+      shine = sign ? 0.9 : 0;
+    } else if (kind === LAYER.board) {
+      const y = 1 - part(v);
+      const top = y < 0.5;
+      const word = Math.abs(part(y * 2) - 0.38) < 0.17 && u > 0.1 && u < 0.9 && part(u * 9) > 0.22;
+      if (word) p = q = s = top ? 0.9 : 0.02;
+      else if (top) [p, q, s] = accent;
+      else p = q = s = 0.85;
+      shine = 0.5;
+    } else if (kind === LAYER.metal) {
+      p = q = s = far < 60 ? (Math.floor(u * 32) & 1 ? 0.9 : 0.5) : 0.7;
+    }
+    this.paint(out, at, p, q, s, shine, r, g, b, glow);
+  }
+
+  /** Writes a pattern's colour in its light. `glow` above 0 is the warm light of windows, and below 0 that of signs. */
+  paint(out, at, p, q, s, shine, r, g, b, glow) {
+    const warm = glow > 0 ? glow * shine : 0;
+    const white = glow < 0 ? -glow * shine : 0;
+    out[at] = p * (r + warm + white); out[at + 1] = q * (g + warm * 0.86 + white); out[at + 2] = s * (b + warm * 0.66 + white);
+  }
+
+  /** Draws the near shape of a kind (core/page/scenery.js) where the matrix `place` puts it, as `drawShape` of lit.js does. */
+  drawShape(raster, [near, , crease], place, tint, floor = place[13]) {
+    const [size, right, up, ahead] = [[], [], [], []];
+    [right, up, ahead].forEach((axis, i) => {
+      size.push(Math.hypot(place[i * 4], place[i * 4 + 1], place[i * 4 + 2]));
+      for (let k = 0; k < 3; k++) axis.push(place[i * 4 + k] / size[i]);
+    });
+    this.put(raster, shapeOf(near, near, crease), [place[12], place[13], place[14]], size, right, up, ahead, tint, 1, floor);
+  }
+
+  /** Draws every copy near enough to see, as `drawCopies` of copies.js does. `packed`: { name: what packCopies gave }. */
+  drawCopies(raster, kinds, packed) {
+    const { eye, forward } = raster.camera;
+    const wide = raster.width / raster.height;
+    for (const [name, { places }] of Object.entries(packed)) {
+      const [near, far, crease, change, end] = kinds[name];
+      for (let n = 0; n < places.length; n += COPY_FLOATS) {
+        const [x, y, z, heading, sx, sy, sz, slope, ...tint] = places.subarray(n, n + COPY_FLOATS);
+        const [dx, dy, dz] = [x - eye[0], y - eye[1], z - eye[2]];
+        const away = Math.hypot(dx, dz);
+        if (away > end) continue;
+        const ahead = dx * forward[0] + dy * forward[1] + dz * forward[2];
+        const size = 14 + sx + sy + sz;
+        if (ahead < -size || away > size + ahead * Math.hypot(1, wide * raster.camera.wide) + size) continue;
+        const make = away > change ? far : near;
+        const [c, s, cs, sn] = [Math.cos(heading), Math.sin(heading), Math.cos(slope), Math.sin(slope)];
+        this.put(raster, shapeOf(make, make, crease), [x, y, z], [sx, sy, sz], [c, 0, s], [-s * sn, cs, c * sn], [s * cs, sn, -c * cs], tint, soft(end, end * 0.86, away));
+      }
+    }
+  }
+
+  /** Puts a shape into the picture with the light of lit.js. `grown` lets it rise out of the haze; `floor` is the height of the ground, if not its own 0. */
+  put(raster, { corners, indices }, [x, y, z], [sx, sy, sz], right, up, ahead, [tr, tg, tb, own], grown = 1, floor = null) {
+    const { air } = this;
+    const turned = (a, b, d) => [0, 1, 2].map((k) => right[k] * a + up[k] * b + ahead[k] * d);
+    const out = new Float32Array(corners.length * CORNER);
+    corners.forEach(({ at, normal, moves, look, u, v }, i) => {
+      const [px, py, pz] = [at[0] * sx, at[1] * sy * grown, at[2] * sz];
+      const [wx, wy, wz] = turned(px, py, pz);
+      const facing = turned(...normal);
+      const code = Math.round(look[3]);
+      const [layer, shine] = [code >> 3, code & 3];
+      if (moves === WINDY || moves === STORMY) { facing[1] += 0.55; normalise(facing); }
+      const lit = this.lit(facing);
+      const high = floor === null ? py : y + wy - floor;
+      const foot = mix(0.55, 1, soft(-0.4, 1.6, high));
+      const lamp = air.lamps * 0.13 * Math.exp(-Math.max(high, 0) * 0.22);
+      const tint = code & 4 ? [tr, tg, tb] : [1, 1, 1];
+      const snow = moves === COVERED ? 0 : air.snow * soft(0.35, 0.8, facing[1]) * (high > -0.2 ? 0.92 : 0);
+      const n = i * CORNER;
+      out[n] = x + wx; out[n + 1] = y + wy; out[n + 2] = z + wz;
+      for (let k = 0; k < 3; k++) {
+        const base = mix(look[k] * look[k] * tint[k], [0.86, 0.9, 0.96][k], snow);
+        out[n + 3 + k] = base * (lit[k] * foot + [1, 0.74, 0.45][k] * lamp + (shine === 3 ? mix(0.55, 3.2, air.night) : 0));
+      }
+      let [pu, pv] = [u, v];
+      if (layer === LAYER.office || layer === LAYER.glass) {
+        const step = sy <= 1.5 ? 0.9643 : 0;
+        const shift = Math.floor(own * 8) / 8;
+        pu = pu * (Math.max(1, sx) / 28 + step) + shift;
+        pv = pv * (Math.max(1, sy) / 28 + step) + shift;
+      }
+      out[n + 6] = pu; out[n + 7] = pv;
+      out[n + 8] = shine === 1 ? air.night * 1.7 : shine === 2 ? -mix(0.35, 2.1, air.night) : 0;
+      out[n + 9] = layer;
+    });
+    raster.draw(out, indices, indices.length, true);
   }
 
   /** Adds the sky, the far scenery and the haze, and turns light into bytes. */

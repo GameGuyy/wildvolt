@@ -1,20 +1,21 @@
-// What moves and glows: shadows, lamps on the road, tyre marks, smoke, sparks,
+// What moves and glows: shadows, light on the ground, tyre marks, smoke, sparks,
 // flames, rain, snow, and the air rushing past.
 
 import { FRAME, changing, clamp, describe, makeMesh, send, startPrograms } from './gl.js';
 
 const SPOT_VERTEX = `${FRAME}
 layout(location=0) in vec4 aPos; // middle, kind
-layout(location=1) in vec4 aSide; // half its width, as a direction
-layout(location=2) in vec4 aAhead; // half its length, as a direction
+layout(location=1) in vec4 aSide; // half its width, as a direction, and how much of that is flat
+layout(location=2) in vec4 aAhead; // the same along it
 layout(location=3) in vec4 aTint;
-out mediump vec2 vAt;
+out mediump vec2 vAt, vFlat;
 out mediump vec4 vTint;
 out mediump float vKind;
 void main() {
   vec2 at = vec2(gl_VertexID & 1, gl_VertexID >> 1) * 2. - 1.;
   vec3 p = aPos.xyz + aSide.xyz * at.x + aAhead.xyz * at.y;
   vAt = at;
+  vFlat = vec2(aSide.w, aAhead.w);
   vKind = aPos.w;
   vTint = aTint * (1. - hazeAt(p).a);
   gl_Position = uView * vec4(p, 1.);
@@ -22,14 +23,14 @@ void main() {
 }`;
 const SPOT_FRAGMENT = `#version 300 es
 precision highp float;
-in mediump vec2 vAt;
+in mediump vec2 vAt, vFlat;
 in mediump vec4 vTint;
 in mediump float vKind;
 out mediump vec4 outColor;
 void main() {
   float k;
-  if (vKind < .5) { // the shade under a car
-    vec2 q = max(abs(vAt) - vec2(.52, .72), 0.) / vec2(.48, .28);
+  if (vKind < .5) { // a round shade or glow, or a flat one with soft edges
+    vec2 q = max(abs(vAt) - vFlat, 0.) / (1. - vFlat);
     k = max(1. - dot(q, q), 0.);
     k *= k;
   } else if (vKind < 1.5) { // light thrown forward
@@ -37,11 +38,8 @@ void main() {
     float wide = .16 + y * .84;
     float x = vAt.x / wide;
     k = max(1. - x * x, 0.) * smoothstep(0., .22, y) * (1. - y) * (1. - y) * 1.6;
-  } else if (vKind < 2.5) { // a round glow
-    k = max(1. - dot(vAt, vAt), 0.);
-    k *= k;
   } else { // a lamp: a bright middle in a wide soft light, longer than high
-    float far = length(vec2(max(abs(vAt.x) - vKind + 3., 0.) / (4. - vKind), vAt.y));
+    float far = length(vec2(max(abs(vAt.x) - vKind + 2., 0.) / (3. - vKind), vAt.y));
     k = max(1. - far, 0.);
     k = k * k * (.55 + k * k);
   }
@@ -162,54 +160,9 @@ in float vLit;
 out vec4 outColor;
 void main() { float k = max(1. - vAt.x * vAt.x - vAt.y * vAt.y * vAt.z, 0.) * vLit; outColor = vec4(uTone * k, k * .5); }`;
 
-// Glow round lamps and signs, and their long mirror images on a wet road.
-const SHINE_VERTEX = `${FRAME}
-layout(location=4) in vec4 aPos;
-layout(location=5) in vec4 aSize;
-layout(location=6) in vec4 aTint;
-uniform vec4 uAt; // where the light is on its prop, size of the glow
-uniform vec4 uTone; // colour, 1 when each prop has its own
-uniform float uFloor; // height of the road where the player is
-out mediump vec2 vAt;
-out mediump vec3 vTint;
-void main() {
-  int n = gl_VertexID % 6;
-  vec2 at = vec2(n == 1 || n == 2 || n == 4 ? 1. : -1., n == 2 || n == 4 || n == 5 ? 1. : -1.);
-  float c = cos(aPos.w), s = sin(aPos.w);
-  vec3 light = aPos.xyz + vec3(c, 0., s) * uAt.x + vec3(0., uAt.y * aSize.y, 0.);
-  vec3 to = light - uEye.xyz;
-  float far = length(to);
-  vec3 right = normalize(vec3(-to.z, 0., to.x));
-  vec3 p;
-  float k;
-  if (gl_VertexID < 6) {
-    p = light + (right * at.x + vec3(0., 1., 0.) * at.y) * uAt.w;
-    k = .55;
-  } else {
-    // On the ground between the light and the player, longer when far away.
-    vec3 back = -normalize(vec3(to.x, 0., to.z));
-    float reach = far * uAt.y * aSize.y / max(uAt.y * aSize.y + uEye.y - aPos.y, 1.);
-    float middle = min(reach, far * .62);
-    float road = mix(aPos.y + .6, uFloor + .10, smoothstep(160., 60., far)); // signs stand lower than the road
-    p = vec3(light.x, mix(aPos.y + .10, road, uTone.w), light.z) + back * (middle + at.y * middle * .55) + right * at.x * (.35 + uAt.w * mix(.32, .22, uTone.w));
-    k = uSun.w * mix(.40, .62, uTone.w) * smoothstep(12., 46., far);
-  }
-  vec3 own = .55 + .45 * cos(6.283 * (floor(aTint.w * 5.) / 5. + vec3(0., .33, .67)));
-  vTint = mix(uTone.rgb, own * own * 1.3, uTone.w) * k * uSunCol.a * (1. - hazeAt(p).a) * step(4., far);
-  vAt = at;
-  gl_Position = uView * vec4(p, 1.);
-  if (gl_VertexID >= 6) gl_Position.z -= .0016 * min(gl_Position.w, 30.);
-}`;
-const SHINE_FRAGMENT = `#version 300 es
-precision mediump float;
-in vec2 vAt;
-in vec3 vTint;
-out vec4 outColor;
-void main() { float k = max(1. - dot(vAt, vAt), 0.); outColor = vec4(vTint * k * k * k, 0.); }`;
-
 export const startEffectPrograms = (gl) => startPrograms(gl, {
   spot: [SPOT_VERTEX, SPOT_FRAGMENT], mark: [MARK_VERTEX, MARK_FRAGMENT], puff: [PUFF_VERTEX, PUFF_FRAGMENT],
-  air: [AIR_VERTEX, AIR_FRAGMENT], shine: [SHINE_VERTEX, SHINE_FRAGMENT],
+  air: [AIR_VERTEX, AIR_FRAGMENT],
 });
 
 const SPOTS = 40;
@@ -229,7 +182,7 @@ function squares(gl, most, parts) {
   return { ...moving, vao, count: 0, size: parts * 4 };
 }
 
-/** Holds everything that comes and goes. Nothing is made while racing. */
+/** Holds everything that comes and goes. Nothing is made while playing. */
 export class Effects {
   constructor(gl) {
     this.remake(gl);
@@ -261,8 +214,12 @@ export class Effects {
 
   begin() { this.spots.count = 0; this.puffs.count = 0; }
 
-  /** A dark or bright shape on the ground. `side` and `ahead` are unit directions. */
-  spot(kind, pos, up, lift, shift, side, wide, ahead, long, r, g, b, a) {
+  /**
+   * A dark or bright shape on the ground, for this frame. Kind 0 is a shade or a glow, 1 is light thrown ahead. `side` and
+   * `ahead` are unit directions, `wide` and `long` half its size; `flatSide` and `flatAhead`, below 1, are the shares of them
+   * before its soft edge begins. A colour with `a` 0 is light, black with `a` above 0 is shade.
+   */
+  spot(kind, pos, up, lift, shift, side, wide, ahead, long, r, g, b, a, flatSide = 0, flatAhead = 0) {
     const s = this.spots;
     if (s.count >= SPOTS) return;
     const n = s.count++ * 16;
@@ -272,7 +229,7 @@ export class Effects {
       d[n + 4 + i] = side[i] * wide;
       d[n + 8 + i] = ahead[i] * long;
     }
-    d[n + 3] = kind; d[n + 12] = r; d[n + 13] = g; d[n + 14] = b; d[n + 15] = a;
+    d[n + 3] = kind; d[n + 7] = flatSide; d[n + 11] = flatAhead; d[n + 12] = r; d[n + 13] = g; d[n + 14] = b; d[n + 15] = a;
   }
 
   /** One short piece of tyre mark. */
@@ -321,7 +278,7 @@ export class Effects {
     const d = s.data;
     const long = wide + size;
     for (let i = 0; i < 3; i++) { d[n + i] = at[i]; d[n + 4 + i] = right[i] * long; d[n + 8 + i] = up[i] * size; }
-    d[n + 3] = 3 + (wide / long) * 0.99;
+    d[n + 3] = 2 + (wide / long) * 0.99;
     d[n + 12] = r; d[n + 13] = g; d[n + 14] = b; d[n + 15] = 0;
   }
 
@@ -384,22 +341,6 @@ export class Effects {
     gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, count);
     stats.calls++;
     stats.triangles += count * 2;
-  }
-
-  /** `at` is where the light sits on the prop, and the size of its glow. */
-  drawShine(gl, programs, kind, at, tone, own, floor, stats) {
-    if (!kind) return;
-    gl.useProgram(programs.shine.program);
-    gl.uniform4fv(programs.shine.at.uAt, at);
-    gl.uniform1f(programs.shine.at.uFloor, floor);
-    gl.uniform4f(programs.shine.at.uTone, tone[0], tone[1], tone[2], own ? 1 : 0);
-    for (const level of kind.levels) {
-      if (!level.count) continue;
-      gl.bindVertexArray(level.mesh.vao);
-      gl.drawArraysInstanced(gl.TRIANGLES, 0, 12, level.count);
-      stats.calls++;
-      stats.triangles += level.count * 4;
-    }
   }
 
   /** Weather, and the streaks of air that show speed. `velocity` is the player's. */

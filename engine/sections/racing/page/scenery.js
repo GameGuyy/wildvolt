@@ -1,92 +1,9 @@
-// Puts props beside the road, and the shader that draws them.
+// Puts props beside the road.
 
 import { packCopies } from '../../../core/page/copies.js';
-import { FRAME, clamp, random, startPrograms } from '../../../core/page/gl.js';
-import { PAIR, PROPS } from './props.js';
+import { clamp, random } from '../../../core/page/gl.js';
+import { PROPS } from './props.js';
 import { LAMP_GAP } from './air.js';
-
-const PROP_VERTEX = `${FRAME}
-const float PAIR = ${PAIR};
-layout(location=0) in vec3 aAt;
-layout(location=1) in vec4 aNormal;
-layout(location=2) in vec4 aLook;
-layout(location=3) in vec2 aUv;
-layout(location=4) in vec4 aPos; // place, heading
-layout(location=5) in vec4 aSize; // three sizes, slope ahead
-layout(location=6) in vec4 aTint; // colour, a number of its own
-out mediump vec3 vColour;
-out mediump vec4 vGlow, vHaze;
-out vec3 vUv;
-void main() {
-  int code = int(aLook.a * 255. + .5);
-  int layer = code >> 3;
-  int shine = code & 3;
-  float moves = floor((aUv.x + 50.) / 100.);
-  vec2 uv = vec2(aUv.x - moves * 100., aUv.y);
-  if (layer == 1 || layer == 2) uv *= vec2(max(1., aSize.x), max(1., aSize.y)) / 28. + step(aSize.y, 1.5) * .9643;
-  if (moves > 2.5) uv.y -= uEye.w * 1.6;
-  uv += layer == 1 || layer == 2 ? floor(aTint.w * 8.) / 8. : 0.;
-  vUv = vec3(uv, float(layer));
-
-  vec3 p = aAt * aSize.xyz;
-  if (moves > .5 && moves < 2.5) p.xz += vec2(sin(uEye.w * 1.7 + aTint.w * 40. + p.y * .35), cos(uEye.w * 1.3 + aTint.w * 60.)) * p.y * .012 * moves * moves;
-  float c = cos(aPos.w), s = sin(aPos.w);
-  float cs = cos(aSize.w), sn = sin(aSize.w);
-  vec3 right = vec3(c, 0., s);
-  vec3 ahead = vec3(s * cs, sn, -c * cs);
-  vec3 up = vec3(-s * sn, cs, c * sn);
-  vec3 n = normalize(right * aNormal.x + up * aNormal.y + ahead * aNormal.z);
-  vec3 own = aLook.rgb * aLook.rgb * ((code & 4) != 0 ? aTint.rgb : vec3(1.));
-  if (layer == 3) { // people: they sit, and a wave of raised arms runs along the stand when a car is near
-    float near = step(64., aTint.w);
-    float cheer = floor(aTint.w) / 64. - near;
-    float self = fract(aLook.r * 61. + aLook.g * 37. + fract(aTint.w) * 3.);
-    // Each pair turns to the eye; the far rows are one sheet and cannot.
-    float edge = fract(uv.x * 8.) < .5 ? 1. : -1.;
-    float wave = sin(uEye.w * 4. - (p.z - edge * PAIR) * near * .359 + self);
-    p.y += cheer * (max(wave, 0.) * .28 + sin(uEye.w * (7. + self * 3.)) * .04);
-    p.z += sin(uEye.w * (1.2 + self) + self * 40.) * .06 * fract(uv.y * 4.); // they lean from side to side
-    uv.y += step(.45, cheer * (.65 + .5 * wave)) * .5;
-    vec2 to = vec2(dot(uEye.xyz - aPos.xyz, right), dot(uEye.xyz - aPos.xyz, ahead)) - vec2(p.x, p.z - edge * PAIR);
-    to = normalize(vec2(min(to.x, -.45 * abs(to.y)), to.y));
-    p.xz += (vec2(to.y, -to.x) - vec2(0., 1.)) * edge * PAIR * near;
-    vUv = vec3(uv, 3.);
-    n = normalize(up * .86 - right * .5); // as their seats
-    own = vec3(1.);
-  }
-  vec3 world = aPos.xyz + right * p.x + up * p.y + ahead * p.z;
-  if (moves > .5 && moves < 2.5) n = normalize(n + vec3(0., .55, 0.));
-
-  vec3 lit = mix(uGnd.rgb, uAmb.rgb, n.y * .5 + .5) + uSunCol.rgb * max(dot(n, uSun.xyz), 0.);
-  // Darker near the ground, warmer near the lamps.
-  lit *= mix(.55, 1., smoothstep(-.4, 1.6, p.y));
-  lit += vec3(1., .74, .45) * uHaze.w * .13 * exp(-max(p.y, 0.) * .22);
-  own = mix(own, vec3(.86, .9, .96), uLine.a * smoothstep(.35, .8, n.y) * step(-.2, p.y) * .92);
-  vColour = own * lit;
-  float dark = uSunCol.a;
-  vGlow = vec4(0.);
-  if (shine == 1) vGlow.rgb = vec3(1., .86, .66) * dark * 1.7;
-  if (shine == 2) vGlow.rgb = vec3(mix(.35, 2.1, dark));
-  if (shine == 3) vGlow = vec4(own * mix(.55, 3.2, dark), 1.);
-  if (layer == 3) vGlow = vec4(mix(vec3(.35), aTint.rgb * .35 + .28, dark), -.3 * smoothstep(15., 45., distance(world, uEye.xyz)));
-  vHaze = hazeAt(world);
-  gl_Position = uView * vec4(world, 1.);
-}`;
-
-const PROP_FRAGMENT = `${FRAME}
-uniform mediump sampler2DArray uWalls;
-in mediump vec3 vColour;
-in mediump vec4 vGlow, vHaze;
-in vec3 vUv;
-out mediump vec4 outColor;
-void main() {
-  mediump vec4 t = texture(uWalls, vUv);
-  vec3 own = mix(t.rgb * t.rgb, vec3(.04, .045, .06), max(-vGlow.a, 0.)); // a crowd grows pale with distance
-  vec3 c = own * (vColour + vGlow.rgb * max(t.a, vGlow.a));
-  outColor = vec4(show(mix(c, vHaze.rgb, vHaze.a)), 1.);
-}`;
-
-export const startPropPrograms = (gl) => startPrograms(gl, { prop: [PROP_VERTEX, PROP_FRAGMENT] });
 
 const GROUP = 40; // metres of road whose props are tested together
 
