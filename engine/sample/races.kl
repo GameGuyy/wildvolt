@@ -3,6 +3,6 @@ race "Salt Shaker" { track: "Salt Road", laps: 2, rivals: 5, level: 0.3 }
 race "Cold Start" { track: "Pinewhite Pass", laps: 2, rivals: 5, level: 0.4 }
 race "Night Mile" { track: "Glass Mile", laps: 1, rivals: 6, level: 0.5 }
 race "High Tide" { track: "Harbour Run", laps: 3, rivals: 6, level: 0.6 }
-race "Heat Haze" { track: "Salt Road", laps: 3, rivals: 7, level: 0.7 }
+race "Heat Haze" { track: "Salt Road", laps: 2, rivals: 7, level: 0.7 }
 race "White Out" { track: "Pinewhite Pass", laps: 3, rivals: 6, level: 0.8 }
 race "Last Light" { track: "Glass Mile", laps: 1, rivals: 7, level: 0.9 }

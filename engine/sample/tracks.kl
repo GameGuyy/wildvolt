@@ -11,6 +11,8 @@ track "Harbour Run" {
   turn right 60 radius 110 climb 6
   straight 120 { boost at 50, scenery: arches }
   turn left 50 radius 100 climb -6 { scenery: palms }
+  turn right 75 radius 90 bank 8
+  straight 200 { boost at 60, scenery: stands }
 }
 
 // Open desert: long bends, a big roll and dust.
@@ -24,8 +26,13 @@ track "Salt Road" {
   turn left 80 radius 90 bank 10
   turn right 60 radius 80
   fork right 220 { boost at 60, boost at 150 }
-  turn left 130 radius 85 climb -12 bank 10 { scenery: rocks }
-  straight 120 { scenery: stands }
+  turn left 110 radius 85 climb -12 bank 10 { scenery: rocks }
+  straight 180 { boost at 60 }
+  turn right 30 radius 120
+  turn left 90 radius 100 bank 8
+  straight 140
+  ramp 18 height 3
+  straight 260 { boost at 180, scenery: stands }
 }
 
 // Narrow and twisty, up and down a mountain.
@@ -43,6 +50,8 @@ track "Pinewhite Pass" {
   fork right 180 { width: 6, boost at 80 }
   turn left 50 radius 90 climb -10
   straight 140 { boost at 60, scenery: bridge }
+  turn right 110 radius 70 bank 10
+  straight 180 { boost at 90 }
 }
 
 // A sprint through the city at night, from the hill to the finish.

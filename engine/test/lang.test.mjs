@@ -51,7 +51,7 @@ test('the small game gets every usual value', () => {
 });
 
 test('scenery carries on, but a tunnel ends with its piece', () => {
-  const text = SMALL.replace('straight 220\n', 'straight 220 { scenery: palms }\n  straight 60 { scenery: tunnel, boost at 30 }\n');
+  const text = SMALL.replace('straight 220\n', 'straight 160 { scenery: palms }\n  straight 60 { scenery: tunnel, boost at 30 }\n');
   assert.deepEqual(compileOne(text).game.tracks[0].pieces.map((p) => p.scenery), ['palms', 'tunnel', 'palms', 'palms', 'palms']);
 });
 

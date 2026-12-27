@@ -1,5 +1,6 @@
 // The game language: `.kl` text in, one plain Game object out, or a list of mistakes that each name a file, a line,
 // what is wrong and the nearest correct word.
+import { buildTrack } from './track.mjs';
 
 const LIMITS = {
   files: 40, fileBytes: 200_000, name: 40, problems: 40,
@@ -364,6 +365,9 @@ function fillPiece(piece, track, scenery, report) {
   if (piece.kind === 'turn' && radius < roomy) {
     report(piece.line, `A turn with radius ${radius} is too tight for a road ${track.width} wide. Use a radius of ${roomy} or more.`);
   }
+  if (piece.kind === 'ramp' && value('height') > length / 4) {
+    report(piece.line, `A ramp ${value('height')} high and ${length} long is a wall. Make it ${value('height') * 4} long or more.`);
+  }
   if (piece.boosts.length > LIMITS.boosts) report(piece.line, `This piece has ${piece.boosts.length} boosts. Use at most ${LIMITS.boosts}.`);
   for (const at of piece.boosts) {
     if (at > length) report(piece.line, `boost at ${at} is past the end of this ${piece.kind}, which is ${Math.round(length)} long.`);
@@ -497,7 +501,13 @@ export function compile(files) {
     const tokens = tokenise(text.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n'), here);
     for (const block of new Reader(tokens, here).blocks()) blocks.push({ ...block, file });
   }
-  const { game } = assemble(blocks, report);
+  const { game, trackBlocks } = assemble(blocks, report);
+  if (!problems.some((p) => p.level === 'error')) {
+    game.tracks.forEach((def, i) => {
+      const block = trackBlocks[i];
+      for (const { piece, level, text } of buildTrack(def).faults) report(block.file, block.pieces[piece].line, text, level);
+    });
+  }
   const order = new Map(files.map(({ name: fileName }, i) => [String(fileName), i]));
   problems.sort((a, b) => order.get(a.file) - order.get(b.file) || a.line - b.line);
   if (more) problems.push({ file: problems.at(-1).file, line: problems.at(-1).line, level: 'warn', text: `${more} more problems are not shown.` });
