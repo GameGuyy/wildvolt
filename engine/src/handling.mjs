@@ -1,7 +1,17 @@
-// How a car answers the wheel: the feel of every racing game made here. The race and the drivers both use this file.
+// How a car answers the wheel and a ramp: the feel of every racing game made here. The race, the drivers and the
+// checks of a road all use this file.
 import { clamp } from './maths.mjs';
 
 export const DT = 1 / 60;
+/** The dial shows metres a second times this. An arcade scale: 310 on the dial is 56 real metres each second. */
+export const KMH = 5.5;
+export const GRAVITY = 24;
+
+/** How fast a ramp throws a car upwards. */
+export const riseFrom = (speed, height, run) => speed * 1.7 * height / run * 0.82;
+/** Seconds until a car thrown up at `rise` from `height` is down on the road again. */
+export const airTime = (rise, height) => (rise + Math.sqrt(rise * rise + 2 * GRAVITY * height)) / GRAVITY;
+
 export const STEER_SPEED = 13;
 export const FOLLOW = 0.3; // the share of a bend that the car follows by itself
 const STRAIGHTEN = 2.6; // how fast it lines up with the road when nobody steers

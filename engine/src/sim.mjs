@@ -2,16 +2,16 @@
 //
 // A car lives on the road, not in the world: `s` metres along it, `x` metres right of its middle, and `yaw`, the angle
 // between where it is going and where the road goes. So a car can never leave the road, and help from the
-// road is one line. A step makes no new objects, because slow phones stutter when they clean up.
+// road is one line. A step builds no arrays or objects of its own, because slow phones stutter when they clean up. The
+// engine under it still sets aside some memory for numbers: about 0.1 to 1.1 KB a step in Node.
 import { drive, newMind } from './drivers.mjs';
-import { DT, FOLLOW, STEER_SPEED, turn } from './handling.mjs';
+import { DT, FOLLOW, GRAVITY, KMH, STEER_SPEED, airTime, riseFrom, turn } from './handling.mjs';
 import { TURN, clamp, cos, ease, randomFrom, sin, towards } from './maths.mjs';
 import {
   BOOST_LENGTH, BOOST_WIDTH, buildTrack, frameAt, newFrame, offFork, ontoFork, rampAt, rampHeight, rampSlope, valueAt,
 } from './track.mjs';
 
-/** The dial shows metres a second times this. An arcade scale: 310 on the dial is 56 real metres each second. */
-export const KMH = 5.5;
+export { KMH };
 export const CAR_WIDTH = 2;
 export const CAR_LENGTH = 4.4;
 /** Metres from the ground to the middle of a car. */
@@ -41,7 +41,6 @@ const PAD_TIME = 1.1;
 const PAD_TOP = 0.17;
 
 // Air
-const GRAVITY = 24;
 const TRICK_AIR = 0.75;
 
 // Walls, hits and crashes
@@ -100,9 +99,14 @@ function racingLine(road) {
   ));
 }
 
-const carFor = (game, wanted) => (
-  game.cars[wanted] ?? game.cars.find((car) => car.name === (wanted ?? game.startCar)) ?? game.cars[0]
-);
+/** A car by its number or its name. Anything else gives the start car. */
+function carFor(game, wanted) {
+  const named = (name) => game.cars.find((car) => car.name === name);
+  return (Number.isInteger(wanted) ? game.cars[wanted] : named(wanted)) ?? named(game.startCar) ?? game.cars[0];
+}
+
+/** Any seed, a clock's time too, as 32 bits. Larger ones would lose their last digits when they are multiplied. */
+const foldSeed = (seed) => ((seed >>> 0) ^ Math.imul(Math.floor(seed / 4294967296), 0x9e3779b1)) >>> 0;
 
 /** The rivals' usual top speed: mostly the race's own level, partly what the player drives. */
 function rivalTop(game, level, player) {
@@ -121,7 +125,8 @@ function roadFor(def) {
 export function createRace(game, raceIndex, { seed = 1, car: wanted } = {}) {
   const def = game.races[raceIndex];
   const track = roadFor(game.tracks.find((t) => t.name === def.track));
-  const random = randomFrom(seed * 7919 + raceIndex);
+  const luck = foldSeed(seed);
+  const random = randomFrom(luck * 7919 + raceIndex);
   const player = carFor(game, wanted);
   const total = def.rivals + 1;
   const top = rivalTop(game, def.level, player);
@@ -143,7 +148,7 @@ export function createRace(game, raceIndex, { seed = 1, car: wanted } = {}) {
     seed, level: def.level, steps: 0,
     spare: Array.from({ length: LAST_EVENTS }, makeEvent),
     line: racingLine(track),
-    minds: cars.map((_, i) => newMind(randomFrom(seed * 104729 + raceIndex * 131 + i), def.level)),
+    minds: cars.map((_, i) => newMind(randomFrom(luck * 104729 + raceIndex * 131 + i), def.level)),
     gaps: new Float32Array(total * total),
   };
   sortPlaces(race, true);
@@ -416,12 +421,19 @@ function pads(race, car) {
   }
 }
 
+/** Is `s` at or just after `mark`? A car can also leave a ramp backwards, when another one pushes it. */
+function isPast(track, s, mark) {
+  let past = s - mark;
+  if (track.loop) past -= track.length * Math.floor(past / track.length + 0.5);
+  return past >= 0;
+}
+
 /** Leaves the ground at the end of a ramp, and comes down again the right way up. */
 function fly(race, car) {
   const { track } = race;
   const ramp = car.fork < 0 ? rampAt(track, car.s) : -1;
   if (!car.air) {
-    if (car.ramp >= 0 && ramp !== car.ramp && car.speed > 5) takeOff(race, car, track.ramps[car.ramp]);
+    if (car.ramp >= 0 && ramp !== car.ramp && car.speed > 5 && isPast(track, car.s, track.ramps[car.ramp].to)) takeOff(race, car, track.ramps[car.ramp]);
     car.ramp = ramp;
     return;
   }
@@ -451,8 +463,8 @@ function fly(race, car) {
 function takeOff(race, car, ramp) {
   const run = ramp.to - ramp.from;
   const { flight } = car;
-  car.rise = car.speed * 1.7 * ramp.height / run * 0.82;
-  car.airWhole = (car.rise + Math.sqrt(car.rise * car.rise + 2 * GRAVITY * ramp.height)) / GRAVITY;
+  car.rise = riseFrom(car.speed, ramp.height, run);
+  car.airWhole = airTime(car.rise, ramp.height);
   car.airTime = 0;
   flight.height = ramp.height;
   flight.flip = flight.spin = flight.roll = 0;

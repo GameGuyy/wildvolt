@@ -1,4 +1,5 @@
 // Turns a drawn line of pieces into a road that can be driven: evenly spaced points with their axes, width and bend.
+import { KMH, airTime, riseFrom } from './handling.mjs';
 import { RADIANS, TURN, atan2, clamp, cos, ease, mix, sin, wrapAngle } from './maths.mjs';
 
 export const BOOST_WIDTH = 4;
@@ -170,6 +171,9 @@ function waysHome(end, roomy) {
   return found.sort((a, b) => a.cost - b.cost);
 }
 
+/** Is `a` on a shortcut and `b` on the main road beside it, or on the way into it or out of it? */
+const besideFork = (a, b) => a.fork !== null && b.fork === null && b.s > a.fork.from - 60 && b.s < a.fork.to + 60;
+
 /** Tells the first place where the road meets itself without room for a bridge, or null. */
 function firstCrossing(points, length, loop) {
   const size = 40;
@@ -184,7 +188,7 @@ function firstCrossing(points, length, loop) {
           let apart = Math.abs(p.s - q.s);
           if (loop) apart = Math.min(apart, length - apart);
           // A stretch of the same bend, or a shortcut beside its own main road, is meant to be near.
-          if (apart < near * 2.5 || (p.zone >= 0 && p.zone === q.zone && p.path !== q.path)) continue;
+          if (apart < near * 2.5 || besideFork(p, q) || besideFork(q, p)) continue;
           const x = p.x - q.x;
           const z = p.z - q.z;
           if (x * x + z * z < near * near && Math.abs(p.y - q.y) < CLEARANCE) return [q, p];
@@ -243,12 +247,6 @@ function setAxes(track, i, heading, slope, bank) {
   }
 }
 
-/** The whole number of turns that a loop with this much turning is meant to make. */
-const wholeTurns = (turning) => {
-  const whole = Math.max(1, Math.round(Math.abs(turning) / TURN)) * TURN;
-  return turning < 0 ? -whole : whole;
-};
-
 /** Adds what is missing between the last piece and the start line. Says so in `fault` when that is not reasonable. */
 function closeLoop(def, sections, fault) {
   const last = def.pieces.length - 1;
@@ -257,14 +255,15 @@ function closeLoop(def, sections, fault) {
   const at = ends.s.length - 1;
   const end = { x: ends.x[at], z: ends.z[at], heading: ends.heading[at] };
   const turning = end.heading;
-  const off = wholeTurns(turning) - turning;
-  if (Math.sqrt(end.x * end.x + end.z * end.z) < 25 && Math.abs(off) < 10 * RADIANS) {
+  // A loop turns round once. A figure eight turns as much to the left as to the right, so its turns add up to 0.
+  const off = Math.round(turning / TURN) * TURN - turning;
+  const isBend = (section) => def.pieces[section.piece].kind === 'turn';
+  const all = sections.reduce((sum, section) => sum + (isBend(section) ? Math.abs(section.turn) : 0), 0);
+  if (Math.sqrt(end.x * end.x + end.z * end.z) < 25 && Math.abs(off) < 10 * RADIANS && all > TURN * 0.95) {
     // Nearly closed already: spread the small rest of the turn over the bends, and the rest of the way over the road.
-    const isBend = (section) => def.pieces[section.piece].kind === 'turn';
-    const all = sections.reduce((sum, section) => sum + (isBend(section) ? Math.abs(section.turn) : 0), 0);
     const nudged = sections.map((section) => (isBend(section) ? { ...section, turn: section.turn + off * Math.abs(section.turn) / all } : section));
     const again = follow(nudged);
-    if (Math.sqrt(again.x[at] * again.x[at] + again.z[at] * again.z[at]) < 25) return { sections: nudged, added: 0 };
+    if (Math.sqrt(again.x[at] * again.x[at] + again.z[at] * again.z[at]) < 25) return { sections: nudged, added: 0, gap: '' };
   }
   const own = total(sections);
   const ways = waysHome(end, roomy);
@@ -274,26 +273,27 @@ function closeLoop(def, sections, fault) {
     const line = follow(whole);
     const points = [];
     for (let i = 0; i < line.s.length; i += 12) {
-      points.push({ x: line.x[i], z: line.z[i], y: 0, s: line.s[i], width: def.width, zone: -1, path: false });
+      points.push({ x: line.x[i], z: line.z[i], y: 0, s: line.s[i], width: def.width, fork: null });
     }
     return firstCrossing(points, total(whole), true) !== null;
   };
   const best = ways.slice(0, 12).find((way) => total(way.sections) <= longest && !crosses(way)) ?? ways[0];
   const added = best ? total(best.sections) : 0;
+  const ahead = end.z * cos(end.heading) - end.x * sin(end.heading);
+  const right = -end.x * cos(end.heading) - end.z * sin(end.heading);
+  const way = [
+    Math.abs(ahead) > 5 ? `${Math.round(Math.abs(ahead))} ${ahead > 0 ? 'ahead' : 'behind'}` : '',
+    Math.abs(right) > 5 ? `${Math.round(Math.abs(right))} to the ${right > 0 ? 'right' : 'left'}` : '',
+  ].filter(Boolean).join(' and ');
+  const gap = `Seen from the end of the last piece, the start line is ${Math.round(Math.sqrt(end.x * end.x + end.z * end.z))} m away${way ? ` (${way})` : ''}.`;
   if (!best || added > longest) {
-    const ahead = end.z * cos(end.heading) - end.x * sin(end.heading);
-    const right = -end.x * cos(end.heading) - end.z * sin(end.heading);
-    const way = [
-      Math.abs(ahead) > 5 ? `${Math.round(Math.abs(ahead))} ${ahead > 0 ? 'ahead' : 'behind'}` : '',
-      Math.abs(right) > 5 ? `${Math.round(Math.abs(right))} to the ${right > 0 ? 'right' : 'left'}` : '',
-    ].filter(Boolean).join(' and ');
     const sum = Math.round(turning / RADIANS);
-    fault(last, `The loop cannot be closed. Seen from the end of the last piece, the start line is ${Math.round(Math.sqrt(end.x * end.x + end.z * end.z))} m away${way ? ` (${way})` : ''}. `
-      + `The turns add up to ${Math.abs(sum)} degrees ${sum < 0 ? 'left' : 'right'}; a loop needs about 360.`);
+    fault(last, `The loop cannot be closed. ${gap} `
+      + `The turns add up to ${Math.abs(sum)} degrees ${sum < 0 ? 'left' : 'right'}; a loop needs about 360, and a figure eight about 0.`);
   } else if (added > 450) {
     fault(last, `The engine had to add ${Math.round(added)} m of plain road to close the loop. Draw more of the way back yourself.`, 'warn');
   }
-  return { sections: best ? [...sections, ...best.sections] : sections, added };
+  return { sections: best ? [...sections, ...best.sections] : sections, added, gap };
 }
 
 /** Moves the points a little so that the road ends exactly where it starts. Shortcuts are moved whole. */
@@ -391,7 +391,8 @@ export function buildTrack(def) {
   }
   if (!sections.length) sections = [straight(MIN_LENGTH, 0)];
   let added = 0;
-  if (loop && drawn <= MAX_LENGTH) ({ sections, added } = closeLoop(def, sections, fault));
+  let gap = '';
+  if (loop && drawn <= MAX_LENGTH) ({ sections, added, gap } = closeLoop(def, sections, fault));
   const line = follow(sections);
   if (loop) meetStart(line, sections, def, added);
 
@@ -471,6 +472,13 @@ export function buildTrack(def) {
     }
   }
   const width = soften(widths, 6, loop);
+  for (const span of spans.filter(forkAt)) {
+    const beside = Math.min(...[span.from, span.to].map((at) => width[Math.floor(at / track.step + 0.5) % count] ?? def.width));
+    const wide = pieces[span.piece].width;
+    if (wide > beside + 0.01) {
+      fault(span.piece, `This shortcut is ${wide} wide, but the road where it parts and comes back is only ${Math.floor(beside)}. Use a width of ${Math.floor(beside)} or less.`);
+    }
+  }
   const beside = (i, by) => (loop ? (i + by + count) % count : clamp(i + by, 0, count - 1));
   for (let i = 0; i < count; i++) {
     const [a, b] = [beside(i, -1), beside(i, 1)];
@@ -490,7 +498,7 @@ export function buildTrack(def) {
 
   furnish(track, def, spans, starts);
   track.faults = faults;
-  if (faults.every((x) => x.level !== 'error')) checkRoad(track, def, spans, fault);
+  if (faults.every((x) => x.level !== 'error')) checkRoad(track, def, spans, gap, fault);
   track.problems = faults.map(({ piece, text }) => `Piece ${piece + 1} (${pieces[piece] ? pieceName(pieces[piece]) : 'none'}): ${text}`);
   return track;
 }
@@ -523,37 +531,45 @@ function furnish(track, def, spans, starts) {
 }
 
 /** Looks for a road that meets itself, jumps without room to land and starts without room for the cars. */
-function checkRoad(track, def, spans, fault) {
+function checkRoad(track, def, spans, missed, fault) {
   const { pieces } = def;
   const points = [];
-  const add = (road, from, zoneOf, path) => {
+  // `s` is always along the main road, so the end of one shortcut and the start of the next are at the same place.
+  const add = (road, fork) => {
     for (let i = 0; i < road.count; i += 3) {
-      const s = from + i * road.step;
-      points.push({ x: road.pos[3 * i], y: road.pos[3 * i + 1], z: road.pos[3 * i + 2], s, width: road.width[i], zone: zoneOf(s), path });
+      const s = fork ? fork.from + i * road.step / road.length * (fork.to - fork.from) : i * road.step;
+      points.push({ x: road.pos[3 * i], y: road.pos[3 * i + 1], z: road.pos[3 * i + 2], s, width: road.width[i], fork });
     }
   };
-  add(track, 0, (s) => track.forks.findIndex((fork) => s > fork.from - 60 && s < fork.to + 60), false);
-  track.forks.forEach((fork, index) => add(fork.path, fork.from, () => index, true));
+  add(track, null);
+  for (const fork of track.forks) add(fork.path, fork);
   const met = firstCrossing(points, track.length, track.loop);
   if (met) {
     const names = met.map((point) => {
       const { piece } = spans.find((span) => point.s <= span.to) ?? spans.at(-1);
       return { piece, text: piece < 0 ? 'the stretch that closes the loop' : `piece ${piece + 1} (${pieceName(pieces[piece])})` };
     }).sort((a, b) => a.piece - b.piece);
-    fault(Math.max(...names.map((n) => n.piece), 0), `The road runs into itself: ${names[1].text} meets ${names[0].text} at the same height. `
-      + `Let one of them climb ${CLEARANCE + 1} or more to make a bridge, or change a turn before it.`);
+    fault(Math.max(...names.map((n) => n.piece), 0), names[0].piece < 0 && names[1].piece >= 0
+      ? `The stretch that the engine adds to close the loop meets ${names[1].text}. ${missed} Draw the way back yourself, so that the last piece ends nearer to it.`
+      : `The road runs into itself: ${names[1].text} meets ${names[0].text} at the same height. `
+        + `Let one of them climb ${CLEARANCE + 1} or more to make a bridge, or change a turn before it.`);
   }
   spans.forEach((span, n) => {
     const piece = pieces[span.piece];
     if (piece?.kind !== 'ramp') return;
-    const room = 40 + 250 * Math.min(0.45, piece.height / piece.length);
+    const flight = (dial) => {
+      const speed = dial / KMH;
+      return speed * airTime(riseFrom(speed, piece.height, span.to - span.from), piece.height);
+    };
+    const room = flight(300) + 15;
     for (let i = 1; i < spans.length; i++) {
       const next = spans[(n + i) % spans.length];
       const gap = (next.from - span.to + track.length) % track.length;
       if (gap >= room || (!track.loop && n + i >= spans.length)) break;
       const to = pieces[next.piece];
       if (to && (to.kind === 'fork' || to.kind === 'ramp' || (to.kind === 'turn' && to.radius < 100))) {
-        fault(span.piece, `Cars fly up to ${Math.round(room)} m from this ramp and land in the ${pieceName(to)}. Leave a straight of ${Math.ceil(room / 10) * 10} after it.`, 'warn');
+        fault(span.piece, `A car at 300 flies ${Math.round(flight(300))} m from this ramp, one at 450 flies ${Math.round(flight(450))} m, but the ${pieceName(to)} starts ${Math.round(gap)} m after it. `
+          + `Leave a straight of ${Math.ceil(room / 10) * 10} or more.`, 'warn');
         break;
       }
     }

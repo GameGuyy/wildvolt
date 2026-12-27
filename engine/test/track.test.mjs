@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { compile } from '../src/lang.mjs';
 import { randomFrom, sin, cos, atan2 } from '../src/maths.mjs';
+import { KMH, createRace, stepRace } from '../src/sim.mjs';
 import { buildTrack, frameAt, newFrame, offFork, ontoFork, rampHeight } from '../src/track.mjs';
 import { game } from './sample.mjs';
 
@@ -17,7 +18,7 @@ race "One" { track: "T", laps: 1 }
 track "T" { look: noon, width: ${width}, loop: ${loop}
 ${pieces.join('\n')}
 }` }]);
-  return { track: made && buildTrack(made.tracks[0]), problems, line: (n) => 5 + n };
+  return { made, track: made && buildTrack(made.tracks[0]), problems, line: (n) => 5 + n };
 }
 
 /** Every number a track holds, its shortcuts too. */
@@ -176,15 +177,106 @@ test('a road that meets itself names both pieces, and a bridge is allowed', () =
   assert.ok(bridge.track, JSON.stringify(bridge.problems));
 });
 
+test('shortcuts may follow each other', () => {
+  for (const sides of [['left', 'left'], ['left', 'right'], ['right', 'left', 'right']]) {
+    for (const width of [8, 14, 30]) {
+      const forks = sides.map((side) => `fork ${side} 200 { width: ${Math.min(12, width)} }`);
+      const { track, problems } = draw(['straight 200', ...forks, 'straight 200'], { loop: 'no', width });
+      assert.deepEqual(problems, [], `${sides} on a road ${width} wide`);
+      assert.equal(track.forks.length, sides.length);
+      const [a, b] = track.forks;
+      assert.ok(a.join < a.to && b.split > b.from && Math.abs(a.to - b.from) < 1e-6);
+    }
+  }
+});
+
+test('a shortcut that a later piece runs into is still refused', () => {
+  const { track, problems } = draw(['straight 200', 'fork right 400', 'turn right 180 radius 40', 'straight 40', 'turn right 90 radius 40', 'straight 300'], { loop: 'no' });
+  assert.equal(track, null);
+  assert.match(problems[0].text, /The road runs into itself: piece \d \(.*\) meets piece 2 \(fork right 400\)/);
+});
+
+test('a shortcut wider than the road beside it is refused with the limit', () => {
+  const cases = [
+    [['straight 200', 'fork left 200 { width: 12 }', 'straight 200'], 8, 8],
+    [['straight 200 { width: 8 }', 'fork left 200 { width: 12 }', 'straight 200'], 14, 10],
+    [['straight 200', 'fork left 200 { width: 12 }', 'straight 200 { width: 8 }'], 14, 10],
+  ];
+  for (const [pieces, width, most] of cases) {
+    const { track, problems, line } = draw(pieces, { loop: 'no', width });
+    assert.equal(track, null, pieces.join());
+    assert.equal(problems[0].line, line(2));
+    assert.match(problems[0].text, new RegExp(`shortcut is 12 wide.*Use a width of ${most} or less`));
+    const fixed = draw(pieces.map((piece) => piece.replace('width: 12', `width: ${most}`)), { loop: 'no', width });
+    assert.deepEqual(fixed.problems, []);
+  }
+});
+
+test('a figure eight drawn whole needs a bridge and nothing else', () => {
+  const eight = (climb, side = ['right', 'left'], between = 276) => [
+    'straight 110', `turn ${side[0]} 270 radius 150 climb ${climb}`, `straight ${between}`,
+    `turn ${side[1]} 270 radius 150 climb ${-climb}`, `straight ${between - 110}`,
+  ];
+  for (const side of [['right', 'left'], ['left', 'right']]) {
+    const { track, problems } = draw(eight(9, side));
+    assert.deepEqual(problems, []);
+    assert.ok(Math.abs(track.length - (276 * 2 + 2 * (270 * Math.PI / 180 * 150 + 24))) < 2, `nothing is added: ${track.length}`);
+    assert.ok(Math.abs(track.turning) < 1e-6);
+    for (let i = 0; i < track.count; i++) {
+      const next = (i + 1) % track.count;
+      assert.ok(Math.abs(apart(point(track, i), point(track, next)) - track.step) < 0.1, `a step at ${i}`);
+      assert.ok(Math.abs(track.curve[i]) < 0.008 && Math.abs(track.curve[i] - track.curve[next]) < 0.003);
+    }
+  }
+  const off = draw(eight(9, ['right', 'left'], 300));
+  assert.equal(off.track, null);
+  assert.match(off.problems[0].text, /The stretch that the engine adds to close the loop meets piece 5 \(straight 190\)\. Seen from the end of the last piece, the start line is 34 m away \(24 behind and 24 to the right\)/);
+  const flat = draw(eight(0));
+  assert.equal(flat.track, null);
+  assert.match(flat.problems[0].text, /The road runs into itself: piece \d \(straight \d+\) meets piece \d \(straight \d+\) at the same height/);
+});
+
+test('a tiny road is not taken for a loop that is closed already', () => {
+  for (const degrees of [0, 5]) {
+    const piece = { side: 'left', degrees, radius: 15, climb: 0, bank: 0, height: 0, spin: 'none', width: 14, boosts: [], scenery: 'none' };
+    const pieces = [{ ...piece, kind: 'straight', length: 12 }, { ...piece, kind: degrees ? 'turn' : 'straight', length: 10 }];
+    const track = buildTrack({ name: 'x', look: 'x', width: 14, loop: true, pieces });
+    for (const value of numbersIn(track)) assert.ok(Number.isFinite(value));
+    assert.ok(track.length > 100, `${track.length}`);
+  }
+});
+
 test('steep, short and endless roads are told', () => {
   const said = (pieces, options) => draw(pieces, options).problems.map((p) => `${p.level} ${p.text}`).join('\n');
   assert.match(said(['straight 300', 'straight 100 climb 40', 'straight 300'], { loop: 'no' }), /error This piece climbs 40 m in 100 m, which is too steep\. Use at most 20/);
   assert.match(said(['straight 200'], { loop: 'no' }), /only 200 m long/);
   assert.match(said(Array.from({ length: 12 }, () => 'straight 1500'), { loop: 'no' }), /18 km long\. Keep it under 12 km/);
   assert.match(said(['straight 300 climb 55', 'turn right 180 radius 100 climb 55', 'straight 250', 'turn right 100 radius 100']), /ends 110 m above the start line/);
-  assert.match(said(['straight 300', 'ramp 18 height 4', 'straight 30', 'turn right 90 radius 50', 'straight 300'], { loop: 'no' }), /warn Cars fly up to \d+ m from this ramp and land in the turn right 90/);
+  assert.match(said(['straight 300', 'ramp 18 height 4', 'straight 30', 'turn right 90 radius 50', 'straight 300'], { loop: 'no' }), /warn A car at 300 flies \d+ m from this ramp, one at 450 flies \d+ m, but the turn right 90 starts 30 m after it\. Leave a straight of \d+/);
   assert.match(said(['straight 300', 'ramp 10 height 6', 'straight 300'], { loop: 'no' }), /is a wall\. Make it 24 long/);
   assert.match(said(['turn right 60 radius 100', 'straight 400'], { loop: 'no' }), /warn Start with a straight of 100/);
+});
+
+test('the way that a ramp is said to throw a car is what the cars really fly', () => {
+  for (const [length, height] of [[18, 4], [12, 1.5], [32, 8]]) {
+    const { problems } = draw(['straight 300', `ramp ${length} height ${height}`, 'straight 20', 'turn right 90 radius 90', 'straight 300'], { loop: 'no' });
+    const told = [...problems[0].text.matchAll(/at (\d+) flies (\d+) m/g)].map((m) => [Number(m[1]), Number(m[2])]);
+    assert.deepEqual(told.map(([dial]) => dial), [300, 450]);
+    for (const [dial, metres] of told) {
+      const { made } = draw(['straight 300', `ramp ${length} height ${height}`, 'straight 900'], { loop: 'no' });
+      const race = createRace(made, 0, { seed: 1 });
+      race.phase = 'racing';
+      const [me] = race.cars;
+      Object.assign(me, { top: dial / KMH, s: 300 + length - 1, dist: 300 + length - 1, x: 0, speed: dial / KMH, ramp: 0 });
+      let from = 0;
+      for (let k = 0; k < 600; k++) {
+        stepRace(race);
+        if (race.events.some((event) => event.kind === 'jump' && event.car === 0)) from = me.s;
+        if (race.events.some((event) => event.kind === 'land' && event.car === 0)) break;
+      }
+      assert.ok(from > 0 && Math.abs(me.s - from - metres) < 3, `${dial} on ${length} x ${height}: told ${metres}, flew ${me.s - from}`);
+    }
+  }
 });
 
 test('random tracks never give a number that is not one, and never take long', () => {
@@ -208,7 +300,7 @@ test('random tracks never give a number that is not one, and never take long', (
     const track = buildTrack({ name: 'x', look: 'x', width: 14, loop: n % 4 > 0, pieces });
     assert.ok(performance.now() - start < 1500);
     for (const value of numbersIn(track)) assert.ok(Number.isFinite(value));
-    if (!track.problems.length) good++;
+    if (track.faults.every((fault) => fault.level !== 'error')) good++;
   }
-  assert.ok(good < 20);
+  assert.ok(good >= 5 && good < 20, `${good} of 20 can be driven`);
 });
