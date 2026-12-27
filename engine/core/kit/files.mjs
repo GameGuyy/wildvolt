@@ -16,7 +16,7 @@ export function whyNot(sizes) {
   if (sizes.size > MAX_FILES) return `it has more than ${MAX_FILES} source files`;
   let all = 0;
   for (const [name, size] of sizes) {
-    if (!isPlainName(name)) return `${JSON.stringify(name.slice(0, 80))} is not a plain name for a source file. Use letters, numbers, - and _, as in tracks.wv`;
+    if (!isPlainName(name)) return `${JSON.stringify(name.slice(0, 80))} is not a plain name for a source file. Use letters, numbers, - and _, as in game.wv`;
     if (size > MAX_FILE) return `${JSON.stringify(name)} is larger than ${MAX_FILE / 1000} KB`;
     all += size;
   }

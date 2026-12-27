@@ -1,5 +1,5 @@
 // Numbers that come out the same in Node and in every browser. Math.sin and its kin may differ in the last digit
-// between machines, and one digit is enough to make two races part. Only + - * / and Math.sqrt are exact everywhere.
+// between machines, and one digit is enough to make two games part. Only + - * / and Math.sqrt are exact everywhere.
 
 export const PI = 3.141592653589793;
 export const TURN = 2 * PI;
@@ -42,7 +42,7 @@ export function atan2(y, x) {
 
 /** A source of random numbers from 0 to 1. The same seed always gives the same ones. */
 export function randomFrom(seed) {
-  // A typed cell, so that counting on makes no new number objects in the middle of a race.
+  // A typed cell, so that counting on makes no new number objects in the middle of a game.
   const state = Uint32Array.of(seed ^ 0x9e3779b9);
   return () => {
     state[0] += 0x6d2b79f5;

@@ -4,6 +4,8 @@ import { COMING, READY } from '../../sections/index.mjs';
 export { COMING };
 export const readyKinds = READY.map(({ kind }) => kind);
 export const sections = READY;
+/** Words for the examples in replies that belong to no project. */
+export const { words } = READY[0];
 
 /** The section of a kind, or an error that says what to do instead. */
 export function sectionFor(kind) {

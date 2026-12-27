@@ -100,6 +100,7 @@ export default {
   kind: 'racing',
   about: '3D arcade racing: cars, ramps, drifts, nitro, shortcuts, knockouts, rivals, stars and a garage',
   guide,
+  words: { name: 'Neon Coast', file: 'tracks.wv', topic: 'ramps', tested: 'The races are done now', part: 'one track' },
   starter,
   mistakes: mistakesIn,
   compile: compileAll,

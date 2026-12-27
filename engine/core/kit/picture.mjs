@@ -1,10 +1,11 @@
-// Plain-code pictures: a PNG writer, the code picture for `look` and the contact sheet for `play`.
+// Plain-code pictures: a PNG writer, a canvas with letters, the code picture for `look`, and what a sheet of `play` is
+// put together with.
 import { randomInt } from 'node:crypto';
 import { deflateSync } from 'node:zlib';
 import { crc32 } from './zip.mjs';
 
 // Drawn at twice the size and averaged down, so edges are smooth.
-export const SCALE = 2;
+const SCALE = 2;
 
 // Capitals, digits and marks 5 blocks wide and 7 high, one number per row, the left block being the highest bit.
 const FONT = {
@@ -63,8 +64,6 @@ const FONT = {
   '#': [10, 10, 31, 10, 31, 10, 10],
 };
 
-const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
-
 function chunk(type, data) {
   const body = Buffer.concat([Buffer.from(type), data]);
   const out = Buffer.alloc(body.length + 8);
@@ -122,29 +121,9 @@ export class Canvas {
     this.paint([x, y, x + w, y + h], (px, py) => px >= x && px < x + w && py >= y && py < y + h, colour, alpha);
   }
 
-  /** A rounded box. With `line`, only its outline of that width. */
-  round(x, y, w, h, radius, colour, alpha, line) {
-    const edge = (px, py) => {
-      const dx = Math.abs(px - x - w / 2) - w / 2 + radius;
-      const dy = Math.abs(py - y - h / 2) - h / 2 + radius;
-      return Math.hypot(Math.max(dx, 0), Math.max(dy, 0)) + Math.min(Math.max(dx, dy), 0) - radius;
-    };
-    const inside = (px, py) => {
-      const d = edge(px, py);
-      return d <= 0 && (!line || d >= -line);
-    };
-    this.paint([x, y, x + w, y + h], inside, colour, alpha);
-  }
-
   circle(cx, cy, radius, colour, alpha) {
     const inside = (x, y) => Math.hypot(x - cx, y - cy) <= radius;
     this.paint([cx - radius, cy - radius, cx + radius, cy + radius], inside, colour, alpha);
-  }
-
-  /** A soft round light, fading to nothing at `radius`. */
-  glow(cx, cy, radius, colour, strength) {
-    const fade = (x, y) => strength * Math.max(0, 1 - Math.hypot(x - cx, y - cy) / radius) ** 2;
-    this.paint([cx - radius, cy - radius, cx + radius, cy + radius], () => true, colour, fade);
   }
 
   polygon(points, colour, alpha) {
@@ -222,79 +201,42 @@ export function codePicture(code) {
   return canvas.png();
 }
 
-const BLOCKS = { r: [240, 98, 120], a: [255, 178, 62], t: [64, 205, 190], v: [162, 128, 244], w: [255, 255, 255] };
+// ---- Sheets of pictures ----
 
-// Eight moments of the demo board, six rows of six. `w` is a line that is clearing.
-const STAGES = [
-  ['......', '......', '......', '......', '......', 'rr..tt'],
-  ['......', '......', '......', 'v.....', 'v...a.', 'rr.att'],
-  ['......', '......', '..t...', 'v.tt..', 'v...a.', 'rraatt'],
-  ['......', '......', '..t...', 'v.tt..', 'v...a.', 'wwwwww'],
-  ['......', '......', '......', '..t...', 'v.tt..', 'v.r.a.'],
-  ['......', '......', 'aa....', '..t.vv', 'v.ttvv', 'v.rra.'],
-  ['......', '......', '......', '..t.vv', 'wwwwww', 'v.rra.'],
-  ['......', '......', '......', '......', '..t.vv', 'v.rra.'],
-];
+const letters = (text) => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase();
+/** Text from its left edge. */
+export const write = (canvas, text, x, y, block, colour) => canvas.text(letters(text), x + ((text.length * 6 - 1) * block) / 2, y, block, colour);
 
-function glassBlock(canvas, x, y, size, colour) {
-  const shade = (px, py) => mix(mix(colour, [255, 255, 255], 0.35), mix(colour, [0, 0, 0], 0.3), (py - y) / size);
-  canvas.round(x + 1, y + 1, size - 2, size - 2, size / 4, shade);
-  canvas.round(x + 1, y + 1, size - 2, size - 2, size / 4, [255, 255, 255], 0.45, 1.5);
-  canvas.round(x + size * 0.18, y + size * 0.12, size * 0.64, size * 0.26, size * 0.13, [255, 255, 255], 0.4);
-}
-
-function star(canvas, cx, cy, radius) {
-  const points = Array.from({ length: 10 }, (_, i) => {
-    const angle = (i * Math.PI) / 5 - Math.PI / 2;
-    const r = i % 2 ? radius * 0.45 : radius;
-    return [cx + r * Math.cos(angle), cy + r * Math.sin(angle)];
-  });
-  canvas.polygon(points, [255, 214, 90]);
-}
-
-function stage(canvas, x, y, number) {
-  const rows = STAGES[number - 1];
-  const won = number === STAGES.length;
-  const light = [255, 222, 140];
-  const sky = (px, py) => mix([44, 60, 108], [16, 22, 48], (py - y) / 448);
-  canvas.round(x, y, 240, 448, 18, sky);
-  canvas.round(x, y, 240, 448, 18, [190, 215, 255], 0.35, 1.5);
-  canvas.text(String(number), x + 24, y + 28, 3, [225, 235, 255]);
-
-  // The lighthouse, whose lamp grows brighter as the level goes on.
-  const lit = won ? 1 : number / 12;
-  canvas.glow(x + 120, y + 52, 90, light, lit);
-  canvas.polygon([[x + 108, y + 62], [x + 132, y + 62], [x + 142, y + 120], [x + 98, y + 120]], [214, 224, 244]);
-  canvas.rect(x + 103, y + 86, 34, 10, BLOCKS.r);
-  canvas.circle(x + 120, y + 52, 12, mix([90, 100, 130], light, Math.min(1, lit + 0.25)));
-  if (won) for (const dx of [-70, 0, 70]) star(canvas, x + 120 + dx * 0.9, y + 148 - (dx ? 0 : 8), 15);
-
-  // The glass board.
-  canvas.round(x + 12, y + 170, 216, 216, 14, [255, 255, 255], 0.08);
-  canvas.round(x + 12, y + 170, 216, 216, 14, [190, 215, 255], 0.3, 1.5);
-  rows.forEach((row, r) => [...row].forEach((cell, c) => {
-    const bx = x + 18 + c * 34, by = y + 176 + r * 34;
-    canvas.round(bx + 2, by + 2, 30, 30, 7, [0, 0, 0], 0.25);
-    if (cell === '.') return;
-    if (cell === 'w') canvas.glow(bx + 17, by + 17, 34, light, 0.7);
-    glassBlock(canvas, bx, by, 34, BLOCKS[cell]);
-  }));
-
-  // Three pieces waiting in the tray.
-  const colours = ['r', 'a', 't', 'v'].map((key) => BLOCKS[key]);
-  for (let slot = 0; slot < 3; slot++) {
-    const tx = x + 30 + slot * 70, ty = y + 404;
-    canvas.round(tx - 8, ty - 8, 56, 36, 9, [255, 255, 255], 0.08);
-    const colour = colours[(number + slot) % colours.length];
-    for (let i = 0; i < 1 + ((number + slot) % 2); i++) glassBlock(canvas, tx + 2 + i * 20, ty, 20, colour);
+/** Puts a picture on a sheet. One of `scale` 1 has a single point where the sheet has SCALE x SCALE. */
+export function paste(canvas, { bytes, scale }, x, y, width, height) {
+  const row = width * SCALE * 3;
+  const repeat = SCALE / scale;
+  const wide = Buffer.alloc(row);
+  for (let line = 0; line < height * SCALE; line++) {
+    const from = Math.floor(line / repeat) * width * scale * 3;
+    for (let i = 0; i < width * SCALE; i++) bytes.copy(wide, i * 3, from + Math.floor(i / repeat) * 3, from + Math.floor(i / repeat) * 3 + 3);
+    wide.copy(canvas.pixels, ((y * SCALE + line) * canvas.width + x) * SCALE * 3);
   }
 }
 
-/** The contact sheet for `play`: eight stages of the demo board, marked as simulated. 1024 by 1024. */
-export function contactSheet() {
-  const canvas = new Canvas(1024, 1024);
-  canvas.rect(0, 0, 1024, 1024, [8, 11, 26]);
-  canvas.text('SIMULATED PLAY', 512, 40, 6, [255, 214, 90]);
-  for (let i = 0; i < STAGES.length; i++) stage(canvas, 8 + (i % 4) * 256, 88 + Math.floor(i / 4) * 468, i + 1);
-  return canvas.png();
+/**
+ * Draws as many of `draws` as there is time for, and at least the first: ({ bytes, scale } | undefined)[]. Each takes a
+ * scale: SCALE gives smooth edges, 1 is about four times quicker. A quick one comes first, to see what this machine can do.
+ */
+export function drawInTime(draws, until) {
+  const start = Date.now();
+  const done = [];
+  let quick = 0;
+  draws.forEach((draw, i) => {
+    const now = Date.now();
+    if (i && now + quick > until) return;
+    if (!i) {
+      done[i] = { bytes: draw(1), scale: 1 };
+      quick = Date.now() - start;
+    }
+    // Smooth only if the rest can still be drawn quickly after it.
+    if (Date.now() + quick * (SCALE * SCALE * 1.2 + draws.length - i - 1) < until) done[i] = { bytes: draw(SCALE), scale: SCALE };
+    else done[i] ??= { bytes: draw(1), scale: 1 };
+  });
+  return done;
 }

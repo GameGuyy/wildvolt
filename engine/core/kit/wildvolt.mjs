@@ -10,12 +10,12 @@ import guide from './guide.md';
 import { projectIn, withProject } from './carry.mjs';
 import { isPlainName, readFiles, whyNot } from './files.mjs';
 import { findBrowser, findPython, freeSpace, howToRun, makeShell } from './shell.mjs';
-import { COMING, readyKinds, sectionFor, sections } from './sections.mjs';
+import { COMING, readyKinds, sectionFor, sections, words } from './sections.mjs';
 
 /** Set by the build. */
 const VERSION = process.env.WILDVOLT_VERSION;
 const SELF = howToRun(process.argv[1] ?? '');
-const NEW_EXAMPLE = `new "Neon Coast" --kind ${readyKinds[0]}`;
+const NEW_EXAMPLE = `new "${words.name}" --kind ${readyKinds[0]}`;
 const { project, need, common, ship, run } = makeShell(SELF, NEW_EXAMPLE);
 // The guides are written for a kit in the current folder.
 const forHere = (text) => text.replaceAll('node wildvolt.mjs', () => SELF);
@@ -23,8 +23,8 @@ const forHere = (text) => text.replaceAll('node wildvolt.mjs', () => SELF);
 const q = (text) => JSON.stringify(text);
 /** When this command began. Chat apps stop a command after about 2 minutes, so `play` keeps to a time of its own. */
 const START = Date.now() - process.uptime() * 1000;
-/** Milliseconds after which no further test race begins, and after which no further picture does. */
-const RACE_UNTIL = START + 34_000;
+/** Milliseconds after which no further test begins, and after which no further picture does. */
+const TEST_UNTIL = START + 34_000;
 const DRAW_UNTIL = START + 48_000;
 /** Results are kept this often, for a command that is cut off. */
 const KEEP_EVERY = 6000;
@@ -94,12 +94,12 @@ function tested(dir, section, { files, game, warnings }) {
   let results = testedBefore(dir, hash);
   const now = !results?.done;
   while (!results?.done) {
-    results = section.test(game, results, Math.min(RACE_UNTIL, Date.now() + KEEP_EVERY));
+    results = section.test(game, results, Math.min(TEST_UNTIL, Date.now() + KEEP_EVERY));
     plainly(`keep the test results in ${dir}`, () => {
       mkdirSync(join(dir, 'play'), { recursive: true });
       replaceFiles([resultsPath(dir)], JSON.stringify({ hash, results }));
     });
-    if (Date.now() > RACE_UNTIL) break;
+    if (Date.now() > TEST_UNTIL) break;
   }
   return { results, now, findings: results.done ? [...section.judge(game, results, files), ...warnings] : null };
 }
@@ -227,13 +227,13 @@ const COMMANDS = {
   },
 
   write({ args, dir, say, sent }) {
-    need(args[0], 'write tracks.wv');
+    need(args[0], `write ${words.file}`);
     if (args.length > 1) throw new Error('Write one file at a time, and put quotes round a path that has spaces.');
     const current = project(dir);
     const section = sectionOf(current);
     const file = readSource(dir, args[0]);
     sent(file.source.length);
-    if (!isPlainName(file.name)) throw new Error(`Not written: ${q(file.name.slice(0, 80))} is not a plain name for a source file. Use letters, numbers, - and _, as in tracks.wv.`);
+    if (!isPlainName(file.name)) throw new Error(`Not written: ${q(file.name.slice(0, 80))} is not a plain name for a source file. Use letters, numbers, - and _, as in ${section.words.file}.`);
     const { replaced } = writeSource(dir, file, ({ name, source }) => {
       if (!source.trim()) throw new Error(`Not written: ${q(name)} is empty. To take a file out of the game: ${SELF} remove ${name}`);
       const mistakes = section.mistakes({ name, text: source });
@@ -250,7 +250,7 @@ const COMMANDS = {
   },
 
   remove({ args, dir, say }) {
-    const name = need(args[0], 'remove tracks.wv').replace(/^.*[\\/]/, '');
+    const name = need(args[0], `remove ${words.file}`).replace(/^.*[\\/]/, '');
     const current = project(dir);
     const path = join(dir, 'src', name);
     if (!isPlainName(name) || !existsSync(path)) throw new Error(`There is no file ${q(name.slice(0, 80))} in the project. Files: ${describeFiles(dir)}.`);
@@ -295,13 +295,13 @@ const COMMANDS = {
       ].join('\n'));
     }
     if (await draw(dir, section.pictures(game, results, files, part), say)) return;
-    // Only advice that gets further: once no racing is left to do, the same command would draw the same again.
-    if (now) await say(`This machine is slow, so there was no time for all pictures. The races are done now: for the rest, run it again: ${SELF} play${part ? ` ${q(part)}` : ''}`);
-    else if (!part) await say(`This machine is too slow for all pictures at once. To look at one track: ${SELF} play ${q(parts[0])}`);
+    // Only advice that gets further: once nothing is left to test, the same command would draw the same again.
+    if (now) await say(`This machine is slow, so there was no time for all pictures. ${section.words.tested}: for the rest, run it again: ${SELF} play${part ? ` ${q(part)}` : ''}`);
+    else if (!part) await say(`This machine is too slow for all pictures at once. To look at ${section.words.part}: ${SELF} play ${q(parts[0])}`);
   },
 
   inspect({ args, dir, say }) {
-    const topic = need(args.length ? args.join(' ') : undefined, 'inspect ramps').toLowerCase();
+    const topic = need(args.length ? args.join(' ') : undefined, `inspect ${words.topic}`).toLowerCase();
     if (topic === 'warnings') {
       const section = sectionOf(project(dir));
       const { findings } = tested(dir, section, wholeGame(dir, section, 'looked at'));

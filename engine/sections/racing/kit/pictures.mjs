@@ -1,5 +1,5 @@
 // The pictures of `play`: moments of real races as the player sees them, a map of each track, and the cars.
-import { Canvas, SCALE } from '../../../core/kit/picture.mjs';
+import { Canvas, drawInTime, paste, write } from '../../../core/kit/picture.mjs';
 import { frameAt, newFrame } from '../rules/track.mjs';
 import { raceOnce, roadOf } from './playtest.mjs';
 import { piecesOf } from './road.mjs';
@@ -90,44 +90,6 @@ function chooseMoments(game, carFor, only, until) {
     const chosen = from.moments[kind] ? kind : place ?? Object.keys(from.moments)[0];
     return { index: from.index, name: NAMES[chosen] ?? 'ROAD', shot: from.moments[chosen] };
   }).filter(({ shot }) => shot);
-}
-
-const letters = (text) => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase();
-/** Text from its left edge. */
-const write = (canvas, text, x, y, block, colour) => canvas.text(letters(text), x + ((text.length * 6 - 1) * block) / 2, y, block, colour);
-
-/** Puts a picture on a sheet. One of `scale` 1 has a single point where the sheet has SCALE x SCALE. */
-function paste(canvas, { bytes, scale }, x, y, width, height) {
-  const row = width * SCALE * 3;
-  const repeat = SCALE / scale;
-  const wide = Buffer.alloc(row);
-  for (let line = 0; line < height * SCALE; line++) {
-    const from = Math.floor(line / repeat) * width * scale * 3;
-    for (let i = 0; i < width * SCALE; i++) bytes.copy(wide, i * 3, from + Math.floor(i / repeat) * 3, from + Math.floor(i / repeat) * 3 + 3);
-    wide.copy(canvas.pixels, ((y * SCALE + line) * canvas.width + x) * SCALE * 3);
-  }
-}
-
-/**
- * Draws as many of `draws` as there is time for, and at least the first: ({ bytes, scale } | undefined)[]. Each takes a
- * scale: SCALE gives smooth edges, 1 is about four times quicker. A quick one comes first, to see what this machine can do.
- */
-export function drawInTime(draws, until) {
-  const start = Date.now();
-  const done = [];
-  let quick = 0;
-  draws.forEach((draw, i) => {
-    const now = Date.now();
-    if (i && now + quick > until) return;
-    if (!i) {
-      done[i] = { bytes: draw(1), scale: 1 };
-      quick = Date.now() - start;
-    }
-    // Smooth only if the rest can still be drawn quickly after it.
-    if (Date.now() + quick * (SCALE * SCALE * 1.2 + draws.length - i - 1) < until) done[i] = { bytes: draw(SCALE), scale: SCALE };
-    else done[i] ??= { bytes: draw(1), scale: 1 };
-  });
-  return done;
 }
 
 /**
