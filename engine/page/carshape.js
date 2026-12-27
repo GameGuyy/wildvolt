@@ -571,13 +571,15 @@ function nosePicture(g, { body, front, wide, hip, floor }) { // x to the right, 
     mesh(0, w * wideHole - 0.04, low + tall * 0.1, low + tall * 0.3);
     if (!body.open) d.area([[w * (wideHole + 0.1), low + tall * 0.08], [w * (wideHole + 0.08), low + tall * 0.3], [w * 0.98, low + tall * 0.42], [w * 0.98, low + tall * 0.1]], HOLE);
   }
+  // Each glass has a dark edge, or it would be lost on a white car.
+  const lamp = (points) => { d.line([...points, points[0]], 0.035, HOLE); d.area(points, LENS); };
   if (body.lights === 'slits') { // a swept glass with two bright eyes over a bright line
     const k = tall / 0.3;
-    d.area([[w + 0.19, y + 0.085 * k], [w * 0.62, y + 0.055 * k], [w * 0.36, y - 0.04 * k], [w * 0.44, y - 0.06 * k], [w + 0.05, y - 0.03 * k]], LENS);
+    lamp([[w + 0.19, y + 0.085 * k], [w * 0.62, y + 0.055 * k], [w * 0.36, y - 0.04 * k], [w * 0.44, y - 0.06 * k], [w + 0.05, y - 0.03 * k]]);
     d.line([[w * 0.42, y - 0.045 * k], [w * 0.7, y - 0.032 * k], [w + 0.05, y - 0.01 * k], [w + 0.13, y + 0.045 * k]], 0.016, HOT);
     d.disc(w * 0.72, y + 0.013 * k, 0.03, HOT); d.disc(w * 0.88, y + 0.024 * k, 0.03, HOT);
   } else if (body.lights === 'dots') { // a black line with four eyes and a hook round the corner
-    d.area([[w + 0.22, y + 0.075], [w * 0.38, y + 0.024], [w * 0.38, y - 0.032], [w + 0.04, y - 0.018]], LENS);
+    lamp([[w + 0.22, y + 0.075], [w * 0.38, y + 0.024], [w * 0.38, y - 0.032], [w + 0.04, y - 0.018]]);
     for (const i of [0, 1, 2, 3]) d.disc(w * (0.47 + i * 0.14), y + 0.002 + i * 0.008, 0.02 + i * 0.002, HOT);
     d.line([[w * 1.02, y - 0.002], [w + 0.17, y + 0.055]], 0.018, HOT);
   } else if (body.lights === 'grille') { // everything behind one wide opening
@@ -590,7 +592,7 @@ function nosePicture(g, { body, front, wide, hip, floor }) { // x to the right, 
     d.block(w * 0.82, low + tall * 0.21, 0.06, 0.018, 0.018, HOT);
   } else if (body.lights === 'pair') { // a rounded glass with two eyes and a brow
     d.block(0, y, w * 0.5, 0.04, 0.03, HOLE);
-    d.block(x + 0.03, y, 0.2, 0.09, 0.05, LENS);
+    d.block(x + 0.03, y, 0.222, 0.112, 0.06, HOLE); d.block(x + 0.03, y, 0.2, 0.09, 0.05, LENS);
     d.disc(x - 0.09, y - 0.008, 0.05, HOT); d.disc(x + 0.04, y - 0.008, 0.05, HOT);
     d.line([[x - 0.14, y + 0.066], [x + 0.2, y + 0.066]], 0.014, HOT);
   } else { // one round eye

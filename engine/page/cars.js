@@ -96,6 +96,8 @@ void main() {
   edge *= edge;
   float strength = (.05 + .20 * edge + .66 * edge * edge) * shine;
   strength = vLook.x < .15 && vLook.y > .5 ? shine * .5 : strength; // bare metal
+  // A streak of sky lies across the deck and the roof when they are seen from behind.
+  strength += step(.15, vLook.x) * shine * .2 * smoothstep(.1, .02, abs(r.y - .36)) * step(.7, n.y);
   strength += glass * (.09 + .3 * edge + marks.b * .45) + lens * .10;
   vec3 seen = mirror(r, 1. - glass);
   c = c * (1. - strength * .6) + seen * strength * mix(.45, 1., vShade) * 1.25;
@@ -106,9 +108,11 @@ void main() {
   c += uSunCol.rgb * (glint * 3.4 + wide * .16 * base) * shine * vShade;
 
   // In front the eyes of a lamp shine. At the back a thin line does, and the whole glass when braking.
-  vec3 ahead = hot * mix(vec3(.75, .78, .8), vec3(2.6, 2.7, 2.9), uState.y) + lens * uState.y * vec3(.16, .17, .19);
-  vec3 behind = hot * vec3(1.7, .045, .025) * (.62 + uState.y * .38) + (lens * vec3(2.6, .10, .05) + hot * vec3(.6, .7, .45)) * uState.x;
+  vec3 ahead = hot * mix(vec3(.75, .78, .8), vec3(2.6, 2.7, 2.9), uState.y) + lens * uState.y * vec3(.07, .08, .09);
+  vec3 behind = hot * vec3(1.7, .045, .025) * (.62 + uState.y * .38 + uSunCol.a * .7) + (lens * vec3(2.6, .10, .05) + hot * vec3(.6, .7, .45)) * uState.x;
   c += mix(ahead, behind, back) * (.55 + .45 * facing);
+  // At night the lights of the place run along the edges of the paint.
+  c += (base * .22 + (uAmb.rgb + .04) * edge * .9) * (1.1 - base) * uSunCol.a * step(.15, vLook.x) * shine;
   c = mix(c, vec3(1.6), uState.w);
   outColor = vec4(show(mix(c, vHaze.rgb, vHaze.a)), 1.);
 }`;
@@ -296,13 +300,15 @@ export function glowCars(effects, garage, views, eye, night) {
     const view = views[i];
     if (!view.shown || view.far > 420) continue;
     const { pos, right, up, forward, far } = view;
-    const { nose, tail } = garage[view.car].lamps;
+    const { paint, lamps: { nose, tail } } = garage[view.car];
+    const [r, g, b] = view.paint ?? paint;
     // From -1, right behind the car, to 1, right before it.
     const facing = ((eye[0] - pos[0]) * forward[0] + (eye[1] - pos[1]) * forward[1] + (eye[2] - pos[2]) * forward[2]) / Math.max(far, 1);
     const ahead = facing > 0;
     const [x, y, z, wide] = ahead ? nose : tail;
     const seen = Math.min(1, Math.max(0, Math.abs(facing) * 1.7 - 0.35));
-    const power = seen * (ahead ? 0.06 + view.lamps * 0.4 : 0.05 + view.lamps * 0.2 + view.brake * 0.6);
+    const power = seen * (ahead ? (0.06 + view.lamps * 0.4) * (r + g + b > 1.6 ? 0.3 : 1) : // white paint would drown the lamps
+      0.05 + view.lamps * 0.2 + view.brake * 0.6);
     if (power < 0.02) continue;
     const size = (ahead ? 0.2 + view.lamps * 0.16 : 0.13 + view.brake * 0.12) * (1 + night * 0.35) * (1 + far * 0.005);
     const near = 0.3 / Math.max(far, 1); // clear of the body
