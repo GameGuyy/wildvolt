@@ -142,12 +142,12 @@ export function groundCar(effects, view, height, air) {
   const flying = height > 0.05;
   const { road } = view;
   const up = flying ? road.up : view.baseUp;
-  effects.spot(0, view.pos, up, 0.05 - height, 0, flying ? road.right : view.baseRight, 1.42 * spread, flying ? road.forward : view.baseForward, 2.85 * spread, 0, 0, 0, 0.86 * thin * thin);
+  effects.spot(0, view.pos, up, 0.05 - height, 0, flying ? road.right : view.baseRight, 1.42 * spread, flying ? road.forward : view.baseForward, 2.85 * spread, 0, 0, 0, 0.86 * thin * thin, 0.52, 0.72);
   if (flying) return;
   if (air.night > 0.3 && view.far < 170) {
     const k = air.night * 0.5 * thin;
     effects.spot(1, view.pos, up, 0.07 - height, 9.6, view.baseRight, 4.6, view.baseForward, 8.2, 0.62 * k, 0.66 * k, 0.72 * k, 0);
-    effects.spot(2, view.pos, up, 0.07 - height, -3, view.baseRight, 1.9, view.baseForward, 1.7, (0.35 + view.brake * 0.5) * k, 0.015 * k, 0.01 * k, 0);
+    effects.spot(0, view.pos, up, 0.07 - height, -3, view.baseRight, 1.9, view.baseForward, 1.7, (0.35 + view.brake * 0.5) * k, 0.015 * k, 0.01 * k, 0);
   }
 }
 

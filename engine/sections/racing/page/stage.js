@@ -17,6 +17,7 @@ import { buildLand, landMesh, placeOf } from './land.js';
 import { drawGround, drawRoads, makeWorld, startWorldPrograms } from './world.js';
 import { cheer, placeProps } from './scenery.js';
 import { PROPS } from './props.js';
+import { drawShine, startShineProgram } from './shine.js';
 import { Effects, startEffectPrograms } from '../../../core/page/effects.js';
 import { LEVELS } from '../../../core/page/quality.js';
 
@@ -30,7 +31,7 @@ export class RaceStage extends Stage {
     const { gl, game } = this;
     this.look = null; this.world = null;
     this.props = {};
-    const waiting = [startSkyPrograms, startCarPrograms, startWorldPrograms, startCopyProgram, startEffectPrograms].map((start) => start(gl));
+    const waiting = [startSkyPrograms, startCarPrograms, startWorldPrograms, startCopyProgram, startEffectPrograms, startShineProgram].map((start) => start(gl));
     const baking = art.startArtPrograms(gl);
     await step();
     this.bake = baking();
@@ -115,8 +116,8 @@ export class RaceStage extends Stage {
     effects.drawGround(gl, programs, stats);
     if (keep.shine && air.night > 0.2) {
       gl.blendFunc(gl.ONE, gl.ONE);
-      if (air.lamps > 0) effects.drawShine(gl, programs, this.props.lamp, LAMP_SHINE, LAMP_TONE, false, scene.floor, stats);
-      if (world.placed.packed.neonHouse) effects.drawShine(gl, programs, this.props.neonHouse, SIGN_SHINE, LAMP_TONE, true, scene.floor, stats);
+      if (air.lamps > 0) drawShine(gl, programs, this.props.lamp, LAMP_SHINE, LAMP_TONE, false, scene.floor, stats);
+      if (world.placed.packed.neonHouse) drawShine(gl, programs, this.props.neonHouse, SIGN_SHINE, LAMP_TONE, true, scene.floor, stats);
       gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     }
     effects.drawPuffs(gl, programs, stats);
