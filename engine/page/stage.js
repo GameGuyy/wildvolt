@@ -158,7 +158,9 @@ export class Stage {
       gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     }
     effects.drawPuffs(gl, programs, stats);
-    effects.drawAir(gl, programs, this.weather(), camera.forward, scene.velocity, scene.dt, scene.rush, keep.rain, 1 - air.night * 0.45, stats);
+    const s = scene.views[0].s * world.parts.tile;
+    const roof = world.track.scenery.some((part) => part.kind === 'tunnel' && s > part.from && s < part.to);
+    effects.drawAir(gl, programs, this.weather(), camera.forward, scene.velocity, scene.dt, scene.rush, roof ? 0 : keep.rain, 1 - air.night * 0.45, stats);
     gl.disable(gl.BLEND);
     gl.depthMask(true);
   }
