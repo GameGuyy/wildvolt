@@ -50,7 +50,7 @@ export function homeFacts(game, keys, progress, { car, race, round = 1 }) {
   const goods = shopOf(game, keys, progress);
   return {
     coins: purse.coins, steps: stepsOf(game, progress, car), goal: goalOf(game, keys, progress, race, round), rival: rivalOf(game, progress, race, round), round: secondOpen(keys, progress) ? round : 0,
-    why: next.index === race && next.round === round && next.why !== 'next' ? nextText(game.words, next, game) : '',
+    why: next.index === race && next.round === round && !['next', 'again'].includes(next.why) ? nextText(game.words, next, game) : '',
     paint: colourOf(game, keys, purse, car), shop: Object.keys(progress.races).length > 0 && goods.some(({ owned }) => !owned), sale: goods.some(({ open, owned, price }) => open && !owned && price <= purse.coins),
   };
 }

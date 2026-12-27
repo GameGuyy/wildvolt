@@ -50,14 +50,19 @@ describe('rewards', { concurrency: 4 }, () => {
     assert.ok(await top() > usual);
   });
 
-  /** Drives a whole race without drawing it, in the first place, and waits for the card. */
-  const drive = async (page, place = 1) => {
+  /** Drives a whole race without drawing it, in the first place, and waits for the card. `change` is done to the `run` on the way. */
+  const drive = async (page, place = 1, change = '') => {
     await race(page);
     await toGo(page);
     await driver(page, 'careful');
     await skip(page, "race.phase === 'racing' && race.time > 3");
     // The place is what the test wants; everything else is as the race went.
-    await page.evaluate((mine) => { const { cars } = window.wvr.hooks.state.race; const far = Math.max(...cars.map(({ dist }) => dist)); cars[0].dist = mine === 1 ? far + 200 : cars[0].dist; }, place);
+    const lead = () => page.evaluate((mine) => { const { cars } = window.wvr.hooks.state.race; const far = Math.max(...cars.map(({ dist }) => dist)); cars[0].dist = mine === 1 ? far + 200 : cars[0].dist; }, place);
+    await lead();
+    // The rivals of the last races are faster than this driver.
+    await skip(page, "Math.max(...race.cars.map(({ dist }) => dist)) > race.laps * race.track.length * 0.8");
+    await lead();
+    await page.evaluate((code) => { new Function('run', code)(window.wvr.hooks.run); }, change);
     await skip(page, "race.phase === 'finished' || me.finishedAt");
     await driver(page, null);
     await page.waitForFunction(() => window.wvr.at === 'end', null, { timeout: 15000 });
@@ -190,6 +195,73 @@ describe('rewards', { concurrency: 4 }, () => {
     await page.touchscreen.tap(400, 180);
     await page.waitForFunction(() => !document.getElementById('menu').hidden, null, { timeout: 700 });
     assert.equal(await page.evaluate(() => window.wvr.hooks.progress.car), 2);
+  });
+
+  test('from an empty save: race, buy, race again, win a car, meet a goal, buy a flame, open the second round, and take all of it to another phone', async (t) => {
+    const page = await open(t, { name: 'whole' });
+    assert.deepEqual([await text(page, 'coinCount'), await text(page, 'carName')], ['0', 'Comet']);
+    const hurry = async (one = page) => { await one.tap('#cards', { position: { x: 5, y: 175 } }); await one.waitForTimeout(420); };
+    const home = async () => { await page.tap('#cards [data-press=home]'); await page.waitForFunction(() => !document.getElementById('menu').hidden, null, { timeout: 9000 }); };
+    const turnTo = async (key, wanted) => {
+      const now = () => page.evaluate((one) => window.wvr.hooks.run.rewards.menu[one], key);
+      for (let i = 0; i < 17 && await now() !== wanted; i++) await page.tap('#raceNext', { timeout: 5000 });
+      assert.equal(await now(), wanted, `${key} ${JSON.stringify(await page.evaluate(() => window.wvr.hooks.progress))}`);
+    };
+    // The first race: its goal is one perfect nitro. It pays, wins a paint and the second car.
+    await drive(page, 1, 'run.rewards.watch.perfects = 1;');
+    await hurry();
+    const first = await purse(page);
+    assert.equal(Object.values(first.goals)[0], 1, JSON.stringify(first));
+    assert.match(await text(page, 'goalSaid'), /One perfect nitro/);
+    await page.tap('#cards .main');
+    assert.equal((await purse(page)).steps.engine, 1);
+    await home();
+    assert.notEqual(await text(page, 'carName'), 'Comet');
+    // The second race is the next one without a touch on any arrow, and it opens with what was bought.
+    const second = await text(page, 'raceName');
+    await drive(page);
+    assert.equal(await page.evaluate(() => window.wvr.hooks.state.raceIndex), 1, second);
+    await hurry();
+    await home();
+    const earned = (await purse(page)).coins;
+    assert.ok(earned > first.coins - 250, String(earned));
+    // The first flame.
+    await page.evaluate(() => { const { purse } = window.wvr.hooks.progress; purse.coins = Math.max(purse.coins, 400); });
+    await page.tap('[data-press=shop]');
+    await page.waitForTimeout(400);
+    await page.tap('#pick-flame\\.1');
+    await page.tap('#pick-flame\\.1');
+    assert.equal((await purse(page)).flame, 1);
+    await page.tap('[data-press=done]');
+    // The races between are given; the last one is driven, and a star in it opens the second round.
+    await have(page, 'for (const key of window.wvr.hooks.keys.slice(2, -1)) progress.races[key] = { stars: 2, best: 90 };');
+    await turnTo('race', 7);
+    await drive(page);
+    await hurry();
+    await home();
+    await turnTo('round', 2);
+    assert.match(await text(page, 'raceNote'), /Second round/);
+    await page.waitForTimeout(500);
+    await drive(page);
+    await hurry();
+    assert.equal(await page.evaluate(() => window.wvr.hooks.state.round), 2);
+    await home();
+    const all = await purse(page);
+    assert.equal(Object.keys(all.again).length, 1);
+    // Another phone has the same after one line.
+    const lineOf = async (one) => { await one.tap('#openSettings'); await one.tap('.card button:has(:text-is("Move progress"))'); return one.inputValue('.line >> nth=0'); };
+    const line = await lineOf(page);
+    const other = await open(t, { name: 'whole' });
+    await lineOf(other);
+    await other.fill('.line >> nth=1', line);
+    await other.tap('.card button:has(:text-is("Use this line"))');
+    assert.match(await other.textContent('.card .note'), /moved/);
+    const there = await purse(other);
+    for (const key of ['coins', 'steps', 'flame', 'goals', 'goods']) assert.deepEqual(there[key], all[key], key);
+    // A line holds times to a thousandth of a second.
+    const [[key, { stars }]] = Object.entries(all.again);
+    assert.equal(there.again[key].stars, stars);
+    assert.equal(await text(other, 'coinCount'), String(all.coins));
   });
 
   /** The car in the garage as it is drawn. */

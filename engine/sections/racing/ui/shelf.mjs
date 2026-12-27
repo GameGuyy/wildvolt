@@ -72,7 +72,7 @@ export function shelfScreen(ctx, { kind, coins, items, now }, places) {
   const group = (what) => (some(what).length ? [col([tiny(words[what], { ink: 'dim' }), line(some(what))], { gap: 0 })] : []);
   const others = items.filter((item) => item.kind !== 'flame' && item.kind !== 'smoke');
   const done = button('done', words.done, has ? { skin: 'main' } : {});
-  const deal = button(`pick:${now.id}`, [say(words.buy, words.buy.length > 5 ? 'button' : 'main', { least: 0.5, grow: 1, align: 'end' }), coin(16), say(String(price), 'main', { grow: 1 })], { skin: 'main', off: !can, id: 'buy', pad: 4, gap: 4 });
+  const deal = button(`buy:${now.id}`, [say(words.buy, words.buy.length > 5 ? 'button' : 'main', { least: 0.5, grow: 1, align: 'end' }), coin(16), say(String(price), 'main', { grow: 1 })], { skin: 'main', off: !can, id: 'buy', pad: 4, gap: 4 });
   const card = () => ({ ...col([
     row([say(words[kind], 'item', { tag: 'h2', grow: 1 }), purseOf(ctx, coins)], { gap: 8 }),
     ...(kind === 'shop' ? [row([...group('flame'), ...group('smoke')], { gap: tall ? 8 : 18 })] : []),

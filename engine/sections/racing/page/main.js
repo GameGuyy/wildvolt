@@ -175,6 +175,8 @@ async function visit() {
 function toMenu() {
   run.driver = null;
   menu.car = progress.car;
+  // After a finish the large button leads on; after a race that was left, back to it.
+  if (rewards?.finished) { rewards.finished = false; menu.race = menu.suggest(); }
   show(menu.car);
   menu.show();
   sound.setMusic('menu');

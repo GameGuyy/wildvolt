@@ -85,6 +85,7 @@ export class Rewards {
   /** A race begins: from now on it is watched for what pays, the goal and the rival. Gives `extra` for the screen: see raceParts. */
   begin(race, index, round) {
     const { game } = this;
+    this.finished = false;
     this.watch = new Watch(race, game.races[index].goals[round - 1]);
     this.duel = new Duel(race, 1);
     this.rival = game.rivals[race.cars[1].who];
@@ -108,14 +109,13 @@ export class Rewards {
     const { words } = this.game;
     this.nameOver(racers.shown[1], camera, hud.about, ended);
     if (ended) return;
-    if (extra.goal) {
-      const now = goalNow(watch, words);
-      if (now.state !== extra.goal.state || now.count !== extra.goal.count) {
-        extra.goal = now;
-        hud.draw();
-        if (now.state !== 'lost') { sound.play(now.state ? 'star' : 'pick', 0.7); this.beat('goalTag'); }
-      }
-    }
+    // Words are made only when something has changed: this runs in every frame.
+    if (extra.goal) hud.set('goal', watch.ready ? 'ready' : watch.lost ? 'lost' : watch.of < 2 || watch.goal.kind === 'time' ? 0 : watch.at, (now) => {
+      extra.goal = goalNow(watch, words);
+      if (!now) return;
+      hud.draw();
+      if (now !== 'lost') { sound.play(now === 'ready' ? 'star' : 'pick', 0.7); this.beat('goalTag'); }
+    });
     if (extra.gap) hud.set('gap', gapText(duel.gap, race.cars[0].speed), (text) => { const el = $('gap'); if (el) el.textContent = el.words = text; });
     // A stronger word is up: this one waits.
     if (!passed || performance.now() < hud.said) return;
@@ -153,6 +153,7 @@ export class Rewards {
     const main = cars.find(({ who }) => game.rivals[who]?.main);
     noteDuel(purse, main ? place < main.place : null);
     const paid = earn(purse, game, keys[index], { place, drifts: watch.drifts, perfects: watch.perfects, met: watch.met, round });
+    this.finished = true;
     this.at = { car: progress.car, race: index, round, stars };
     this.pay = payFacts(game, keys, progress, { ...this.at, paid, had, rival });
     return this.pay;
@@ -220,8 +221,9 @@ export class Rewards {
     this.save();
     app.dark(true);
     await new Promise((done) => setTimeout(done, 200));
-    await app.toMenu();
-    $('menu').hidden = true;
+    const there = app.toMenu();
+    $('menu').hidden = true; // at once: nothing is pressed in the dark
+    await there;
     const end = (e) => {
       e?.stopPropagation();
       clearTimeout(over);
@@ -335,7 +337,7 @@ export class Rewards {
       menu.write(false);
       this.refit();
     };
-    app.cards.open((about) => shelfScreen(about, this.goods(), game.screens.menu.places), { name: 'menu', label: game.words[kind], back: done, press: { done, pick: (id) => this.pick(id) } });
+    app.cards.open((about) => shelfScreen(about, this.goods(), game.screens.menu.places), { name: 'menu', label: game.words[kind], back: done, press: { done, pick: (id) => this.pick(id), buy: (id) => { this.shelf.picked = id; this.pick(id); } } });
     this.wear();
   }
 
@@ -350,7 +352,7 @@ export class Rewards {
   /** The first touch shows a thing on the car. What is the player's is worn from then on, and taken off by another; what is not is bought by another. */
   pick(id) {
     const { game, keys, progress, purse, sound, menu, shelf } = this;
-    const again = this.goods().picked === id;
+    const again = shelf.picked === id;
     shelf.picked = id;
     const { has, can, kind, worn } = this.goods().now;
     const had = purse.coins;
