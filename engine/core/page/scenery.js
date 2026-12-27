@@ -52,7 +52,7 @@ function palm(near) {
   }
   return blown(shape, WINDY);
 }
-export const PALM = [() => palm(true), () => palm(false), 0.2, 110, 620];
+export const PALM = [() => palm(true), () => palm(false), 0.2, 75, 620];
 
 function pine(near) {
   const shape = new Shape();

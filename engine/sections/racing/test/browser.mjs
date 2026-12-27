@@ -853,8 +853,9 @@ describe('racing page', { concurrency: 4 }, () => {
   test('the finish builds up: the place, then star after star, and the buttons last', async (t) => {
     for (const base of Object.keys(STYLES)) {
       const page = await open(t, { name: 'finish', of: compile([...files, { name: 'style.wv', text: `style { base: ${base} }` }]).game });
-      await race(page);
+      // With a driver before the start, the race is the same each time, and this one is won.
       await driver(page, 'careful');
+      await race(page);
       await toGo(page);
       await skip(page, "race.phase === 'finished'");
       const starts = await (await page.waitForFunction(() => {
