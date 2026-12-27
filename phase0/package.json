@@ -1,0 +1,15 @@
+{
+  "name": "playkiln",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "asc board/board.ts --outFile dist/board.wasm --runtime minimal --noAssert -O3",
+    "test": "node --test test/*.test.mjs"
+  },
+  "devDependencies": {
+    "assemblyscript": "^0.28.21",
+    "esbuild": "^0.28.2",
+    "playwright-core": "^1.66.1"
+  }
+}
