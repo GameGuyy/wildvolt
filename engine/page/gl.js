@@ -213,6 +213,19 @@ export function useTexture(gl, place, texture, target = gl.TEXTURE_2D) {
   gl.bindTexture(target, texture);
 }
 
+/** Begins a path round a box with round corners. Older phones have no `roundRect`. */
+export function rounded(g, x, y, wide, high, r) {
+  const [right, low] = [x + wide, y + high];
+  r = Math.min(r, wide / 2, high / 2);
+  g.beginPath();
+  g.moveTo(x + r, y);
+  g.arcTo(right, y, right, low, r);
+  g.arcTo(right, low, x, low, r);
+  g.arcTo(x, low, x, y, r);
+  g.arcTo(x, y, right, y, r);
+  g.closePath();
+}
+
 // ---- The camera as a matrix, column by column ----
 
 /**

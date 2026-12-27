@@ -690,6 +690,11 @@ describe('racing page', { concurrency: 4 }, () => {
     });
   }
 
+  test('starts on a phone whose browser cannot draw round corners by itself', async (t) => {
+    const page = await open(t, { name: 'corners', init: () => { delete CanvasRenderingContext2D.prototype.roundRect; } });
+    await race(page);
+  });
+
   test('the file is small', async () => {
     const size = Buffer.byteLength(buildGame(game, { gameId: 'sample', version: 1 }));
     assert.ok(size < 400 * 1024, `${size} bytes`);

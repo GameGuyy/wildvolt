@@ -2,7 +2,7 @@
 // metres, with the ground at 0 and the middle of the car at z = 0.
 
 import { Shape, curve } from './shape.js';
-import { clamp, mix, soft } from './gl.js';
+import { clamp, mix, rounded, soft } from './gl.js';
 
 // What the car shader reads: [paint 1, second colour .5, glass .25 or own shade 0;
 // shade; what glows: a front .5, a back 1; shine]. Paint, glass and the car's
@@ -537,7 +537,7 @@ const [LENS, HOT, HOLE, WHITE] = ['#f00', '#f0f', '#0f0', '#00f'];
 /** Tools to draw on both halves of an end at once. */
 function halves(g) {
   const both = (draw) => { for (const s of [-1, 1]) { g.save(); g.scale(s, 1); draw(); g.restore(); } };
-  const outline = (x, y, w, h, r) => { g.beginPath(); g.roundRect(x - w, y - h, w * 2, h * 2, r); };
+  const outline = (x, y, w, h, r) => rounded(g, x - w, y - h, w * 2, h * 2, r);
   return {
     disc: (x, y, r, colour) => both(() => { g.fillStyle = colour; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); }),
     ring: (x, y, r, wide, colour) => both(() => { g.strokeStyle = colour; g.lineWidth = wide; g.beginPath(); g.arc(x, y, r, 0, 7); g.stroke(); }),

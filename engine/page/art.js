@@ -1,7 +1,7 @@
 // Every picture in the game, made on the phone. Smooth ones are drawn once by
 // the graphics chip; ones with words and windows are drawn on small canvases.
 
-import { makePicture, random, smoothing, startPrograms } from './gl.js';
+import { makePicture, random, rounded, smoothing, startPrograms } from './gl.js';
 
 const NOISE = `
 float hash(vec2 p) {
@@ -307,7 +307,7 @@ const PAINTERS = {
           g.beginPath(); g.moveTo(x + dx * (wide + 1.5), y + dy); g.lineTo(x + dx * hx, y + hy); g.stroke();
         };
         g.fillStyle = shirt; // shoulders and body, darker towards the seat
-        g.beginPath(); g.roundRect(x - wide, y + 9, wide * 2, 44, 8); g.fill();
+        rounded(g, x - wide, y + 9, wide * 2, 44, 8); g.fill();
         if (up) { arm(-1, 5, 11, -9); arm(1, 5, 12, -12); } else { arm(-1, 26, 4, 30); arm(1, 26, 4, 31); }
         if (up && flag) { g.fillStyle = accent; g.fillRect(x + 1, y - 19, 14, 8); }
         g.fillStyle = skin;
@@ -413,7 +413,7 @@ const PAINTERS = {
     for (let x = 0; x < 8; x++) g.fillRect(x * 32, up(0.4), 1.5, SIDE);
     g.fillStyle = accent; g.fillRect(0, up(0.37), SIDE, 9);
     g.fillStyle = '#26272c'; g.fillRect(0, up(0.62), SIDE, 24); // the lamps in their channel
-    g.fillStyle = '#fff3d6'; g.beginPath(); g.roundRect(20, up(0.62) + 6, 216, 12, 6); g.fill();
+    g.fillStyle = '#fff3d6'; rounded(g, 20, up(0.62) + 6, 216, 12, 6); g.fill();
     g.fillStyle = '#0005'; // panels overhead, and a rib at each end
     g.fillRect(0, up(0.8), SIDE, 3); g.fillRect(126, 0, 3, up(0.66));
     for (const x of [0, 244]) { g.fillRect(x, 0, 12, up(0.64)); g.fillRect(x, up(0.42), 12, SIDE); }
