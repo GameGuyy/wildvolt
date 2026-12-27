@@ -75,6 +75,29 @@ test('a movement played without a speed keeps the speed there is, through a jump
   }
 });
 
+test('a gait asked for by name from another gait goes at its own speed; only what ends in between hands the speed on', () => {
+  for (const [model, slow] of [[Runner, 'walk'], [Dog, 'trot']]) {
+    const { rig } = built.get(model); const mover = new Mover(rig); const steps = (n) => { for (let i = 0; i < n; i++) mover.step(1 / 60); };
+    mover.play('run', { speed: 9 }); steps(30); mover.play(slow); assert.equal(mover.speed, speedOf(rig, slow)); steps(30);
+    mover.play('run'); assert.equal(mover.speed, speedOf(rig, 'run'));
+    // Through a jump too: the run comes back as it was, another gait as it is by itself.
+    mover.play('run', { speed: 9 }); steps(30); mover.play('jump'); steps(10); assert.equal(mover.speed, 9); mover.play('run'); assert.equal(mover.speed, 9);
+    steps(30); mover.play('jump'); steps(10); mover.play(slow); assert.equal(mover.speed, speedOf(rig, slow));
+    mover.play('run', { speed: 7 }); assert.equal(mover.speed, 7, 'a speed that is given counts');
+  }
+});
+
+test('a slide of any length keeps under the height that is promised, right after a run', () => {
+  for (const model of [Runner, Dog]) {
+    const made = built.get(model); const { rig, mesh } = made; const mover = new Mover(rig); const said = slideHeight(made);
+    const { low } = movementsOf(rig).find((m) => m.name === 'slide');
+    for (const long of [0.25, 0.35, 0.5, 0.8, 1.4]) for (const fade of [undefined, 0.4]) for (let i = 0; i <= 6; i++) {
+      mover.play('run', { fade: 0, speed: 9 }); mover.step(1); mover.play('slide', { again: true, long, fade }); mover.step((low.from + (low.to - low.from) * (i / 6)) * long);
+      const top = topOf(mesh, mover); assert.ok(top < said + 0.01, `${model.name}, ${long} s, at ${i}: ${top.toFixed(3)} m, said is ${said.toFixed(3)} m`);
+    }
+  }
+});
+
 /** The height of a point over the ground. */
 const heightOf = (mover, name) => { const out = new Float32Array(12); assert.ok(mover.point(name, out), name); return out[10]; };
 

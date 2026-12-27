@@ -59,7 +59,7 @@ export class Mover {
     this.from = new Float64Array(kind.controls); // what a change of movement starts from
     this.top = new Float64Array(kind.controls); // the movement of the arms
     this.options = { speed: 0, aim: 0, steer: 0, phase: 0, travel: 0 };
-    this.name = 'idle'; this.time = 0; this.pace = 1; this.speed = 0; this.aim = 0; this.steer = 0; this.open = 0; this.age = 0;
+    this.name = 'idle'; this.gait = 'idle'; this.time = 0; this.pace = 1; this.speed = 0; this.aim = 0; this.steer = 0; this.open = 0; this.age = 0;
     this.fade = 0; this.fadeLong = 0;
     this.pacing = 0; // the speed that the steps have now; within a gait it follows `speed`
     this.was = ''; this.wasTime = 0; this.wasSpeed = 0; // the gait that goes on under a change to another, so that the feet keep walking
@@ -75,8 +75,9 @@ export class Mover {
   has(name) { return Object.hasOwn(this.kind.moves, name) && Boolean(usable(this.rig, this.kind.moves[name])); }
 
   /**
-   * Goes over to a movement in `fade` seconds. `speed` in metres a second; left out, the speed that there is goes on, also
-   * through a jump or a slide, and from standing it is the movement's own. Asking for the movement that is already going
+   * Goes over to a movement in `fade` seconds. `speed` in metres a second; left out, it is the movement's own, but one that
+   * ends, such as a jump or a slide, keeps the speed that there is, and the gait from before it goes on with that.
+   * Asking for the movement that is already going
    * changes only its speed, unless it is one that ends or `again` is set. The steps follow a change of speed of up to
    * 36 metres a second in a second at once and a larger one within a moment, so that no foot jumps; a game that must have
    * no sliding at all changes its own speed no faster than that.
@@ -91,7 +92,9 @@ export class Mover {
     if (move.arms) { this.armsName = name; this.armsTime = 0; return true; }
     const before = this.pacing;
     const going = this.speed || this.kind.moves[this.name].speed; // on the way already, if only at no speed at all
-    if (Number.isFinite(speed)) this.speed = speed; else if (move.speed) { if (!going) this.speed = speedOf(this.rig, name); } else if (!move.once) this.speed = 0;
+    if (Number.isFinite(speed)) this.speed = speed;
+    else if (move.once ? move.speed && !going : name !== this.gait) this.speed = speedOf(this.rig, name);
+    if (!move.once) this.gait = name;
     if (name === this.name && !move.once && !again) return true;
     const both = this.kind.moves[this.name].speed && move.speed;
     this.was = both && this.fade <= 0 ? this.name : ''; this.wasTime = this.time; this.wasSpeed = before; this.pacing = this.speed;
@@ -100,6 +103,8 @@ export class Mover {
     if (move.once) {
       this.time = clamp(number(from), 0, 1) * move.long;
       if (long > 0 && Number.isFinite(long) && this.time < move.long) this.pace = (move.long - this.time) / long;
+      // Who slides is down in time, however short the slide: `slideHeight` counts on it.
+      if (move.low) { this.fade = Math.min(this.fade, Math.max(0, move.low.from * move.long - this.time) / this.pace); this.fadeLong = this.fade; }
     }
     if (!both) { this.travel = 0; this.phase = move.start ?? 0; }
     return true;

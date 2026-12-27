@@ -69,7 +69,7 @@ export const withModels = (Base = Reader) => class extends Base {
       if (isMark(token, '{')) depth++;
       else if (isMark(token, '}') && --depth <= 0) return null;
       else if (depth === 1 && keyed && token.value === 'base') return tokens[i + 2];
-      else if (token.type === 'word' && !keyed && Object.hasOwn(this.language.fields, token.value)) return null; // the next block
+      else if (token.type === 'word' && !keyed && !isMark(tokens[i - 1], ':') && Object.hasOwn(this.language.fields, token.value)) return null; // the next block
     }
     return null;
   }
