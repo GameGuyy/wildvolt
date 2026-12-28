@@ -218,6 +218,49 @@ describe('rewards', { concurrency: 4 }, () => {
     assert.equal(await page.evaluate(() => window.wvr.hooks.progress.car), 2);
   });
 
+  /** Taps the middle of a button, and the same place again after `gap` ms, whatever is there by then. */
+  const twice = async (page, selector, gap = 90) => {
+    const { x, y, width, height } = await page.locator(selector).boundingBox();
+    const tap = () => page.touchscreen.tap(x + width / 2, y + height / 2);
+    await tap();
+    await page.waitForTimeout(gap);
+    await tap();
+  };
+  const shown = (page) => page.evaluate(() => ({ at: window.wvr.at, ...Object.fromEntries(['hud', 'menu', 'cards'].map((id) => [id, !document.getElementById(id).hidden])) }));
+
+  test('two quick taps on a way out of the finish show the car that was won, and then home', async (t) => {
+    for (const [name, second] of [['next', 'next'], ['home', 'home'], ['next', 'home']]) {
+      const page = await open(t, { name: `leave-${name}-${second}` });
+      await drive(page);
+      await page.tap('#cards');
+      await page.waitForTimeout(450);
+      if (name === second) await twice(page, `#cards [data-press=${name}]`);
+      else {
+        const boxes = await Promise.all([name, second].map((one) => page.locator(`#cards [data-press=${one}]`).boundingBox()));
+        for (const { x, y } of boxes) await page.touchscreen.tap(x + 20, y + 20);
+      }
+      await page.waitForTimeout(1200);
+      assert.deepEqual(await shown(page), { at: 'menu', hud: false, menu: false, cards: true }, `${name} ${second}`);
+      assert.ok(await text(page, 'prize'));
+      await page.waitForFunction(() => !document.getElementById('menu').hidden, null, { timeout: 5000 });
+      await page.waitForTimeout(600);
+      assert.deepEqual(await shown(page), { at: 'menu', hud: false, menu: true, cards: false }, `${name} ${second}`);
+    }
+  });
+
+  test('a player who leaves by Pause right behind the line sees the car that was won too', async (t) => {
+    const page = await open(t, { name: 'leave-pause' });
+    await race(page);
+    await toGo(page);
+    await driver(page, 'careful');
+    await skip(page, "race.phase === 'finished'");
+    await page.tap('#pause');
+    await page.tap('#cards [data-press=home]');
+    await page.waitForFunction(() => document.getElementById('prize')?.textContent, null, { timeout: 3000 });
+    await page.waitForFunction(() => !document.getElementById('menu').hidden, null, { timeout: 5000 });
+    assert.equal(await text(page, 'carName'), 'Drumlin');
+  });
+
   test('an author who leaves the rival out of the race screen has no name over the car either', async (t) => {
     for (const [name, off] of [['on', false], ['off', true]]) {
       const page = await open(t, { name: `tag-${name}`, of: styled('street', off ? 'screen playing { rival: off }' : '') });

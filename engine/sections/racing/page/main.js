@@ -40,8 +40,11 @@ function tune() {
 camera.feel = screens.now.feel;
 input.sharp = screens.now.sharp;
 
-const rewards = game.rewards ? new Rewards({ game, progress, sound, stage, buzz: page.buzz, save: () => life.save(),
+const rewards = game.rewards ? new Rewards({ game, progress, sound, stage, buzz: page.buzz, save: () => life.save(), home: () => life.toMenu(),
   refit: () => Object.assign(racers.shown[0], rewards.look(state.at === 'menu' ? menu.car : progress.car), { flash: progress.settings.calm ? 0.2 : 0.7 }) }) : null;
+
+/** Every way out of a race. A car that was won in it is shown first, and then home. */
+const leave = (go) => { if (rewards?.prizes.length) rewards.reveal(); else go(); };
 
 const app = {
   ...page, sound, rewards,
@@ -72,12 +75,12 @@ const app = {
   },
   jolt() { camera.showShake(); },
   showRace() { clearTimeout(app.waiting); app.waiting = setTimeout(() => visit(), 260); },
-  startRace, again: () => startRace(state.raceIndex, progress.car, state.round),
-  toMenu: () => life.toMenu(), dark: (on) => life.dark(on), resume: () => life.resume(), testPhone: () => life.testPhone(),
-  nextRace() {
+  startRace, again: () => leave(() => startRace(state.raceIndex, progress.car, state.round)),
+  toMenu: () => leave(() => life.toMenu()), dark: (on) => life.dark(on), resume: () => life.resume(), testPhone: () => life.testPhone(),
+  nextRace: () => leave(() => {
     const { index, round } = rewards?.next() ?? { index: (state.raceIndex + 1) % game.races.length };
     startRace(index, progress.car, round);
-  },
+  }),
 };
 const menu = new Menu(app);
 if (rewards) rewards.menu = menu;
@@ -249,6 +252,7 @@ function whenFinished(place, seconds) {
   const has = allStars(progress, game);
   const pay = rewards?.finish(state.race, state.raceIndex, state.round, stars);
   const unlocked = game.cars.filter((car) => car.stars > had && car.stars <= has);
+  rewards?.prizes.push(...unlocked.map((car) => game.cars.indexOf(car)));
   app.save();
   const which = state.race;
   const wait = setInterval(() => {

@@ -48,13 +48,14 @@ function countTo(id, from, to, ms, { digits = 0, each = () => {} } = {}) {
 }
 
 export class Rewards {
-  /** `parts`: game, progress, sound, stage, buzz, save, and `menu`, set later. */
+  /** `parts`: game, progress, sound, stage, buzz, save, home, and `menu`, set later. */
   constructor(parts) {
     Object.assign(this, parts);
     this.keys = this.game.races.map(({ name }) => keyOf(name));
     this.felt = null; // what the last upgrade changed, while the garage says it
     this.fresh = ''; // the same in one line, for the start of the next race
     this.revving = 0;
+    this.prizes = []; // places of the cars that were won and not shown yet
     this.shelf = null; // the open card of paints or of the shop: { kind, picked }
     this.tried = null; // what the car wears only to be seen, as fields of the purse
     this.press = { step: (line) => this.step(line), paints: () => this.lay('paint'), shop: () => this.lay('shop') };
@@ -212,23 +213,17 @@ export class Rewards {
 
   // ---- A car is won ----
 
-  /** What the buttons of the finish do. When cars were won there, every way out shows them first. */
-  leaving(press, won) {
-    this.prizes = won.map((car) => this.game.cars.indexOf(car));
-    const { step, ...ways } = { ...press, ...this.press };
-    return { step, ...Object.fromEntries(Object.entries(ways).map(([name, go]) => [name, () => (this.prizes.length ? this.reveal() : go())])) };
-  }
-
   /** The first car of `prizes` stands alone in the dark, and a light passes over it. A touch ends it. The player then sits in it. */
   async reveal() {
     const { menu, progress, game, sound } = this;
     const { app } = menu;
     const { name } = game.cars[progress.car = this.prizes.shift()];
     this.save();
+    app.cards.close(); // at once: a second touch finds nothing to press
     app.dark(true);
     await new Promise((done) => setTimeout(done, 200));
-    const there = app.toMenu();
-    $('menu').hidden = true; // at once: nothing is pressed in the dark
+    const there = this.home();
+    $('menu').hidden = true; // nothing is pressed in the dark
     await there;
     const end = (e) => {
       e?.stopPropagation();
@@ -331,7 +326,8 @@ export class Rewards {
     const { menu, game, sound } = this;
     const { app } = menu;
     sound.play('click');
-    if (app.cards.isOpen) app.toMenu();
+    if (this.prizes.length) { this.reveal(); return; }
+    if (app.cards.isOpen) this.home();
     this.quiet();
     this.shelf = { kind };
     $('menu').hidden = true;
