@@ -1,6 +1,6 @@
 # Handover
 
-Where the work on Wildvolt stands on 28 December 2026, 21:55, for whoever goes on with it: a person or an AI. Read this first, then `MEMORY.md` and `TODO.md` in the same folder (on the owner's Mac only, never in git).
+Where the work on Wildvolt stands on 28 December 2026, 22:35, for whoever goes on with it: a person or an AI. Read this first, then `MEMORY.md` and `TODO.md` in the same folder (on the owner's Mac only, never in git).
 
 ## What is being made
 
@@ -22,19 +22,17 @@ To read the lab: `git show any-race-lab:kernel/DESIGN.md`, or `git worktree add 
 
 ## Where it stands
 
-1. **Wave 0**, clean seams and stronger checks in the old racing section with no change of behaviour: the three builders are done, the joining runs. Then critics, then repair. After that the old section gets nothing new.
-2. **The open design** is chosen: a tiny safe language in which the agent writes racers, mechanics, places and goals. 33 of 60 wishes that its designer never saw were whole, 25 part, 2 no. The first attack found 0 fatal and 54 serious problems; the repair answered all 54, and a second attack is checking that. Text: `kernel/DESIGN.md` in the lab. It replaces `engine/sections/racing/ARCHITECTURE.md`, which is out of date.
-3. **Six parts that the design needs**, in `parts/` in the lab, none joined to a game yet: sound and cues, controls and display, and robot players are built, attacked and repaired. Bodies are in repair, the polish meter is under attack, places are being built.
+1. **Wave 0**, clean seams and stronger checks in the old racing section with no change of behaviour: joined in the checkout, not committed. The agent that joined it reports 544 of 544 for `npm test` and 103 of 106 for `npm run test:browser`. One critic found 3 serious problems, the other is at work, the repair comes after. Then the old section gets nothing new.
+2. **The open design** is decided and attacked three times: `engine/ARCHITECTURE.md`. A tiny safe language in which the agent writes racers, mechanics, places and goals. Fatal problems 0, 0, 0; serious 54, 18, 18. All were answered, 3 of them with "cannot be fixed", which the text says at its end. **The third repair has not been attacked.** It replaces `engine/sections/racing/ARCHITECTURE.md` for all new work. Paths in it such as `attack/repair-3/w` and `parts/` are in the lab.
+3. **Six parts that the design needs**, in `parts/` in the lab, none joined to a game yet: sound and cues, controls and display, robot players and bodies are built, attacked and repaired. Places and the polish meter are in repair.
+4. **The new engine has begun**, in `new/` in the lab: a page that tests the owner's phone, the reader and the world. `new/PROGRESS-*.md` say how far each is.
 
 ## Next, in this order
 
-1. Finish the three points above. Commit wave 0 on `any-race` once `npm test` and `npm run test:browser` pass and the old race fingerprints are the same.
-2. Put the repaired design in the repository in place of `ARCHITECTURE.md`.
-3. One thin game, from a wish to a file on the owner's phone, before anything is widened.
-4. Widen: bodies, places, sound, controls, robots, the guide. Critics after every step.
-5. Games from wishes nobody has seen, then the owner plays, then a review of everything.
-
-The design's own order of work has the proof for each step.
+1. Finish the points above. Commit wave 0 on `any-race` once both test commands pass and the old race fingerprints are the same.
+2. The owner opens `new/phone/phone-test.html` on the phone he chooses. Its numbers set the limits in the design (step 0b).
+3. One thin game, from a wish to a file on that phone (step 2).
+4. Then steps 3 to 9 of the design, each with its proof. Critics after every step.
 
 ## Warnings
 
@@ -45,7 +43,7 @@ The design's own order of work has the proof for each step.
 - Bodies need 25 KB of page code, not the 14 KB asked for. A finished page is expected near 343,000 bytes of 400,000 (calculated).
 - Nobody has listened to the sounds yet.
 - **The robot players are not a gate to trust alone.** On five new games they judged 7 of 10 right at first (measured). They have no verdict on the engine's cars yet, and they cannot say whether a game is fun.
-- **The repository is on a USB drive that dropped out for some minutes on 28 December, about 21:20 to 21:50.** After such a stop run `git fsck` and compare the checkout with `any-race-wip`. `save/checkpoint.sh` also keeps a whole copy of the repository on the internal disk, in the temp folder under `backup/`.
+- **The repository is on a USB drive that dropped out twice on 28 December, 21:25:51 to 21:33:37 and at 21:47:10 for 3 seconds, both times without a clean unmount.** The cause is not known: cable, port, hub or power. After such a stop run `git fsck` and compare the checkout with `any-race-wip`. `save/checkpoint.sh` also keeps a whole copy of the repository on the internal disk, in the temp folder under `backup/`.
 
 ## How the owner wants it done
 
@@ -60,9 +58,8 @@ The design's own order of work has the proof for each step.
 | Run | What |
 |---|---|
 | `wf_606fd168-751` | Wave 0 |
-| `wf_39e70f5f-3d3` | Attack and repair of the design |
 | `wf_17a09fc5-949` | Bodies, places, polish meter |
-| `wf_d7c7d0a5-dfb` | Sound, controls, robot players |
+| the newest `new-engine-step-1-*.js` in `workflows/` | Phone test, reader, world |
 
 - New session: read `STATUS.txt` and `workflows/*-results.json` in the lab. The scripts beside them hold every step's task: start the ones marked OPEN again.
 - `save/checkpoint.sh` in the lab saves both automatic branches. It never touches the checkout and never pushes.
