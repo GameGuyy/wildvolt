@@ -4,6 +4,7 @@
 
 import { clamp, ease, light, normalise } from '../../../core/page/gl.js';
 import { keyOf } from '../../../core/page/store.js';
+import { TOUCH } from '../../../core/ui/layout.mjs';
 import { written } from '../../../core/ui/texts.mjs';
 import { Duel, gainOf, nextStep, secondOpen } from '../rules/next.mjs';
 import { buy, earn, noteDuel, paintsOf } from '../rules/purse.mjs';
@@ -28,6 +29,7 @@ const TOLD = 3600; // ms that the garage says what was bought
 const NEAR = 70; // metres within which the rival's name is seen over the car
 const SHOWN = 2900; // ms that a won car is shown
 const BLACK = [0, 0, 0];
+const HUSH = 400; // ms in which the place of the last touch does not press again
 const AGAIN = 4; // seconds in which only one of the two is said to have passed the other
 
 const counts = new Map();
@@ -59,6 +61,18 @@ export class Rewards {
     this.shelf = null; // the open card of paints or of the shop: { kind, picked }
     this.tried = null; // what the car wears only to be seen, as fields of the purse
     this.press = { step: (line) => this.step(line), paints: () => this.lay('paint'), shop: () => this.lay('shop') };
+    this.touch = null; // the last click that counted
+    this.deaf = 0; // until when its place does not press
+    addEventListener('click', (e) => {
+      if (performance.now() < this.deaf && Math.hypot(e.clientX - this.touch.clientX, e.clientY - this.touch.clientY) < TOUCH * 0.7) e.stopImmediatePropagation();
+      else this.touch = e;
+    }, true);
+  }
+
+  /** Something was bought, or another thing lies under the finger now: the second half of a double tap does not press it. */
+  hush(touch = this.touch) {
+    this.touch = touch;
+    this.deaf = touch ? performance.now() + HUSH : 0;
   }
 
   get purse() { return this.progress.purse; }
@@ -173,11 +187,10 @@ export class Rewards {
     const cards = $('cards');
     let coins = pay.coins;
     const waiting = rows.map(([, n], i) => { const had = coins; coins += n; return setTimeout(() => this.fly(i, had, had + n), (from + i * each) * 1000); });
-    const hush = (e) => e.stopPropagation();
     const end = (e) => {
       if (pay.still) return;
       // What this touch brings under the finger is not pressed by it.
-      if (e && !e.target.closest('[data-press]')) { cards.addEventListener('click', hush, true); setTimeout(() => cards.removeEventListener('click', hush, true), 400); }
+      if (e && !e.target.closest('[data-press]')) this.hush(e);
       waiting.forEach(clearTimeout);
       cards.removeEventListener('pointerdown', end, true);
       pay.still = true;
@@ -228,6 +241,7 @@ export class Rewards {
     await there;
     const end = (e) => {
       e?.stopPropagation();
+      this.hush();
       clearTimeout(over);
       removeEventListener('click', end, true);
       this.prize = this.stage.lit = null;
@@ -303,6 +317,7 @@ export class Rewards {
       return;
     }
     this.save();
+    this.hush();
     const rows = gain.now.map((one, i) => gainText(words, one, gain.then[i]));
     this.fresh = `${name}: ${rows[0].faster}`;
     if (menu.app.cards.isOpen) {
@@ -329,11 +344,13 @@ export class Rewards {
     sound.play('click');
     if (this.prizes.length) { this.reveal(); return; }
     if (app.cards.isOpen) this.home();
+    this.hush();
     this.quiet();
     this.shelf = { kind };
     $('menu').hidden = true;
     const done = () => {
       sound.play('back');
+      this.hush();
       this.shelf = this.tried = null;
       app.cards.close();
       $('menu').hidden = false;
@@ -356,6 +373,7 @@ export class Rewards {
   /** The first touch shows a thing on the car. What is the player's is worn from then on, and taken off by another; what is not is bought by another. */
   pick(id) {
     const { game, keys, progress, purse, sound, menu, shelf } = this;
+    this.hush();
     const again = shelf.picked === id;
     shelf.picked = id;
     const { has, can, kind, worn } = this.goods().now;

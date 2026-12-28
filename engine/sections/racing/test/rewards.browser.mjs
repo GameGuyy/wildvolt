@@ -226,6 +226,7 @@ describe('rewards', { concurrency: 4 }, () => {
     await page.waitForTimeout(gap);
     await tap();
   };
+  const bought = async (page) => { const { engine, tyres, nitro } = (await purse(page)).steps; return engine + tyres + nitro; };
   const shown = (page) => page.evaluate(() => ({ at: window.wvr.at, ...Object.fromEntries(['hud', 'menu', 'cards'].map((id) => [id, !document.getElementById(id).hidden])) }));
 
   test('two quick taps on a way out of the finish show the car that was won, and then home', async (t) => {
@@ -259,6 +260,45 @@ describe('rewards', { concurrency: 4 }, () => {
     await page.waitForFunction(() => document.getElementById('prize')?.textContent, null, { timeout: 3000 });
     await page.waitForFunction(() => !document.getElementById('menu').hidden, null, { timeout: 5000 });
     assert.equal(await text(page, 'carName'), 'Drumlin');
+  });
+
+  test('two quick taps buy one thing, at the finish, at home and in the shop, and leave its card open', async (t) => {
+    const page = await open(t, { name: 'twice' });
+    await drive(page);
+    await have(page, 'progress.purse.coins = 5000;');
+    await page.tap('#cards');
+    await page.waitForTimeout(450);
+    await twice(page, '#cards .main');
+    assert.equal(await bought(page), 1, 'finish');
+    await page.waitForTimeout(450);
+    await page.tap('#cards .main');
+    assert.equal(await bought(page), 2, 'a second purchase after a moment');
+
+    const other = await open(t, { name: 'twice-home', start: false });
+    await have(other, 'progress.purse.coins = 5000;');
+    await other.tap('#start');
+    await at(other, 'menu');
+    await other.waitForTimeout(500);
+    await twice(other, '#step-engine');
+    assert.equal(await bought(other), 1, 'home');
+    await other.tap('#step-tyres');
+    assert.equal(await bought(other), 2, 'another button answers at once');
+    await have(other, "for (const key of window.wvr.hooks.keys) progress.races[key] = { stars: 1, best: 90 };");
+    await other.waitForTimeout(450);
+    await other.tap('#raceNext');
+    await other.tap('#shop');
+    await other.waitForTimeout(500);
+    const { coins } = await purse(other);
+    await twice(other, '[id="pick-flame.3"]');
+    assert.deepEqual([(await purse(other)).coins, await other.evaluate(() => window.wvr.hooks.run.rewards.shelf.picked)], [coins, 'flame.3'], 'a double tap on a thing only shows it');
+    await other.waitForTimeout(450);
+    await twice(other, '#buy');
+    assert.equal((await purse(other)).goods, 4, 'shop: the third flame');
+    assert.equal((await shown(other)).cards, true, 'Done, that takes the place of Buy, is not pressed');
+    await other.waitForTimeout(450);
+    await twice(other, '#cards [data-press=done]');
+    await other.waitForTimeout(500);
+    assert.deepEqual(await shown(other), { at: 'menu', hud: false, menu: true, cards: false });
   });
 
   test('the name over the rival stays in the race, and is that of the rival there', async (t) => {
@@ -347,6 +387,7 @@ describe('rewards', { concurrency: 4 }, () => {
     await page.tap('[data-press=shop]');
     await page.waitForTimeout(400);
     await page.tap('#pick-flame\\.1');
+    await page.waitForTimeout(420);
     await page.tap('#pick-flame\\.1');
     assert.equal((await purse(page)).flame, 1);
     await page.tap('[data-press=done]');
@@ -398,6 +439,7 @@ describe('rewards', { concurrency: 4 }, () => {
     await page.tap('[id="pick-smoke.2"]');
     assert.deepEqual(await seen(page).then(({ flame: f, smokes }) => [f, smokes]), [false, true]);
     await page.tap('[id="pick-flame.2"]');
+    await page.waitForTimeout(420);
     await page.tap('[id="pick-flame.2"]');
     const { coins, goods, flame: worn } = await purse(page);
     assert.deepEqual([goods, worn], [2, 2]);
@@ -407,6 +449,7 @@ describe('rewards', { concurrency: 4 }, () => {
     const dear = await page.evaluate(() => [...document.querySelectorAll('[id^="pick-"]')].at(-1).id);
     await have(page, 'progress.purse.coins = 10;');
     await page.tap(`[id="${dear}"]`);
+    await page.waitForTimeout(420);
     await page.tap(`[id="${dear}"]`);
     assert.match(await text(page, 'pickNote'), /^\d+ to go$/);
     assert.equal((await purse(page)).coins, 10);

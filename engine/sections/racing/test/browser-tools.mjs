@@ -57,6 +57,7 @@ export const me = (page, key) => page.evaluate((k) => window.wvr.hooks.state.rac
 
 export async function race(page, index = 0) {
   for (let i = 0; i < index; i++) await page.tap('#raceNext');
+  if (await page.evaluate(() => Boolean(window.wvr.hooks.run.rewards))) await page.waitForTimeout(420); // the place of the last touch rests that long: Start can lie where Race is now
   await page.tap('#go');
   await at(page, 'race');
 }
