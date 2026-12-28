@@ -29,7 +29,7 @@ const TOLD = 3600; // ms that the garage says what was bought
 const NEAR = 70; // metres within which the rival's name is seen over the car
 const SHOWN = 2900; // ms that a won car is shown
 const BLACK = [0, 0, 0];
-const HUSH = 400; // ms in which the place of the last touch does not press again
+const HUSH = 400; // ms in which the last touch does not press again
 const AGAIN = 4; // seconds in which only one of the two is said to have passed the other
 
 const counts = new Map();
@@ -62,16 +62,19 @@ export class Rewards {
     this.tried = null; // what the car wears only to be seen, as fields of the purse
     this.press = { step: (line) => this.step(line), paints: () => this.lay('paint'), shop: () => this.lay('shop') };
     this.touch = null; // the last click that counted
-    this.deaf = 0; // until when its place does not press
+    this.deaf = 0; // until when it does not press again
+    this.only = ''; // what does not press then; without it, whatever lies in that place
     addEventListener('click', (e) => {
-      if (performance.now() < this.deaf && Math.hypot(e.clientX - this.touch.clientX, e.clientY - this.touch.clientY) < TOUCH * 0.7) e.stopImmediatePropagation();
-      else this.touch = e;
+      const { touch, only } = this;
+      const same = only ? e.target.closest('[data-press]')?.dataset.press === only : Math.hypot(e.clientX - touch?.clientX, e.clientY - touch?.clientY) < TOUCH * 0.7;
+      // Tapping on and on does not press either.
+      if (same && performance.now() < this.deaf) { e.stopImmediatePropagation(); this.hush(touch, only); } else this.touch = e;
     }, true);
   }
 
   /** Something was bought, or another thing lies under the finger now: the second half of a double tap does not press it. */
-  hush(touch = this.touch) {
-    this.touch = touch;
+  hush(touch = this.touch, only = '') {
+    Object.assign(this, { touch, only });
     this.deaf = touch ? performance.now() + HUSH : 0;
   }
 
@@ -380,7 +383,7 @@ export class Rewards {
   /** The first touch shows a thing on the car. What is the player's is worn from then on, and taken off by another; what is not is bought by another. */
   pick(id) {
     const { game, keys, progress, purse, sound, menu, shelf } = this;
-    this.hush();
+    this.hush(this.touch, `pick:${id}`);
     const again = shelf.picked === id;
     shelf.picked = id;
     const { has, can, kind, worn } = this.goods().now;
@@ -395,6 +398,7 @@ export class Rewards {
       this.buzz([20, 30, 40]);
     }
     const bought = purse.coins < had;
+    if (bought) this.hush();
     sound.play(bought ? 'buy' : again && !has ? 'down' : kind === 'flame' ? 'nitro' : 'pick', kind === 'flame' ? 0.5 : 1);
     menu.app.cards.again();
     if (bought) countTo('coinCount', had, purse.coins, progress.settings.calm ? 0 : 500);
