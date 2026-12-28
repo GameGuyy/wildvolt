@@ -6,7 +6,7 @@ import { drive } from '../rules/drivers.mjs';
 import { compile } from '../rules/lang.mjs';
 import { COINS, GOALS, PAINTS, castOf, rewardsFor, walk } from '../rules/plan.mjs';
 import { LINES, NO_STEPS, payFor, priceOf, rivalSpeed, topOf } from '../rules/rewards.mjs';
-import { createRace, stepRace } from '../rules/sim.mjs';
+import { KMH, createRace, dialsOf, stepRace } from '../rules/sim.mjs';
 import { Watch, goalSays } from '../rules/watch.mjs';
 import { SIZES } from './sizes.mjs';
 import { files, game } from './sample.mjs';
@@ -61,15 +61,29 @@ test('first places in a row make the rivals faster, and never those of a race th
   const race = { pace: [300, 310], share: [1, 1.03] };
   for (const round of [1, 2]) {
     const share = [0, 1, 2, 3, 4, 9].map((wins) => rivalSpeed(race, 300, round, 0, wins) / rivalSpeed(race, 300, round));
-    share.forEach((value, wins) => assert.ok(Math.abs(value - (1 + 0.01 * Math.min(3, wins))) < 0.0001, `${share}`));
+    share.forEach((value, wins) => assert.ok(Math.abs(value - (1 + [0, 0, 0.035, 0.07][Math.min(3, wins)])) < 0.0001, `${share}`));
     assert.equal(rivalSpeed(race, 300, round, 1, 3), rivalSpeed(race, 300, round, 1), 'who missed a star here gets the help in full');
   }
   const top = (one, wins) => createRace(one, 4, { steps: NO_STEPS, wins }).cars[1].top;
-  assert.ok(Math.abs(top(game, 3) / top(game, 0) - 1.03) < 0.001);
+  assert.ok(Math.abs(top(game, 3) / top(game, 0) - 1.07) < 0.001);
+  assert.equal(top(game, 1), top(game, 0), 'one first place alone changes nothing');
   const { game: strict } = compile(changed('rewards { on: yes', 'rewards { help: no, on: yes'));
   assert.equal(top(strict, 3), top(strict, 0), 'help: no');
   assert.deepEqual(walk(game, 'first').slice(0, 5).map(({ wins }) => wins), [0, 1, 2, 3, 3]);
   assert.ok(walk(game, 'second').every(({ wins }) => wins === 0));
+});
+
+test('after any row of first places no rival is quicker by itself than the last car with every step and its best nitro', () => {
+  const steps = { engine: 3, tyres: 3, nitro: 3 };
+  const car = game.cars.reduce((best, one) => (one.speed > best.speed ? one : best));
+  const dial = Object.fromEntries(dialsOf(car, steps).map(({ of, value }) => [of, value]));
+  // A rival far behind hurries by up to 6.5 percent.
+  for (const round of [1, 2]) {
+    game.races.forEach((_, index) => {
+      const quickest = Math.max(...createRace(game, index, { car: car.name, steps, round, wins: 9 }).cars.slice(1).map(({ top }) => top * KMH * 1.065));
+      assert.ok(quickest < 0.9 * (dial.top + dial.burst), `${index} ${round}: ${quickest}`);
+    });
+  }
 });
 
 test('the speed of the rivals rises in a wave, with an easier race after a hard one', () => {

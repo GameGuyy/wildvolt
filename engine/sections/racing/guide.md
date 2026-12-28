@@ -199,7 +199,7 @@ race "First Light" { track: "Ring", level: 0.2, goal: perfect_nitro, paint: gold
 - Coins buy steps of engine, tyres and nitro: three each, for 250, 600 and 1200. They belong to the player and work in every car. Cars still open by stars.
 - Each race has a goal. It counts only with a star, so in the first three. The first time it pays 100 and wins a new paint.
 - A star in the last race opens a second round: the same races, faster rivals, harder goals, pay times 1.5.
-- `help`: each finish of a race without a star makes its rivals a little slower, until there is one; first places in a row make the next rivals a little faster. The player is not told. `help: no` turns off both.
+- `help`: each finish of a race without a star makes its rivals a little slower, until there is one; from two first places in a row on the next rivals are faster, until the player does not win. The player is not told. `help: no` turns off both.
 - A shop sells what never changes a race: 3 nitro flames, 3 tyre smokes, the paint of a missed goal after round one, and the main rival's colours after 3 wins against that rival. `flames` and `smokes` name up to 3 colours each: `flames: #4dff88 #ff4fd8`. `shop: no` closes it.
 - `coins`: few, normal, many. Pay and prices move together, so the game keeps its pace. There are no numbers to set: with other ones all is bought after one race, or nothing ever.
 - `on: no`, or no block: no coins, upgrades, goals or second round, only stars.

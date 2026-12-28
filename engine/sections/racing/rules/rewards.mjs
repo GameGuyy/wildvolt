@@ -22,9 +22,12 @@ const LEAST = [0.95, 0.98];
 /** What the rivals of a race lose after none, one, two and three finishes there without a star. */
 const MERCY = [0, 0.035, 0.07, 0.105];
 export const MOST_MISSES = MERCY.length - 1;
-/** What they gain for each first place in a row before, so that a winner has a race, and how many of those count. */
-const CHASED = 0.01;
-export const MOST_WINS = 3;
+/**
+ * What they gain after none, one, two and three first places in a row, so that a winner has a race. One alone changes
+ * nothing: somebody who wins now and then would lose the next race by it.
+ */
+const CHASED = [0, 0, 0.035, 0.07];
+export const MOST_WINS = CHASED.length - 1;
 
 /**
  * How fast the rivals of a race are, as on the dial. Each race has a speed of its own (`pace`, one for each round), so
@@ -35,7 +38,7 @@ export const MOST_WINS = 3;
 export function rivalSpeed(race, brought, round = 1, misses = 0, wins = 0) {
   const share = race.share[round - 1];
   const speed = clamp(race.pace[round - 1], brought * Math.min(share, LEAST[round - 1]), brought * share);
-  return speed * (misses ? 1 - MERCY[Math.min(MOST_MISSES, misses)] : 1 + CHASED * Math.min(MOST_WINS, wins));
+  return speed * (misses ? 1 - MERCY[Math.min(MOST_MISSES, misses)] : 1 + CHASED[Math.min(MOST_WINS, wins)]);
 }
 
 /** The price of the next step of a line, or 0 when it has them all. */
