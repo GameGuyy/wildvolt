@@ -3,9 +3,9 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import section from '../../../dist/racing.section.mjs';
 import { placeScreen } from '../../../core/kit/screens.mjs';
-import { walk } from '../../../core/ui/layout.mjs';
+import { TOGETHER, walk } from '../../../core/ui/layout.mjs';
 import { onlyUsed } from '../../../core/fill.mjs';
-import { buildersOf } from '../kit/screens.mjs';
+import { buildersOf, wordScreens } from '../kit/screens.mjs';
 import { keyOf } from '../../../core/page/store.js';
 import { emptyProgress, noteRace } from '../page/save.js';
 import { compile } from '../rules/lang.mjs';
@@ -67,6 +67,24 @@ test('a step that is too dear says how much is missing, one that can be bought s
   }
 });
 
+test('an upgrade says from where to where it goes, and never the name of a step that is not owned', () => {
+  for (const base of Object.keys(STYLES)) for (const size of SIZES) {
+    const game = made(base);
+    const says = (line, steps, coins) => {
+      const tile = boxes(home(game, factsOf(game, player(game, ({ purse }) => { purse.coins = coins; purse.steps = steps; })), size)).find(({ press }) => press === `step:${line}`);
+      return [...walk(tile)].map(([{ text }]) => text).filter(Boolean).join('|').replaceAll(TOGETHER, ' ');
+    };
+    const steps = { engine: 0, tyres: 1, nitro: 3 };
+    assert.match(says('engine', steps, 0), /^Engine\|/, `${base} ${size}`);
+    assert.match(says('tyres', steps, 0), /^Tyres( |\|)1 > 2\|/);
+    assert.match(says('nitro', steps, 0), /^Nitro 3\|.*Owned/);
+    // With nothing in the purse the price is said once.
+    assert.doesNotMatch(says('engine', steps, 0), /to go/);
+    assert.match(says('engine', steps, 0), /250/);
+    assert.match(says('engine', steps, 1), /249 to go/);
+  }
+});
+
 test('home tells why the next race is worth it, and what the rival says changes from race to race', () => {
   const game = made('street');
   const says = (progress, more) => boxes(home(game, factsOf(game, progress, more))).map(({ text }) => text).filter(Boolean).join(' | ');
@@ -109,6 +127,17 @@ test('every new part of home can be moved, made larger or left out', () => {
       assert.equal(boxes(moved).filter(({ text }) => sign.test(String(text ?? ''))).length, boxes(show('')).filter(({ text }) => sign.test(String(text ?? ''))).length, `${base} ${name} is there once`);
       const px = (line) => Math.max(...boxes(show(line)).filter(({ text }) => sign.test(String(text ?? ''))).map((node) => node.px));
       assert.ok(px('S') < px('L'), `${base} ${name}: ${px('S')} and ${px('L')}`);
+    }
+  }
+});
+
+test('on home, finish, paint and shop every text can be read on a small phone: 14 px at 800 x 360 and 360 x 800, 13 px at 667 x 320', () => {
+  for (const base of Object.keys(STYLES)) {
+    const game = made(base);
+    const all = [...[false, true].flatMap((longest) => Object.entries(buildersOf(game, longest))), ...wordScreens(game)].filter(([name]) => name === 'menu' || name === 'finish');
+    for (const [size, least] of [[SIZES[0], 14], [SIZES[2], 14], [SIZES[1], 13]]) {
+      const small = all.flatMap(([name, build]) => boxes(placeScreen(game, name, build, size)).filter(({ text, px }) => text !== undefined && px < least).map(({ text, px }) => `${name}: ${text} ${px}`));
+      assert.deepEqual([...new Set(small)], [], `${base} ${size}`);
     }
   }
 });

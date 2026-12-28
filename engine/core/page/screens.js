@@ -187,9 +187,9 @@ export class Screens {
   write(into) {
     const one = this.shown.get(into);
     const about = this.about(one.name);
-    const { shade, parts, keep } = one.build(about);
+    const { shade, parts, keep, smallest } = one.build(about);
     const layout = new Layout(this.style, about.unit, measure, largerOn(one.name, this.style));
-    one.placed = placeParts(layout, heldAs(parts, this.now), { w: about.w, h: about.h, safe: this.notch(), keep });
+    one.placed = placeParts(layout, heldAs(parts, this.now), { w: about.w, h: about.h, safe: this.notch(), keep, smallest });
     one.middle = null;
     one.about = about;
     const wanted = new Set();

@@ -7,7 +7,7 @@ import { written } from '../../../core/ui/texts.mjs';
 import { paintsOf, RIVAL_PAINT } from '../rules/purse.mjs';
 import { shopOf } from '../rules/shop.mjs';
 import { goalSays } from '../rules/watch.mjs';
-import { coin, paintSpot, purseOf, tiny } from './home.mjs';
+import { coin, paintSpot, purseOf, smallestOn, tiny } from './home.mjs';
 
 /**
  * What lies on a card: { kind, coins, picked, items, now }. An item has { id, kind, name, note, colour, finish, has, worn,
@@ -83,6 +83,6 @@ export function shelfScreen(ctx, { kind, coins, items, now }, places) {
     row([say(now.name, 'button', { id: 'pickName', least: 0.6, lines: 2, grow: 1 }), tiny(note || ' ', { id: 'pickNote', grow: 1, least: 0.75, lines: 2, align: 'end', ink: has || can ? 'dim' : 'accentInk' })], { gap: 10, h: 32 }),
     kind === 'shop' && !has ? row([{ ...done, w: 118, pad: 8 }, { ...deal, grow: 1 }]) : done,
   ], { skin: 'card', w: tall ? 334 : 376, gap: 5, pad: [12, tall ? 13 : 20, 14, tall ? 14 : 22] }), tilt: tiltOf(style, 0.8) });
-  return { shade: null, parts: placedAs([{ name: 'shelf', place: tall ? 'bottom' : 'right', make: card }], { shelf: places.shelf }) };
+  return { shade: null, smallest: smallestOn(ctx), parts: placedAs([{ name: 'shelf', place: tall ? 'bottom' : 'right', make: card }], { shelf: places.shelf }) };
 }
 /*! ]coins:on */

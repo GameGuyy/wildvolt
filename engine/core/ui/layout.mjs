@@ -11,7 +11,7 @@ import { typeOf } from './style.mjs';
 export const TOUCH = 44;
 /** Swiping in from the side of a phone means Back, so nothing that is held while playing may lie here. */
 export const SWIPE = 34;
-/** Text is never made smaller than this. */
+/** Text is never made smaller than this. A screen can ask for more: `smallest`, see placeParts. */
 export const SMALLEST = 12;
 export const LINE = 1.2;
 /** A space at which no line is broken. */
@@ -36,6 +36,7 @@ export class Layout {
     this.unit = unit;
     this.measure = measure;
     this.larger = larger;
+    this.smallest = SMALLEST;
   }
 
   widthOf(node, given, px) {
@@ -47,12 +48,12 @@ export class Layout {
   /** A text that has at most `most` points: broken into lines, then made smaller, if need be than its `least`, and last cut short. `short`: it may be cut before it gets that small. */
   text(node, most) {
     const look = node.look = typeOf(this.style, node.type ?? 'body', node.ink === 'bright' || node.ink === 'goldBright');
-    const full = Math.max(SMALLEST, look.px * this.unit * (look.px < LARGE ? this.larger : 1) * (node.scale ?? 1));
+    const full = Math.max(this.smallest, look.px * this.unit * (look.px < LARGE ? this.larger : 1) * (node.scale ?? 1));
     const said = String(node.sample ?? node.text ?? '');
     const text = look.caps ? said.toUpperCase() : said;
     const lines = node.lines ?? 1;
     const room = node.w ? node.w * this.unit : Math.min(most, (node.most ?? Infinity) * this.unit);
-    let least = Math.max(SMALLEST, full * (node.least ?? 0.62));
+    let least = Math.max(this.smallest, full * (node.least ?? 0.62));
     node.cut = false;
     for (let px = full; ; px = Math.max(least, px * 0.94)) {
       const broken = lines === 1 ? [text] : this.breakUp(node, text, room, px);
@@ -267,12 +268,13 @@ function homeOf(part, parts, given) {
  * the size M, `held` parts are under a thumb all the time and are placed first, clear of the edges. `safe` is what a notch
  * takes: [top, right, bottom, left]. `keep`: { box: [x, y, w, h] in parts of the screen }, what the player must see: parts
  * stay off it as long as there is another way, and those of the size L off its `whole` box, if it has one (`off`: it got
- * smaller because of that). `also` is a second name of a part, for others to hang on.
+ * smaller because of that). `smallest`: no text is made smaller than so many points, except before it would be cut short. `also` is a second name of a part, for others to hang on.
  * Parts that share a place stand in a column, but what is held has its corner for itself, and others there make way
  * (`way`: for which part); `scales` when a part makes its own tree for a size, from `make(size)`; a group that would lie on another moves towards the middle, and when there
  * is no room, it gets smaller. Gives { parts, unit, clashes }; every part then has a `box`.
  */
-export function placeParts(layout, given, { w, h, safe = [0, 0, 0, 0], keep = null }) {
+export function placeParts(layout, given, { w, h, safe = [0, 0, 0, 0], keep = null, smallest = SMALLEST }) {
+  layout.smallest = smallest;
   const u = layout.unit;
   const edge = (i, least) => Math.max(least, safe[i]);
   const room = { t: edge(0, 10), r: edge(1, 14), b: edge(2, 12), l: edge(3, 14) };
@@ -341,7 +343,7 @@ export function placeParts(layout, given, { w, h, safe = [0, 0, 0, 0], keep = nu
       const beside = !fits && (held || !around.some((one) => one.keep)) && done.find((one) => one.held && overlap(box, one.box) && one.held.some(({ size, fixed }) => size !== 'S' && !fixed));
       if (beside) {
         const less = new Map(beside.held.map(({ name, size }) => [name, SMALLER[size]]));
-        return placeParts(layout, given.map((part) => (less.has(part.name) ? { ...part, size: less.get(part.name) } : part)), { w, h, safe, keep });
+        return placeParts(layout, given.map((part) => (less.has(part.name) ? { ...part, size: less.get(part.name) } : part)), { w, h, safe, keep, smallest });
       }
       if (!fits && around.some((one) => one.keep)) { // there is no room beside it: then over it
         open = done.filter((one) => !one.keep);

@@ -117,7 +117,9 @@ test('the name of a won car, coins, pay, goal and rival of the finish can be mov
     assert.equal(seen(show('')).length, 1, `${base} ${name}`);
     assert.equal(seen(show('off')).length, 0, `${base} ${name} off`);
     assert.ok(show('bottom').placed.parts.some((part) => part.name === name), `${base} ${name} moved`);
-    assert.ok(seen(show('S'))[0].px < seen(show('L'))[0].px, `${base} ${name} sizes`);
+    // The names of the pay are as small as they may be: its numbers grow.
+    const px = (line) => Math.max(...boxes(show(line)).filter(({ text }) => (name === 'pay' ? /^\+\d+$/ : sign).test(String(text ?? ''))).map((node) => node.px));
+    assert.ok(px('S') < px('L'), `${base} ${name} sizes`);
   }
 });
 

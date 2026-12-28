@@ -5,7 +5,7 @@ import { button, col, pair, placedAs, row, say, shade, tiltOf } from '../../../c
 import { written } from '../../../core/ui/texts.mjs';
 import { nextStep } from '../rules/next.mjs';
 import { shopOf } from '../rules/shop.mjs';
-import { coin, goalLine, goalOf, pieces, purseOf, rivalLine, rivalOf, stepsOf, tiny } from './home.mjs';
+import { coin, goalLine, goalOf, pieces, purseOf, rivalLine, rivalOf, smallestOn, stepsOf, tiny } from './home.mjs';
 import { saidWord } from './playing.mjs';
 import { nextText } from './reward-texts.mjs';
 
@@ -87,9 +87,9 @@ export function payScreen(ctx, end, places, { place, won, times, steps }) {
     side: () => parts(tall ? shade.down(0, 0.8) : shade.right(0.85), [
       ...(tall ? [] : [alone('bottom_left')]),
       { name: 'card', place: tall ? 'bottom' : 'right', make: () => col([
-        row([{ skin: 'title', w: 8, h: 8, align2: 'fill' }, place('huge'), col([won(32), times('time', { scale: 1.33, align: 'start' })], { gap: 4, align: 'end', grow: 1 })], { gap: 14 }),
+        row([{ skin: 'title', w: 8, h: 8, align2: 'fill' }, place('huge', { scale: 0.86 }), col([won(30), times('time', { scale: 1.33, align: 'start' })], { gap: 4, align: 'end', grow: 1 })], { gap: 14 }),
         told(), inside('goal'), inside('pay'), tall ? inside('rival') : null, late(pair(...others), last), late(lead(), last),
-      ], { skin: 'card', w: tall ? 332 : 340, gap: 8, pad: [14, 20, 16, 22] }) },
+      ], { skin: 'card', w: tall ? 332 : 340, gap: 7, pad: [10, 20, 14, 22] }) },
     ]),
     ']finish:side': 0,
     '[finish:report': 0,
@@ -115,7 +115,7 @@ export function payScreen(ctx, end, places, { place, won, times, steps }) {
     ]),
     ']finish:podium': 0,
   };
-  return ways[ctx.arrange]();
+  return { ...ways[ctx.arrange](), smallest: smallestOn(ctx) };
 }
 
 /** A car was won: its name lands under it. The page makes the dark round the car, and the light that passes over it. */

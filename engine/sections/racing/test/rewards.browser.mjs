@@ -24,7 +24,7 @@ describe('rewards', { concurrency: 4 }, () => {
     await page.waitForFunction(() => window.partSeen('coinCount')?.textContent === '50');
     await page.waitForFunction(() => Number(document.getElementById('felt0').textContent) > 290);
     assert.match(await text(page, 'felt'), /Top speed/);
-    assert.match(await text(page, 'step-engine'), /Engine 2/);
+    assert.match(await text(page, 'step-engine'), /^Engine\s?1 > 2/);
     const seen = await page.evaluate(() => { const { stage, run, sound } = window.wvr.hooks; const { views } = run.scene; return { own: views[0].car === stage.garage.length - 1, deep: sound.deep }; });
     assert.deepEqual(seen, { own: true, deep: 1 });
     // The next one is too dear: it says how much is missing, and nothing is lost.

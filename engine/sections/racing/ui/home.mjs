@@ -2,7 +2,7 @@
 // What the garage of a game with rewards has more than others: coins, three upgrades, the goal and the rival of the next
 // race, and the ways to paint and shop. The page and the kit both take it from here; ui/screens.mjs says where it goes.
 import { bow, circle, poly } from '../../../core/ui/lines.mjs';
-import { SCALE, scaled } from '../../../core/ui/layout.mjs';
+import { SCALE, scaled, TOGETHER } from '../../../core/ui/layout.mjs';
 import { button, col, icon, row, say } from '../../../core/ui/parts.mjs';
 import { blend } from '../../../core/ui/style.mjs';
 import { written } from '../../../core/ui/texts.mjs';
@@ -31,15 +31,18 @@ export function rivalOf(game, { purse }, race, round, moment = 'says') {
   return { name: rival.name, tag: rival.tag, colour: rival.colour, says: saysOf(game, rival, moment, purse.duel) };
 }
 
-/** What the three buttons say: { line, name, n, plus, price, short }. `short` is how many coins are missing. The last step leaves only a name. */
+/**
+ * What the three buttons say: { line, name, label, way, n, plus, price, short }. `name` is that of the step to buy, `label` and `way`
+ * say what it is and from where to where it goes, and `short` is how many coins are missing. The last step leaves only a name.
+ */
 export const stepsOf = (game, { purse }, car) => LINES.map((line) => {
   const { words } = game;
   const n = purse.steps[line];
   const name = written(words.step_of, { what: words[line], n: Math.min(MOST_STEPS, n + 1) });
   const gain = gainOf(game, game.cars[car], purse.steps, line);
-  if (!gain) return { line, name, n };
+  if (!gain) return { line, name, label: name, n };
   const { now, then } = gainText(words, gain.now[0], gain.then[0]);
-  return { line, name, n, plus: `+${Math.round(then - now)} ${words.speed_unit}`, price: gain.price, short: Math.max(0, gain.price - purse.coins) };
+  return { line, name, label: words[line], way: n ? [n, '>', n + 1].join(TOGETHER) : '', n, plus: `+${Math.round(then - now)} ${words.speed_unit}`, price: gain.price, short: Math.max(0, gain.price - purse.coins) };
 });
 
 /** All of it, for `menuScreen`. `keys` are those of the races, in order. */
@@ -88,6 +91,9 @@ const dropOf = (paint, size, edge) => {
   return { ...spot, shapes: (w) => spot.shapes(w).map((one, i, all) => ({ ...one, d: one.d === all[0].d ? drop(w) : bow(w * 0.5, w * 0.62, w * 0.22, 3.4, 4.7) })) };
 };
 
+/** No text of these screens is smaller, in points: a little less on a small phone. */
+export const smallestOn = ({ unit }) => (unit < 1 ? 13 : 14);
+
 /** The smallest text. On metal `small` is in capitals, and these are sentences. */
 export const tiny = (text, more) => say(text, 'note', { scale: 0.93, least: 0.9, ...more });
 
@@ -133,27 +139,28 @@ export const rivalLine = ({ p }, { name, tag, colour, says }) => row([
 const why = (ctx, text) => tiny(text, { id: 'why', align: 'center', lines: 2, ink: 'accentInk' });
 
 /** What a step costs: on a bright plate when it can be bought, else with what is missing. */
-function priceOf({ words, style }, { price, short }, dial) {
+function priceOf({ words, style }, { price, short }, coins, dial) {
   if (price === undefined) return tiny(words.owned, { align: 'center', ink: 'dim' });
   if (!short) return row([coin(15), say(String(price), 'button', { least: 0.7 })], { skin: 'main', h: { glass: 25, paper: 33, metal: 29 }[style.surface], gap: 5, pad: [0, 10], justify: 'center' });
-  const both = [row([coin(12), tiny(String(price))], { gap: 4 }), tiny(written(words.to_go, { n: short }), { ink: 'dim' })];
+  const both = [row([coin(12), tiny(String(price))], { gap: 4 }), ...(coins ? [tiny(written(words.to_go, { n: short }), { ink: 'dim' })] : [])];
   // The screws of a metal plate leave less room below.
   return col(dial ? both.reverse() : both, { gap: 0, align: 'center' });
 }
 
 /** One upgrade as a button, `w` wide: its name, how good the car is in it, what the next step brings and its price. */
-function tile(ctx, step, value, w, dial) {
-  const { line, name, plus = '' } = step;
+function tile(ctx, step, value, coins, w, dial) {
+  const { line, label, way, plus = '' } = step;
   const how = Math.min(1, value * 0.8 + step.n * 0.067);
-  const gauge = dial ? { kind: 'dial', value: how, w: dial, h: dial, face: true, id: `how-${line}` } : { kind: 'bar', value: how, pieces: 8, h: 8, w: w - 18, keep: true, id: `how-${line}` };
-  const kids = [...(dial ? [gauge] : []), say(name, 'note', { align: 'center', lines: 2, least: 0.85 }), ...(dial ? [] : [gauge]), tiny(plus, { align: 'center' }),
-    col([priceOf(ctx, step, dial)], { justify: 'center', align: 'center', h: 33 })];
+  const gauge = dial ? { kind: 'dial', value: how, w: dial, h: dial, face: true, id: `how-${line}` } : { kind: 'bar', value: how, pieces: 8, h: 8, w: w - (way ? 53 : 18), keep: true, id: `how-${line}` };
+  const kids = [...(dial ? [gauge] : []), say(dial && way ? `${label} ${way}` : label, 'note', { align: 'center', lines: 2, least: 0.85 }),
+    ...(dial ? [] : [way ? row([say(way, 'note'), gauge], { gap: 5, justify: 'center' }) : gauge]), tiny(plus, { align: 'center' }),
+    col([priceOf(ctx, step, coins, dial)], { justify: 'center', align: 'center', h: 33 })];
   return button(`step:${line}`, kids, { id: `step-${line}`, dir: 'col', gap: 2, w, h: undefined, pad: [7, dial ? 2 : 4, 6, dial ? 2 : 4], ...(dial ? { skin: 'panel' } : {}) });
 }
 
 const LOOK = [['engine', 0], ['tyres', 1], ['nitro', 2]];
 /** The three upgrades side by side, in a room of `w`. `dial`: with round dials of that size. */
-export const upgrades = (ctx, { steps, stats }, w, dial) => ({ ...row(LOOK.map(([, i]) => tile(ctx, steps[i], stats[i][1], (w - 12) / 3, dial)), { gap: 6, align: 'fill' }) });
+export const upgrades = (ctx, { steps, stats, coins }, w, dial) => ({ ...row(LOOK.map(([, i]) => tile(ctx, steps[i], stats[i][1], coins, (w - 12) / 3, dial)), { gap: 6, align: 'fill' }) });
 
 /** A button for the paints with the colour of the car, and one for the shop, with a mark when something can be bought. */
 export const paintButton = ({ p, words }, { paint }) => ({ dir: 'over', tag: 'button', press: 'paints', id: 'paints', skin: 'icon', touch: true, w: 46, h: 46, kids: [dropOf(paint, 27, p.ink)], attr: { 'aria-label': words.paint } });

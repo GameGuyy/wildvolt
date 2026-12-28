@@ -21,8 +21,8 @@ export function placeScreen(game, name, build, [w, h], glow, settings) {
   const style = { ...game.style, own: game.style.accent, accent: now.accent };
   const asked = game.screens[name];
   const about = { style, words: game.words, see: now.see, near: 1 / now.feel.far, p: paletteOf(style, glow), w, h, tall: isTall(w, h), unit: unitFor(w, h), arrange: asked?.arrange, places: asked?.usual ?? {} };
-  const { shade, parts, keep } = build(about);
-  return { name, about, shade, keep, placed: placeParts(new Layout(style, about.unit, measurer(fontsFor(style)), largerOn(name, style)), heldAs(parts, now), { w, h, keep }) };
+  const { shade, parts, keep, smallest } = build(about);
+  return { name, about, shade, keep, placed: placeParts(new Layout(style, about.unit, measurer(fontsFor(style)), largerOn(name, style)), heldAs(parts, now), { w, h, keep, smallest }) };
 }
 
 // ---- Drawing ----
