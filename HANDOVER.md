@@ -1,6 +1,6 @@
 # Handover
 
-Where the work on Wildvolt stands on 28 December 2026, 22:40, for whoever goes on with it: a person or an AI. Read this first, then `MEMORY.md` and `TODO.md` in the same folder (on the owner's Mac only, never in git).
+Where the work on Wildvolt stands on 28 December 2026, 22:55, for whoever goes on with it: a person or an AI. Read this first, then `MEMORY.md` and `TODO.md` in the same folder (on the owner's Mac only, never in git).
 
 ## What is being made
 
@@ -30,7 +30,7 @@ To read the lab: `git show any-race-lab:kernel/DESIGN.md`, or `git worktree add 
 ## Next, in this order
 
 1. Finish the points above. Commit wave 0 on `any-race` once both test commands pass and the old race fingerprints are the same.
-2. The owner opens `new/phone/phone-test.html` on the phone he chooses. Its numbers set the limits in the design (step 0b).
+2. The owner's test phone is a **Samsung Galaxy A12** (his choice, 28 December 2026). He runs `new/phone/phone-test.html` on it and sends back the text; it was given to him at 22:55. Ask for the result if it is not here. Its numbers set the limits in the design (step 0b).
 3. One thin game, from a wish to a file on that phone (step 2).
 4. Then steps 3 to 9 of the design, each with its proof. Critics after every step.
 
