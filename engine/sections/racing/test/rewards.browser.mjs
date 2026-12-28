@@ -6,7 +6,7 @@ import { compile } from '../rules/lang.mjs';
 import { STYLES } from '../ui/styles.mjs';
 import { LAND, TALL, at, driver, files, layout, open, race, skip, toGo } from './browser-tools.mjs';
 
-const text = (page, id) => page.evaluate((one) => window.seen(one)?.textContent ?? null, id);
+const text = (page, id) => page.evaluate((one) => window.partSeen(one)?.textContent ?? null, id);
 const purse = (page) => page.evaluate(() => window.wvr.hooks.progress.purse);
 /** Gives a player something, as if it had been won. `change` gets the progress. The garage shows it when it is written next. */
 const have = (page, change) => page.evaluate((code) => { new Function('progress', code)(window.wvr.hooks.progress); }, change);
@@ -21,7 +21,7 @@ describe('rewards', { concurrency: 4 }, () => {
     assert.equal(await text(page, 'coinCount'), '300');
     await page.tap('#step-engine');
     assert.equal((await purse(page)).steps.engine, 1);
-    await page.waitForFunction(() => window.seen('coinCount')?.textContent === '50');
+    await page.waitForFunction(() => window.partSeen('coinCount')?.textContent === '50');
     await page.waitForFunction(() => Number(document.getElementById('felt0').textContent) > 290);
     assert.match(await text(page, 'felt'), /Top speed/);
     assert.match(await text(page, 'step-engine'), /Engine 2/);
@@ -76,8 +76,8 @@ describe('rewards', { concurrency: 4 }, () => {
     assert.ok(coins >= 250 && duel.met === 1, `${coins} ${JSON.stringify(goals)}`);
     assert.equal(await text(page, 'coinCount'), '0');
     // Line after line: the purse on the screen stands at a number between nothing and all on the way.
-    await page.waitForFunction((all) => { const n = Number(window.seen('coinCount')?.textContent); return n > 0 && n < all; }, coins, { timeout: 5000 });
-    await page.waitForFunction((all) => window.seen('coinCount')?.textContent === String(all), coins, { timeout: 5000 });
+    await page.waitForFunction((all) => { const n = Number(window.partSeen('coinCount')?.textContent); return n > 0 && n < all; }, coins, { timeout: 5000 });
+    await page.waitForFunction((all) => window.partSeen('coinCount')?.textContent === String(all), coins, { timeout: 5000 });
     const main = await page.waitForFunction(() => { const el = document.querySelector('#cards .main'); return el && getComputedStyle(el.closest('.late') ?? el).pointerEvents !== 'none' && el.dataset.press; });
     assert.ok(Date.now() - began < 4500, `${Date.now() - began} ms`);
     assert.equal(await main.jsonValue(), 'step:engine');
@@ -86,7 +86,7 @@ describe('rewards', { concurrency: 4 }, () => {
     await page.tap('#cards .main');
     assert.equal((await purse(page)).steps.engine, 1);
     assert.match(await text(page, 'told'), /Engine 1: 4 km\/h faster/);
-    await page.waitForFunction((left) => window.seen('coinCount')?.textContent === String(left), coins - 250);
+    await page.waitForFunction((left) => window.partSeen('coinCount')?.textContent === String(left), coins - 250);
     assert.notEqual(await page.evaluate(() => document.querySelector('#cards .main').dataset.press), 'step:engine');
   });
 
@@ -98,7 +98,7 @@ describe('rewards', { concurrency: 4 }, () => {
         const look = () => {
           const coins = [...document.body.children].filter(({ tagName }) => tagName === 'svg');
           if (coins.length < 5) { requestAnimationFrame(look); return; }
-          const { left, top, width } = [...window.seen('coins').querySelectorAll('svg')].at(-1).getBoundingClientRect();
+          const { left, top, width } = [...window.partSeen('coins').querySelectorAll('svg')].at(-1).getBoundingClientRect();
           done({ goal: [left, top], wide: width, ends: coins.map((coin) => { const { e, f } = new DOMMatrix(coin.getAnimations()[0].effect.getKeyframes().at(-1).transform);
             return [parseFloat(coin.style.left) + e, parseFloat(coin.style.top) + f]; }) });
         };
@@ -238,7 +238,7 @@ describe('rewards', { concurrency: 4 }, () => {
     await at(page, 'menu');
     await drive(page);
     const { coins } = await purse(page);
-    await page.waitForFunction((all) => window.seen('coinCount')?.textContent === String(all), coins, { timeout: 5000 });
+    await page.waitForFunction((all) => window.partSeen('coinCount')?.textContent === String(all), coins, { timeout: 5000 });
     assert.equal(await page.evaluate(() => [...document.body.children].filter(({ tagName }) => tagName === 'svg').length), 0);
     await page.waitForTimeout(600);
     await page.tap('[data-press=home]');

@@ -33,7 +33,7 @@ export async function open(t, { size = LAND, of = game, name = 'sample', query =
   const wrong = [];
   t.after(async () => { await context.close(); assert.deepEqual(wrong, []); });
   // Two screens can have a part of the same name, and the hidden one comes first in the page: tests read what a player sees.
-  await context.addInitScript(() => { window.seen = (id) => [...document.querySelectorAll(`[id="${id}"]`)].findLast((el) => el.getClientRects().length); });
+  await context.addInitScript(() => { window.partSeen = (id) => [...document.querySelectorAll(`[id="${id}"]`)].findLast((el) => el.getClientRects().length); });
   if (init) await context.addInitScript(init);
   const page = await context.newPage();
   page.on('console', (m) => { if (['error', 'warning'].includes(m.type()) && !/GPU stall|GL Driver/.test(m.text())) wrong.push(m.text()); });

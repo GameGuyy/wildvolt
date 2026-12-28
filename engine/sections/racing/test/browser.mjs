@@ -42,10 +42,15 @@ describe('racing page', { concurrency: 4 }, () => {
     assert.equal(stars, Math.max(0, 4 - await me(page, 'place')));
     assert.ok(stars > 0, 'a careful driver wins stars in the first race');
     await driver(page, null);
-    // The large button buys the first upgrade; beside it is the next race.
+    // The large button buys the first upgrade; beside it is the next race. Three stars won a car: it is shown first, then home leads on with it.
+    assert.equal(stars, 3);
     await page.tap('#cards [data-press=next]');
+    await page.waitForFunction(() => window.wvr.hooks.stage.lit, null, { timeout: 5000 });
+    await at(page, 'menu');
+    await page.waitForFunction(() => !document.getElementById('menu').hidden && document.getElementById('carName').textContent === 'Drumlin', null, { timeout: 6000 });
+    await page.tap('#go');
     await at(page, 'race');
-    assert.equal(await page.evaluate(() => window.wvr.hooks.state.raceIndex), 1);
+    assert.deepEqual(await page.evaluate(() => [window.wvr.hooks.state.raceIndex, window.wvr.hooks.progress.car]), [1, 1]);
     await page.reload();
     await page.waitForFunction(() => window.wvr?.ready);
     await page.tap('#start');
@@ -278,7 +283,10 @@ describe('racing page', { concurrency: 4 }, () => {
     await page.waitForSelector('#cards .spot');
     await driver(page, null);
     await page.tap('.card button:has(:text-is("Garage"))');
+    // The car that was won is shown first.
+    await page.waitForFunction(() => !document.getElementById('menu').hidden && window.wvr.at === 'menu', null, { timeout: 8000 });
     const total = await page.textContent('#total');
+    assert.match(total, /^[1-3] \//);
     const lineOf = async (p) => { await p.tap('#openSettings'); await p.tap('.card button:has(:text-is("Move progress"))'); return p.inputValue('.line >> nth=0'); };
     const line = await lineOf(page);
     assert.match(line, /^WVR-[0-9a-z._-]+$/);
@@ -974,6 +982,7 @@ describe('racing page', { concurrency: 4 }, () => {
         await page.tap('#cards .main');
       }
       await page.setViewportSize({ width: 800, height: 360 });
+      await page.waitForTimeout(300); // a tap in the very moment of the turn can hang in the test tool; a real touch does not
       await race(page);
       await layout(page, `${base} race`);
       await page.setViewportSize({ width: 360, height: 800 });
