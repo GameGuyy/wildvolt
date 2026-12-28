@@ -261,6 +261,30 @@ describe('rewards', { concurrency: 4 }, () => {
     assert.equal(await text(page, 'carName'), 'Drumlin');
   });
 
+  test('the name over the rival stays in the race, and is that of the rival there', async (t) => {
+    const page = await open(t, { name: 'tag-left' });
+    const near = async () => {
+      await toGo(page);
+      await driver(page, 'careful');
+      await skip(page, 'race.time > 6');
+      await page.evaluate(() => { const { cars } = window.wvr.hooks.state.race; cars[1].s = cars[0].s + 18; cars[1].dist = cars[0].dist + 18; cars[1].x = cars[0].x + 3; });
+      await page.waitForFunction(() => document.querySelector('#flash i').style.opacity > 0.5);
+    };
+    await race(page);
+    await near();
+    const first = await page.evaluate(() => [window.wvr.hooks.run.rewards.rival.name, document.querySelector('#flash i').textContent]);
+    assert.equal(first[0], first[1]);
+    await page.tap('#pause');
+    await page.tap('#cards [data-press=home]');
+    await at(page, 'menu');
+    assert.equal(await page.evaluate(() => document.querySelector('#flash i').getClientRects().length), 0, 'home');
+    // As when the next race has another rival.
+    await page.evaluate(() => { const { game } = window.wvr.hooks.stage; for (const one of game.rivals) one.name = `${one.name} II`; });
+    await race(page);
+    await near();
+    assert.equal(await page.evaluate(() => document.querySelector('#flash i').textContent), `${first[0]} II`);
+  });
+
   test('an author who leaves the rival out of the race screen has no name over the car either', async (t) => {
     for (const [name, off] of [['on', false], ['off', true]]) {
       const page = await open(t, { name: `tag-${name}`, of: styled('street', off ? 'screen playing { rival: off }' : '') });

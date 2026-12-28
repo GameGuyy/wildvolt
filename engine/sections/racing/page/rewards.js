@@ -93,6 +93,7 @@ export class Rewards {
     this.duel = new Duel(race, 1);
     this.rival = game.rivals[race.cars[1].who];
     this.passed = '';
+    this.named = null; // the tag is written again: another race can have another rival
     this.saidAt = -AGAIN;
     this.line = `${this.rival.name}: ${rivalOf(game, this.progress, index, round).says}`;
     // A goal that has paid already is not asked for again.
