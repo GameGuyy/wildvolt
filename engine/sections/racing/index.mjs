@@ -8,7 +8,7 @@ import { MOST_MAPS, carSheet, drivingSheet, mapSheet } from './kit/pictures.mjs'
 import { LONGEST, STYLES, middle, playtest } from './kit/playtest.mjs';
 import { judgeScreens, screenPictures } from './kit/screens.mjs';
 import { tables } from './kit/tables.mjs';
-import { starsFor } from './rules/plan.mjs';
+import { MOST_STARS } from './rules/rewards.mjs';
 import { compileAll, makeFinder, mistakesIn } from './kit/source.mjs';
 import { starter } from './kit/starter.mjs';
 import { LIGHTS, NAMED_PAINTS, aboutStyle } from './kit/style.mjs';
@@ -48,14 +48,14 @@ function tell(game, results) {
     }
     const wins = STYLES.map((style) => {
       const own = runs.filter((run) => run.style === style);
-      return `${style} ${own.filter(({ place }) => place === 1).length}/${own.length}`;
+      return `${style} ${own.filter(({ stars }) => stars === MOST_STARS).length}/${own.length}`;
     });
     const good = runs.filter(({ style }) => style !== 'hurried');
     const each = (key) => Math.round(mean(good.map((run) => (Array.isArray(run[key]) ? run[key].length : run[key]))) * 10) / 10;
     lines.push(`${head}: ${Math.round(middle(runs.filter(({ style }) => style === 'average').map(({ time }) => time)))} s. Wins: ${wins.join(', ')}. `
       + `In one race: ${each('drifts')} drifts, ${each('bursts')} nitro, ${each('knockouts')} knockouts, ${each('changes')} place changes, ${each('crashes')} crashes`);
   });
-  lines.push(`The average driver ends with about ${stars} of ${game.races.length * starsFor(1)} stars.`);
+  lines.push(`The average driver ends with about ${stars} of ${game.races.length * MOST_STARS} stars.`);
   const raced = results.races.findIndex(({ runs }) => runs.length);
   if (raced >= 0) lines.push(`Race ${raced + 1} by the careful driver in each car: ${game.cars.map(({ name }, i) => `${q(name)} ${results.solo[i]} s`).join(', ')}.`);
   if (game.rewards) lines.push(...tables(game, results));

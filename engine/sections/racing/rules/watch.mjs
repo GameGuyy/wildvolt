@@ -14,8 +14,6 @@ const SAME_HIT = 1;
 const FORGIVEN = 1;
 /** Seconds of a drift that counts for `long_drift`. */
 export const LONG_DRIFT = 1.5;
-/** A goal counts only with a star. */
-const LAST_STAR = 3;
 
 /** What the player reads for a goal, in the words of the game: `goal_...`, with `one_` for the size 1. A long name of a rival is left out. */
 const MOST_LETTERS = 28;
@@ -31,7 +29,7 @@ export function goalSays({ kind, size, rival }, words) {
 
 /**
  * `goal` is { kind, size }, for `beat_rival` { kind, who, rival } with the number and the name, or null. For the screen there is `at` out of `of` (for `no_walls` the hits so far and those
- * allowed, for `beat_rival` 1 when ahead), `ready` when only a star is missing, `met` at the finish, and `lost` as soon as it cannot be met any more.
+ * allowed, for `beat_rival` 1 when ahead), `ready` when only a star is missing, `met` at the end, and `lost` as soon as it cannot be met any more.
  */
 export class Watch {
   constructor(race, goal = null) {
@@ -70,7 +68,7 @@ export class Watch {
 
   judge(race, me, hit) {
     const { kind, size } = this.goal;
-    const over = me.finishedAt > 0;
+    const over = Boolean(race.result);
     if (kind === 'no_walls') {
       if (hit) this.at++;
       this.ready = over && this.at <= FORGIVEN;
@@ -91,7 +89,8 @@ export class Watch {
       this.ready = this.of > 0 && this.at >= this.of;
     }
     if (!over) return;
-    this.met = this.ready && me.place <= LAST_STAR;
+    // A goal counts only with a star.
+    this.met = this.ready && race.result.stars > 0;
     this.lost = !this.met;
   }
 

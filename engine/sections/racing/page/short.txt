@@ -1,14 +1,16 @@
-airTime airWhole align2 along ambient applySize aside aspect attr axles backed bake baseForward baseRight baseUp bass
-behindTitle brakeSpent braking breakAt breakUp breathe buffers burstTime cabin ceiling celebrate chooseCar
-chooseRace chords chunks circle coast copies deck direct disc dome drawAir drawGround drawMap driftFill driftHold
-driftMix driftPush driftRest driftTime driftTop drops effectState endHigh engines facing farTone fillScreen fireAt
-flake forget forks fresh gaps giveUp grow guard happen hasNext hazeSun heightAt hintUntil hitAt hitRest inBend indices
-isOpen justify kerb knockedAt lampGap lamps lapText lettered lookAt lookFor looped louvres lowest makeWay mesh minds
-moveProgress nearRest nextMark nextRace nitroHeld noises nose noseLamp padLine pathJoin pathSplit paved picked pipes
-placedAt prepare prepareLoops props puffs pump ramps reach react recent refit refuse remake resized resultLine resumed
-revving rise roadAt roadStarts roads scales scoop scrape setCar setDust setMode setMusic settingsChanged settle shapes
-shifting shine showCar showRace showShake shrunk sink slip slipSide slips spokes spots startAgain startRace startSong
-stayOnRoad strength sunAt sunColour sweep tailLamp tails takeFork takeLine tapAt telling tested thick thirst toMenu
-toSay trails travel trees tremble trickSide tumble tumbleTo tunes unkept uvs vao velocity wallLeft wallRest wallRight
-wallSide wallStarts wasNear wave wheel wheels whenFinished widthOf willDrift wind wobble world writeClock writeFill
-writeLap writeLow writeNow writePlace writeRing writeSpeed writeTiming yaw
+airTime airWhole align2 along ambient applySize arrows aside aspect attr axles backed bake barrier baseForward
+baseRight baseUp bass behindTitle brakeSpent braking brave breakAt breakUp breathe buffers burstTime cabin ceiling
+celebrate chooseCar chooseRace chords chunks circle cls contacts copies curve deck direct disc dome drawAir drawGround
+drawMap dress driftFill driftHold driftMix driftPush driftRest driftTime driftTop drops effectState endHigh ended
+engines facing fallTo farTone fillScreen fireAt flake forget forks front gaps giveUp glide grounds grow guard happen
+hasNext hazeSun heading heightAt hintUntil hitAt hitRest inBend indices isOpen justify kerb kids knockedAt lampGap
+lamps lapText layer learnt lettered lookAt lookFor looped louvres lowest makeWay marks measured mesh minds
+moveProgress nearRest nextMark nextRace nitroHeld noises nose noseLamp onNoTilt padLine pathJoin pathSplit paved
+picked pipes placedAt prepare prepareLoops props puffs pump racers ramps reach react recent refit refuse remake
+resized resultLine resumed revving roadAt roadStarts rush scales scoop scrape sections setCar setDust setMode setMusic
+settingsChanged settle shaders shapes shifting showCar showRace showShake shrunk sink slip slipSide slips smallest
+spokes spots spread startAgain startRace startSong stayOnRoad steady strength stretch sunAt sunColour sweep tailLamp
+tails takeFork takeLine tapAt taper taught telling tested thirst tint toMenu toSay trails travel trees tremble
+trickSide tumble tumbleTo tunes unkept uvs vao velocity vertices wallLeft wallRest wallRight wallSide wallStarts
+wasNear wave wheel wheels whenFinished widthOf willDrift wind wobble world writeClock writeFill writeLap writeLow
+writeNow writePlace writeRing writeSpeed writeTiming yaw

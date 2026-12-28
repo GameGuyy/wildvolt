@@ -11,13 +11,14 @@ import { paintStack } from '../../../core/page/stack.js';
 import { PICTURE_PLACES, hashText, useTexture } from '../../../core/page/gl.js';
 import { startCopyProgram } from '../../../core/page/lit.js';
 import { drawSky, makeSkyShapes, startSkyPrograms } from '../../../core/page/sky.js';
-import { drawCars, glowCars, growCar, makeCar, makeWheels, startCarPrograms } from './cars.js';
-import { numberOf, pipesOf } from './carshape.js';
+import { drawVehicles, glowLamps, makeVehicle, startVehiclePrograms } from './garage.js';
 import { buildLand, landMesh, placeOf } from './land.js';
 import { drawGround, drawRoads, makeWorld, startWorldPrograms } from './world.js';
 import { cheer, placeProps } from './scenery.js';
 import { PROPS } from './props.js';
+import { MOST_CARS } from './racers.js';
 import { drawShine, startShineProgram } from './shine.js';
+import { makeWheels } from './wheels.js';
 import { Effects, startEffectPrograms } from '../../../core/page/effects.js';
 import { LEVELS } from '../../../core/page/quality.js';
 
@@ -31,7 +32,7 @@ export class RaceStage extends Stage {
     const { gl, game } = this;
     this.look = null; this.world = null;
     this.props = {};
-    const waiting = [startSkyPrograms, startCarPrograms, startWorldPrograms, startCopyProgram, startEffectPrograms, startShineProgram].map((start) => start(gl));
+    const waiting = [startSkyPrograms, startVehiclePrograms, startWorldPrograms, startCopyProgram, startEffectPrograms, startShineProgram].map((start) => start(gl));
     const baking = art.startArtPrograms(gl);
     await step();
     this.bake = baking();
@@ -40,11 +41,11 @@ export class RaceStage extends Stage {
     await step();
     this.garage = [];
     for (let i = 0; i < game.cars.length; i++) {
-      this.garage.push({ ...makeCar(gl, game.cars[i], numberOf(game.cars[i].name)), pipes: pipesOf(game.cars[i]) });
+      this.garage.push(makeVehicle(gl, game.cars[i]));
       await step();
     }
     this.own = '';
-    this.wheels = makeWheels(gl);
+    this.wheels = makeWheels(gl, MOST_CARS * Math.max(...this.garage.map(({ wheels }) => wheels.length)));
     this.sky = makeSkyShapes(gl);
     if (this.effects) this.effects.remake(gl);
     else this.effects = new Effects(gl);
@@ -62,7 +63,7 @@ export class RaceStage extends Stage {
     if (own === this.own) return place;
     this.own = own;
     for (const mesh of [garage[place]?.near, garage[place]?.far]) mesh?.free();
-    garage[place] = growCar(gl, garage[index], game.cars[index], steps);
+    garage[place] = makeVehicle(gl, game.cars[index], steps, garage[index]);
     return place;
   }
 
@@ -121,13 +122,13 @@ export class RaceStage extends Stage {
     useTexture(gl, PICTURE_PLACES.uSkyArt, look.sky);
     useTexture(gl, PICTURE_PLACES.uFar, look.strip);
 
-    drawCars(gl, programs, this.garage, this.wheels, scene.views, keep.detail, stats);
+    drawVehicles(gl, programs, this.garage, this.wheels, scene.views, keep.detail, stats);
     if (lit) this.send(camera, scene.time, lit.round, scene.blur, world.parts.lampGap);
     drawRoads(gl, programs, world.parts, air, view, camera.eye, 1500 * keep.reach, stats);
     if (!lit) drawCopies(gl, programs.copies.program, this.props, world.placed, view, camera.eye, keep.reach, stats, cheer, scene.views);
     drawGround(gl, programs, world.parts, air, world.place.paved, view, stats);
     if (!lit) drawSky(gl, programs, this.sky, this.farTone, keep.far, stats);
-    if (keep.shine) glowCars(effects, this.garage, scene.views, camera.eye, air.night);
+    if (keep.shine) glowLamps(effects, this.garage, scene.views, camera.eye, air.night);
     effects.drawGround(gl, programs, stats);
     if (keep.shine && air.night > 0.2 && !lit) {
       gl.blendFunc(gl.ONE, gl.ONE);

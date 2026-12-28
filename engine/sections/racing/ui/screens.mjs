@@ -5,11 +5,11 @@ import { blend } from '../../../core/ui/style.mjs';
 import { written } from '../../../core/ui/texts.mjs';
 import { homeScreen } from './home-screen.mjs';
 import { outline } from './outline.mjs';
-import { clockText, placeText } from './text.mjs';
+import { clockText, placeText, resultText } from './text.mjs';
 
 export { finishScreen } from './finish.mjs';
-export { countWord, playingScreen, saidAt, saidWord } from './playing.mjs';
-export { clockText, placeText };
+export { countWord, lapText, playingScreen, saidAt, saidWord, secondsOn } from './playing.mjs';
+export { clockText, placeText, resultText };
 
 const clamp1 = (v) => Math.max(0.06, Math.min(1, v));
 
@@ -32,7 +32,7 @@ export function menuFacts(game, carIndex, raceIndex, have) {
     stats: [[words.speed, clamp1(0.3 + 0.7 * ((car.speed - slow) / (fast - slow)))], [words.grip, clamp1(0.15 + 0.85 * car.grip)], [words.nitro, clamp1(0.15 + 0.85 * car.nitro)]],
     race: race.name, where: race.track,
     raceNote: `${laps} · ${words[look.time]}${look.weather === 'clear' ? '' : `, ${words[look.weather]}`}`,
-    best: have.best ? written(words.best, { time: clockText(have.best) }) : race.rivals > 1 ? written(words.rivals, { n: race.rivals }) : words.one_rival,
+    best: have.best ? written(words.best, { time: resultText(words, race, have.best).text }) : race.rivals === 1 ? words.one_rival : race.rivals ? written(words.rivals, { n: race.rivals }) : '',
   };
 }
 

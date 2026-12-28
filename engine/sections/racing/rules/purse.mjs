@@ -3,7 +3,7 @@
 // and the results of the second round. Races go by the short key that the page gives them, so that all of it stays when
 // races move. Plain data, and it packs into a short text for the line to copy.
 import { written } from '../../../core/ui/texts.mjs';
-import { LINES, MOST_MISSES, MOST_STEPS, MOST_WINS, NO_STEPS, payFor, priceOf } from './rewards.mjs';
+import { LINES, MOST_MISSES, MOST_STARS, MOST_STEPS, MOST_WINS, NO_STEPS, bestIn, payFor, priceOf } from './rewards.mjs';
 
 const MOST_COINS = 1e9;
 const MOST_MET = 300;
@@ -21,14 +21,17 @@ const whole = (value, most) => (Number.isFinite(value) ? Math.max(0, Math.min(mo
 
 /**
  * `goals` holds 1, 2 or 3 for a race: its goal was met in the first round, the second one, or both. `again` holds stars
- * and best time of the second round.  `misses` counts finishes without a star, by `key.round`, and `wins`
+ * and the best of the second round. `misses` counts finishes without a star, by `key.round`, and `wins`
  * the first places in a row. `duel`: races so far, and how often in a row the player was ahead of the main rival, both for
  * what rivals say, and `beat` counts those wins up to three. `goods` and `paid` are from the shop, `paid` like `goals`;
  * `flame` and `smoke` are the chosen ones, 0 for the usual. `paint` is the id of a paint, see `paintsOf`, or '' for the car's own.
  */
 export const newPurse = () => ({ coins: 0, steps: { ...NO_STEPS }, paint: '', goals: {}, again: {}, misses: {}, wins: 0, duel: { met: 0, won: 0, beat: 0 }, goods: 0, paid: {}, flame: 0, smoke: 0 });
 
-/** Puts what a finished race pays into the purse, and says what it was. The goal of a race pays once in each round. */
+/**
+ * Puts what a finished race pays into the purse, and says what it was. `race` holds the `stars` won, or the `place` where they
+ * go by it. The goal of a race pays once in each round.
+ */
 export function earn(purse, game, key, { met = false, round = 1, ...race }) {
   const had = purse.goals[key] ?? 0;
   const paid = payFor(game, { ...race, round, goal: met && !(had & round) });
@@ -74,7 +77,7 @@ export function paintsOf(purse, game, keys) {
   return [...paints, { name: written(game.words.rival_paint, { rival: name }), colour, id: RIVAL_PAINT, won: owns(purse, RIVAL_PAINT) }];
 }
 
-/** Only what makes sense of a stored purse, whatever it was. */
+/** Only what makes sense of a stored purse, whatever it was. `keys` are those of the races, in order. */
 export function cleanPurse(data, game, keys) {
   const purse = newPurse();
   const { coins, steps, paint, goals, again, misses, wins, duel, goods, paid, flame, smoke } = data && typeof data === 'object' ? data : {};
@@ -87,7 +90,7 @@ export function cleanPurse(data, game, keys) {
   const { flames = [], smokes = [] } = game.rewards.shop ?? {};
   if (owns(purse, `flame.${flame}`) && flames[flame - 1]) purse.flame = flame;
   if (owns(purse, `smoke.${smoke}`) && smokes[smoke - 1]) purse.smoke = smoke;
-  for (const key of keys) {
+  for (const [i, key] of keys.entries()) {
     const met = goals && Object.hasOwn(goals, key) ? whole(goals[key], 3) : 0;
     if (met) purse.goals[key] = met;
     const bought = paid && Object.hasOwn(paid, key) ? whole(paid[key], 3) : 0;
@@ -98,8 +101,7 @@ export function cleanPurse(data, game, keys) {
     }
     const one = again && Object.hasOwn(again, key) ? again[key] : null;
     if (!one) continue;
-    const best = one.best > 0 && one.best < 36000 ? Math.round(one.best * 1000) / 1000 : 0;
-    purse.again[key] = { stars: whole(one.stars, 3), best };
+    purse.again[key] = { stars: whole(one.stars, MOST_STARS), best: bestIn(game.races[i], one.best) };
   }
   if (paintsOf(purse, game, keys).some(({ id, won }) => won && id === paint)) purse.paint = paint;
   return purse;

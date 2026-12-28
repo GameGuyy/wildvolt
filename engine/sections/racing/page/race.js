@@ -4,7 +4,8 @@
 import { clamp, ease, light } from '../../../core/page/gl.js';
 import { letFall } from '../../../core/page/motion.js';
 import { paperColours } from '../../../core/ui/confetti.mjs';
-import { cloud, groundCar, sparks, trailCar } from './racers.js';
+import { HAPPEN } from './happenings.js';
+import { groundCar, sparks, trailCar } from './racers.js';
 import { openingSweep } from './chase.js';
 import { LEVELS } from '../../../core/page/quality.js';
 import { drive } from '../rules/drivers.mjs';
@@ -13,8 +14,6 @@ import { stepRace } from '../rules/sim.mjs';
 const STEP = 1 / 60;
 const SLOW = 0.32; // how fast time goes in slow motion
 const FIRE = ['#ff4d6d', '#ffd23f', '#35e0ff', '#7dff8a', '#c77dff'].map((c) => light(c).map((v) => v * 1.6));
-const TRICKS = { flat: 'spin', roll: 'roll', flip: 'flip' };
-const TIMES = ['', '', 'double', 'triple'];
 
 export class Run {
   /** `parts`: stage, racers, camera, sound, hud, input, settings, `feel()`, vibrate, what to do at the end, and `aside()`, where a card leaves room. */
@@ -145,8 +144,9 @@ export class Run {
     for (let i = 0; i < race.cars.length; i++) {
       const car = race.cars[i];
       const view = racers.shown[i];
-      groundCar(effects, view, car.air ? car.air.height : 0, air);
-      trailCar(effects, view, car, garage[view.car], effectState, dt);
+      const item = garage[view.car];
+      groundCar(effects, view, item, car.air ? car.air.height : 0, air);
+      trailCar(effects, view, car, item, effectState, dt);
     }
     const me = race.cars[0];
     if (me.wallRest > 0.1 && me.speed > 12 && !me.crashed) this.sparks(racers.shown[0], this.wallSide || 1, 1, 0.7);
@@ -178,81 +178,31 @@ export class Run {
   sparks(view, side, count, power) { sparks(this.stage.effects, view, side, Math.floor(count * this.feel().sparks + Math.random()), power); }
 
   happen(event) {
-    const { kind, car, power, other, n } = event;
-    const { hud, sound, racers, stage, race } = this;
-    const mine = car === 0;
-    const texts = this.game.words;
-    const view = racers.shown[car] ?? racers.shown[0];
-    const loud = mine ? 1 : clamp(1 - view.far / 60, 0, 1) * 0.6;
-    const { effects } = stage;
-    const smoke = SMOKE;
-    switch (kind) {
-      case 'count': hud.count(String(n)); sound.play('count'); this.buzz(20); break;
-      case 'go': hud.count(texts.go); sound.play('go'); this.buzz(60); this.shake(0.25); break;
-      case 'nitro': if (mine) { sound.play('nitro', 0.8, power > 0.5 ? 1.15 : 1); this.buzz(25); this.shake(0.3); } break;
-      case 'perfect': if (mine) { sound.play('perfect'); hud.say(texts.perfect, '#ffd23f', 3); this.buzz([20, 30, 50]); this.shake(0.55); } break;
-      case 'boost': if (mine) { sound.play('boost', 0.8); this.buzz(18); this.shake(0.25); } break;
-      case 'jump': if (mine) { sound.play('jump', 0.8); if (power > 0.42) this.slowly(0.5); } break;
-      case 'land':
-        if (loud > 0.1) sound.play('land', loud);
-        if (view.far < 80) cloud(effects, view, 9, this.effectState.dust?.tone ?? smoke, 0.8);
-        if (mine) { this.shake(0.45 + power * 0.35); this.buzz(45); }
-        break;
-      case 'trick': if (mine) {
-        const text = `${[TIMES[Math.min(n, 3)], TRICKS[race.cars[0].trick] ?? 'trick'].filter(Boolean).map((key) => texts[key]).join(' ')}!`;
-        hud.say(text[0].toUpperCase() + text.slice(1), '#7dff8a', 2);
-        sound.play('trick');
-      } break;
-      case 'near': if (mine) { hud.say(texts.near_miss, '#fff', 1); sound.play('near', 0.9, 1.1); } break;
-      case 'hit':
-        if (loud > 0.05) sound.play('hit', loud * (0.4 + power * 0.6), 0.9 + power * 0.2);
-        if (view.far < 70) this.sparks(view, 1, 8, 0.8);
-        if (mine || other === 0) { this.shake(0.25 + power * 0.45); this.buzz(30); }
-        break;
-      case 'wall':
-        if (view.far < 70) this.sparks(view, n, 7, 0.5 + power);
-        if (mine) { this.wallSide = n; sound.play('wall', 0.35 + power * 0.65); this.shake(0.15 + power * 0.5); this.buzz(20); }
-        break;
-      case 'crash':
-        if (loud > 0.05) sound.play('crash', loud);
-        if (view.far < 110) { cloud(effects, view, 14, smoke, 1.2); this.sparks(view, 1, 14, 1.4); this.sparks(view, -1, 14, 1.4); }
-        if (mine) { this.shake(1); this.buzz(140); this.slowly(0.35); hud.say(texts.crash, '#ff6b5e', 3); }
-        break;
-      case 'back': view.flash = 1; if (mine) sound.play('up', 0.8); break;
-      case 'knockout':
-        if (mine) { hud.say(texts.knockout, '#ff8a3d', 4); sound.play('knockout'); this.shake(0.7); this.buzz([40, 30, 80]); this.slowly(0.55); }
-        break;
-      case 'knocked': if (mine) { hud.say(texts.knocked_out, '#ff6b5e', 4); sound.play('knockout', 0.8, 0.85); } break;
-      case 'lap': if (mine) sound.play('lap'); break;
-      case 'last_lap': if (mine) { this.last = true; hud.say(texts.last_lap, '#ffd23f', 3); } break;
-      case 'place': if (mine && race.time > 2) sound.play(power ? 'up' : 'down', 0.45); break;
-      case 'finish': if (mine) this.finish(); break;
-      default:
-    }
+    const { shown } = this.racers;
+    HAPPEN[event.kind]?.(this, event, event.car === 0, shown[event.car] ?? shown[0]);
   }
 
   finish() {
-    const { sound, race } = this;
-    const me = race.cars[0];
+    const { sound } = this;
+    const { won, stars } = this.race.result;
     this.ended = this.time || 0.001;
     this.last = false;
     this.fast = false;
-    sound.play('crowd', me.place <= 3 ? 1 : 0.55);
+    sound.play('crowd', stars ? 1 : 0.55);
     sound.setMusic('end');
-    if (this.rewards) setTimeout(() => sound.play(me.place > 3 ? 'down' : 'fanfare', 0.8, me.place === 1 ? 1 : 0.8), 450);
+    if (this.rewards) setTimeout(() => sound.play(stars ? 'fanfare' : 'down', 0.8, won ? 1 : 0.8), 450);
     this.buzz([60, 40, 120]);
     this.slowly(0.6);
-    this.hud.last(me.place === 1 ? this.game.words.win : this.game.words.finish);
+    this.hud.last(won ? this.game.words.win : this.game.words.finish);
     const { confetti } = this.feel();
-    if (me.place === 1 && confetti) letFall(confetti, paperColours(this.hud.screens.p));
-    if (!this.trial) this.whenFinished(me.place, me.finishedAt);
+    if (won && confetti) letFall(confetti, paperColours(this.hud.screens.p));
+    if (!this.trial) this.whenFinished();
   }
 
-  /** Fireworks for the first three. */
+  /** Fireworks for a race that won a star. */
   celebrate(dt) {
-    const me = this.race.cars[0];
     this.fireAt -= dt;
-    if (me.place > 3 || this.fireAt > 0 || this.time - this.ended > 14) return;
+    if (!this.race.result.stars || this.fireAt > 0 || this.time - this.ended > 14) return;
     this.fireAt = 0.3 + Math.random() * 0.25;
     const view = this.racers.shown[0];
     const [r, g, b] = FIRE[Math.floor(Math.random() * FIRE.length)];
@@ -292,4 +242,3 @@ export class Run {
     steps[this.taught]?.();
   }
 }
-const SMOKE = [0.72, 0.72, 0.74];

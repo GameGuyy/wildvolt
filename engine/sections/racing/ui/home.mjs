@@ -25,9 +25,10 @@ export function goalOf(game, keys, { purse }, race, round) {
   };
 }
 
-/** The rival of a race: { name, tag, colour, says }. `moment` as for saysOf. */
+/** The rival of a race: { name, tag, colour, says }, or null in a race alone. `moment` as for saysOf. */
 export function rivalOf(game, { purse }, race, round, moment = 'says') {
   const rival = game.rivals[castFor(game, race, round)[0]];
+  if (!rival) return null;
   return { name: rival.name, tag: rival.tag, colour: rival.colour, says: saysOf(game, rival, moment, purse.duel) };
 }
 
@@ -194,7 +195,7 @@ export function homePieces(ctx, facts, places, { wide, dial }) {
   return pieces(places, {
     upgrades: () => upgrades(ctx, facts, wide, dial),
     goal: () => goalLine(ctx, facts.goal),
-    rival: () => rivalLine(ctx, facts.rival),
+    ...(facts.rival ? { rival: () => rivalLine(ctx, facts.rival) } : {}),
     ...(facts.why ? { why: () => why(ctx, facts.why) } : {}),
   });
 }

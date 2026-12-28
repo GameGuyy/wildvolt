@@ -10,6 +10,8 @@ import { makeFinder } from '../kit/source.mjs';
 import { carPicture } from '../kit/scene.mjs';
 import { SCREENS, STYLES } from '../ui/styles.mjs';
 import { finishScreen } from '../ui/finish.mjs';
+import { lapText, playingScreen, secondsOn } from '../ui/playing.mjs';
+import { resultText } from '../ui/text.mjs';
 import { contrast, paletteOf } from '../../../core/ui/style.mjs';
 import { inkOn } from '../../../core/ui/skin.mjs';
 import { walk } from '../../../core/ui/layout.mjs';
@@ -199,7 +201,7 @@ test('after a race without stars the large button is Again, and the player stand
   const finish = (base, end) => {
     game.style = { ...game.style, base };
     game.screens.finish = { ...game.screens.finish, arrange: STYLES[base].screens.finish.arrange };
-    const { placed } = placeScreen(game, 'finish', (about) => finishScreen(about, { seconds: 80, race: 'First', news: [], hasNext: true, ...end }), [800, 360]);
+    const { placed } = placeScreen(game, 'finish', (about) => finishScreen(about, { result: resultText(game.words, {}, 80), race: 'First', news: [], hasNext: true, ...end }), [800, 360]);
     return placed.parts.flatMap((part) => [...walk(part.node)].map(([node]) => node));
   };
   const three = [1, 2, 3].map((place) => ({ place, name: `Rival ${place}` }));
@@ -212,6 +214,27 @@ test('after a race without stars the large button is Again, and the player stand
     const podium = [...three.map((one) => (one.place === place ? { place, me: true } : one)), ...(place > 3 ? [{ place, me: true }] : [])];
     const texts = finish('chrome', { place, stars: 1, podium }).map((node) => node.text);
     assert.ok(texts.includes(`You ${place}`) || (texts.includes('You') && texts.includes(String(place))), `${place}: ${texts}`);
+  }
+});
+
+test('a race shows what is true for it: no place alone, laps without an end, and the seconds that are left', () => {
+  const { game } = made('');
+  const race = (more) => ({ time: 5.4, clock: 2.57, cars: [{ finishedAt: 0 }], rules: { end: [{ when: 'done' }] }, ...more });
+  assert.deepEqual([race(), race({ cars: [{ finishedAt: 4 }] }), race({ rules: { clock: { from: 8 }, end: [] } }), race({ rules: { end: [{ when: 'out' }, { when: 'time', at: 60 }] } }), race({ time: 61, rules: { end: [{ when: 'time', at: 60 }] } })].map(secondsOn), [5.4, 4, 2.57, 54.6, 0]);
+  assert.deepEqual([[1, 1], [2, 3], [4, Infinity]].map(([lap, laps]) => lapText(game.words, lap, laps)), ['Sprint', 'Lap 2/3', 'Lap 4']);
+  const now = { place: 1, lap: 'Lap 1/3', clock: '0:41.7', speed: 200, nitro: 0.5, track: null, dots: () => {} };
+  for (const base of Object.keys(STYLES)) for (const size of [[800, 360], [667, 320], [360, 800], [360, 640]]) {
+    const { game: own } = made(`style { base: ${base} }`);
+    const partsWith = (cars, places = own.screens.playing.places) => {
+      const { placed } = placeScreen(own, 'playing', (about) => playingScreen(about, { ...now, cars }, places), size);
+      assert.deepEqual(placed.clashes, [], `${base} ${size} ${cars}`);
+      return placed.parts.map(({ name }) => name);
+    };
+    assert.ok(partsWith(2).includes('place'));
+    for (const places of [undefined, { place: { place: 'top' } }]) {
+      const alone = partsWith(1, places);
+      assert.ok(!alone.includes('place') && alone.includes('lap') && alone.includes('map'), `${base} ${size}: ${alone}`);
+    }
   }
 });
 
@@ -296,7 +319,7 @@ test('the buttons after a race stay in their corner for every place', () => {
   for (const size of [[800, 360], [844, 390], [667, 320]]) {
     for (let place = 1; place <= 6; place++) {
       const podium = [1, 2, 3].map((n) => ({ place: n, name: 'Sand Hopper', me: n === place }));
-      const end = { place, seconds: 80, stars: place < 4 ? 4 - place : 0, race: 'Harbour Run', news: ['New best time!'], hasNext: true, podium: place > 3 ? [...podium, { place, me: true }] : podium };
+      const end = { place, result: resultText(game.words, {}, 80), stars: place < 4 ? 4 - place : 0, race: 'Harbour Run', news: ['New best time!'], hasNext: true, podium: place > 3 ? [...podium, { place, me: true }] : podium };
       const { placed } = placeScreen(game, 'finish', (about) => finishScreen(about, end), size);
       assert.deepEqual(placed.clashes, [], `${size} ${place}`);
       const { box } = placed.parts.find(({ name }) => name === 'do');

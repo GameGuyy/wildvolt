@@ -95,7 +95,7 @@ test('home tells why the next race is worth it, and what the rival says changes 
   const later = player(game, ({ purse }) => { purse.duel.met = 1; });
   assert.notEqual(says(fresh), says(later));
   // The second round has goals and rivals of its own.
-  const again = player(game, (progress) => { for (const race of game.races) noteRace(progress, race, 1, 80); });
+  const again = player(game, (progress) => { for (const race of game.races) noteRace(progress, race, { stars: 1, value: 80 }); });
   const second = says(again, { round: 2 });
   assert.match(second, /Second round/);
   assert.match(second, /3 long drifts/);
@@ -159,6 +159,6 @@ test('a game without rewards has none of this, not in its screens and not in its
     const page = section.page(game, { gameId: 'old', version: 1 });
     for (const sign of ['coinCount', '[coins:', 'then_']) assert.ok(!page.includes(sign), `${base}: ${sign}`);
   }
-  assert.equal(onlyUsed('a={"[coins:on":0,b(){},"]coins:on":0,c:1}', {}), 'a={c:1}');
-  assert.equal(onlyUsed('a={"[coins:on":0,b(){},"]coins:on":0,"[coins:off":0,c:1,"]coins:off":0}', { rewards: {} }), 'a={b(){},}');
+  assert.equal(onlyUsed('a={"[coins:on":0,b(){},"]coins:on":0,c:1}', {}, { coins: new Set(['off']) }), 'a={c:1}');
+  assert.equal(onlyUsed('a={"[coins:on":0,b(){},"]coins:on":0,"[coins:off":0,c:1,"]coins:off":0}', {}, { coins: new Set(['on']) }), 'a={b(){},}');
 });

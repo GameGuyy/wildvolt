@@ -1,10 +1,38 @@
-// The numbers behind coins and upgrades: what a race pays, what a step costs, what it does to a car, and how fast the
-// rivals of a race may be. The race, the page and the kit all use this file.
+// The numbers behind stars, coins and upgrades: what a race is worth, what it pays, what a step costs, what it does to a car,
+// and how fast the rivals of a race may be. The race, the page and the kit all use this file.
 import { clamp } from '../../../core/maths.mjs';
 
+// ---- What a race is worth ----
+
+export const MOST_STARS = 3;
+/** The stars of a place. Only the referee asks, and who plans a race that nobody has driven yet: a driven one has its `result`. */
+export const starsFor = (place) => (place > 0 ? Math.max(0, MOST_STARS + 1 - place) : 0);
+
+/** What the best of a race is kept in. A race that says nothing else has a time. */
+export const TIME = { of: 'time', better: 'less' };
+/** The best of a race as it may be kept, to a thousandth, or 0 for none and for what makes no sense. */
+export function bestIn({ measure = TIME }, value) {
+  let most = 36000; // ten hours
+  /*! [rule:measure */
+  if (measure.of !== 'time') most = 1e9; // points or metres
+  /*! ]rule:measure */
+  return Number.isFinite(value) && value > 0 && value < most ? Math.round(value * 1000) / 1000 : 0;
+}
+/** Is `value` better than the best so far? 0 is none. */
+export function isBetter({ measure = TIME }, value, best) {
+  /*! [rule:measure */
+  if (measure.better === 'more') return value > best;
+  /*! ]rule:measure */
+  return value > 0 && (!best || value < best);
+}
+
+// ---- Steps ----
+
+/*! [coins:on */
 /** The three things that can be upgraded. They belong to the player, not to a car. */
 export const LINES = ['engine', 'tyres', 'nitro'];
 export const MOST_STEPS = 3;
+/*! ]coins:on */
 export const NO_STEPS = { engine: 0, tyres: 0, nitro: 0 };
 
 /** What each step adds. A test holds that no step is worth less than 0.8 percent of the time of a race. */
@@ -16,6 +44,8 @@ export const STEP = {
 
 /** The top speed that a player brings to a race, as on the dial. */
 export const topOf = (car, steps = NO_STEPS) => car.speed * (1 + STEP.top * steps.engine);
+
+// ---- Rivals ----
 
 /** The least share of the player's own speed that rivals have, in each round. */
 const LEAST = [0.95, 0.98];
@@ -38,20 +68,26 @@ export function rivalSpeed(race, brought, round = 1, misses = 0, wins = 0) {
   return speed * (misses ? 1 - MERCY[Math.min(MOST_MISSES, misses)] : 1 + CHASED * Math.min(MOST_WINS, wins));
 }
 
+/*! [coins:on */
+// ---- Money ----
+
 /** The price of the next step of a line, or 0 when it has them all. */
 export const priceOf = (game, steps, line) => game.rewards.prices[steps[line]] ?? 0;
 
 /**
- * What a finished race pays: { place, skill, goal, all }. `goal` is true only when the goal was met for the first time.
- * Clean drifts and perfect nitros count up to a limit, so that nobody has to drive for coins.
+ * What a finished race pays: { place, skill, goal, all }. It goes by the stars, so a race without one pays like the last
+ * place. `goal` is true only when the goal was met for the first time. Clean drifts and perfect nitros count up to a limit,
+ * so that nobody has to drive for coins. What is no number counts as nothing.
  */
-export function payFor(game, { place, drifts = 0, perfects = 0, goal = false, round = 1 }) {
+export function payFor(game, { place, stars = starsFor(place), drifts, perfects, goal = false, round = 1 }) {
   const { pay, clean, perfect, most, goal: prize, again } = game.rewards;
   const times = round > 1 ? again : 1;
+  const rank = MOST_STARS - Math.min(MOST_STARS, Math.max(0, Math.floor(stars) || 0));
   const out = {
-    place: Math.round(pay[Math.min(place, pay.length) - 1] * times),
-    skill: Math.round(Math.min(most, drifts * clean + perfects * perfect) * times),
+    place: Math.round(pay[Math.min(rank, pay.length - 1)] * times),
+    skill: Math.round(Math.min(most, (drifts || 0) * clean + (perfects || 0) * perfect) * times),
     goal: goal ? Math.round(prize * times) : 0,
   };
   return { ...out, all: out.place + out.skill + out.goal };
 }
+/*! ]coins:on */

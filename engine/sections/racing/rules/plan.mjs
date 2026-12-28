@@ -4,7 +4,7 @@
 import { clamp } from '../../../core/maths.mjs';
 import { castFor } from './cast.mjs';
 import { STYLES, drive } from './drivers.mjs';
-import { LINES, MOST_STEPS, MOST_WINS, NO_STEPS, payFor, priceOf, topOf } from './rewards.mjs';
+import { LINES, MOST_STARS, MOST_STEPS, MOST_WINS, NO_STEPS, payFor, priceOf, topOf } from './rewards.mjs';
 import { createRace, stepRace } from './sim.mjs';
 import { Watch } from './watch.mjs';
 import { CAST_WORDS } from '../ui/reward-words.mjs';
@@ -32,12 +32,11 @@ export function rewardsFor(coins, shop = {}) {
 
 // ---- What two kinds of player own by each race ----
 
-/** Always second, with half of the goals; and the one who wins it all. `skill`: how much of the most they drive in. */
+/** Always second, which is two stars, with half of the goals; and the one who wins it all. `skill`: how much of the most they drive in. */
 const PLAYERS = {
-  second: { place: 2, skill: 0.5, goal: (index) => index % 2 === 1 },
-  first: { place: 1, skill: 0.8, goal: () => true },
+  second: { stars: 2, skill: 0.5, goal: (index) => index % 2 === 1 },
+  first: { stars: MOST_STARS, skill: 0.8, goal: () => true },
 };
-export const starsFor = (place) => Math.max(0, 4 - place);
 
 /** The quickest car that this many stars open. */
 export function carBy(game, stars) {
@@ -51,7 +50,7 @@ export function carBy(game, stars) {
  * the first places in a row before the race, `had` is what was in the purse, and `won` the cars that its stars open.
  */
 export function walk(game, player) {
-  const { place, skill, goal } = PLAYERS[player];
+  const { stars: worth, skill, goal } = PLAYERS[player];
   const { clean, most } = game.rewards;
   const rows = [];
   let steps = { ...NO_STEPS };
@@ -59,8 +58,8 @@ export function walk(game, player) {
   let left = 0;
   for (const round of ROUNDS) {
     game.races.forEach((_, index) => {
-      const row = { round, index, wins: place === 1 ? Math.min(MOST_WINS, rows.length) : 0, car: carBy(game, stars).name, steps, stars, had: left, buys: [], won: [] };
-      row.earned = payFor(game, { place, drifts: most * skill / clean, goal: goal(index), round }).all;
+      const row = { round, index, wins: worth === MOST_STARS ? Math.min(MOST_WINS, rows.length) : 0, car: carBy(game, stars).name, steps, stars, had: left, buys: [], won: [] };
+      row.earned = payFor(game, { stars: worth, drifts: most * skill / clean, goal: goal(index), round }).all;
       left += row.earned;
       for (;;) {
         // The cheapest first, so all three lines grow together.
@@ -71,7 +70,7 @@ export function walk(game, player) {
         row.buys.push(`${line} ${steps[line]}`);
       }
       const before = stars;
-      if (round === 1) stars += starsFor(place);
+      if (round === 1) stars += worth;
       row.won = game.cars.filter((car) => car.stars > before && car.stars <= stars).map(({ name }) => name);
       row.left = left;
       rows.push(row);
@@ -143,7 +142,7 @@ function keyFor(text) {
   return (4294967296 * (2097151 & b) + (a >>> 0)).toString(36);
 }
 
-const NUMBERS = ['place', 'time', 'perfects', 'drifts', 'hits'];
+const NUMBERS = ['place', 'stars', 'time', 'perfects', 'drifts', 'hits'];
 /** Kept answers come from a file that anybody can change. */
 const isRun = (run) => Boolean(run) && NUMBERS.every((key) => Number.isFinite(run[key])) && ['forks', 'ahead'].every((key) => typeof run[key] === 'boolean');
 
@@ -161,24 +160,24 @@ class Tries {
     this.roads = new Map(game.tracks.map(({ name, look, ...road }) => [name, keyFor(JSON.stringify(road))]));
   }
 
-  /** What a driver does: { place (0: not finished), time, perfects, drifts, forks (all taken), hits, ahead (of the main rival) }. `alone`: without rivals. */
+  /** What a driver does: { place (0: not finished), stars, time, perfects, drifts, forks (all taken), hits, ahead (of the main rival) }. `alone`: without rivals. */
   drive({ index, round, car, steps }, style, seed, alone = false) {
     const race = this.game.races[index];
     const rivals = alone ? 0 : race.rivals;
-    const { laps, level, pace, share, gear } = race;
-    const key = keyFor(JSON.stringify([this.all, this.roads.get(race.track), index, round, car, steps, rivals, laps, level, pace, share, gear, style, seed]));
+    const { laps, level, pace, share, gear, rules } = race;
+    const key = keyFor(JSON.stringify([this.all, this.roads.get(race.track), index, round, car, steps, rivals, laps, level, pace, share, gear, style, seed, rules]));
     const known = this.kept.get(key);
     if (isRun(known)) return known;
     const now = createRace({ ...this.game, races: this.game.races.map((one) => (one === race ? { ...race, rivals } : one)) }, index, { seed, car, steps, round });
     const who = this.game.rivals.findIndex(({ main }) => main);
     const watches = [{ kind: 'no_walls' }, { kind: 'long_drift', size: Infinity }, { kind: 'shortcuts' }, { kind: 'beat_rival', who }].map((goal) => new Watch(now, goal));
     const [walls, drifts, forks, duel] = watches;
-    while (now.phase !== 'finished' && now.time < LONGEST_TRY) {
+    while (!now.result && now.time < LONGEST_TRY) {
       stepRace(now, drive(now, 0, style));
       for (const watch of watches) watch.note(now);
     }
     const out = {
-      place: now.phase === 'finished' ? now.cars[0].place : 0, time: Math.round(now.time * 1000) / 1000,
+      place: now.result ? now.cars[0].place : 0, stars: now.result?.stars ?? 0, time: Math.round(now.time * 1000) / 1000,
       perfects: drifts.perfects, drifts: drifts.at, forks: forks.ready, hits: walls.at, ahead: duel.ready,
     };
     this.kept.set(key, out);
@@ -195,10 +194,10 @@ class Tries {
 }
 
 /** Has a run done what a goal asks for? For the star see `starred`; only `no_walls` is nothing without it. */
-const does = ({ kind, size }, { place, time, perfects, drifts, forks, hits, ahead }) => ({
-  no_walls: hits <= 1 && starred({ place }), shortcuts: forks, perfect_nitro: perfects >= size, time: place > 0 && time < size, long_drift: drifts >= size, beat_rival: ahead && starred({ place }),
+const does = ({ kind, size }, { place, stars, time, perfects, drifts, forks, hits, ahead }) => ({
+  no_walls: hits <= 1 && stars > 0, shortcuts: forks, perfect_nitro: perfects >= size, time: place > 0 && time < size, long_drift: drifts >= size, beat_rival: ahead && stars > 0,
 }[kind]);
-const starred = ({ place }) => place > 0 && starsFor(place) > 0;
+const starred = ({ stars }) => stars > 0;
 
 /** How often a goal is tried by whoever goes for it, and by the person who does not think of it. */
 const MEANT = 5;

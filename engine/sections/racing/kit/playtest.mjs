@@ -2,7 +2,8 @@
 // happened. Nothing here judges; that is for `checks.mjs`.
 import { drive } from '../rules/drivers.mjs';
 import { newPerson, playOn } from './person.mjs';
-import { PLAIN, carBy, starsFor, walk } from '../rules/plan.mjs';
+import { PLAIN, carBy, walk } from '../rules/plan.mjs';
+import { starsFor } from '../rules/rewards.mjs';
 import { KMH, createRace, stepRace } from '../rules/sim.mjs';
 import { buildTrack, rampAt } from '../rules/track.mjs';
 
@@ -35,8 +36,8 @@ export function roadOf(game, race) {
   return { def, track, distance: track.loop ? track.length * race.laps : track.finish };
 }
 
-/** Roughly how long a race takes, in seconds, before anybody has driven it. */
-const guessTime = (game, race, car) => 6 + roadOf(game, race).distance / (0.95 * car.speed / KMH);
+/** Roughly how long a race takes, in seconds, before anybody has driven it. One that ends by time takes no longer than that. */
+const guessTime = (game, race, car) => 6 + Math.min(roadOf(game, race).distance / (0.95 * car.speed / KMH), ...(race.rules?.end ?? []).map(({ when, at }) => (when === 'time' ? at : Infinity)));
 
 /** How often each driver races each race: the same on every computer. */
 function roundsFor(game) {
@@ -71,7 +72,7 @@ function extrasFor(game, index) {
 function moreOf(extra, runs) {
   if (runs.length < EXTRA_ROUNDS) return true;
   if (runs.length >= MOST_EXTRA) return false;
-  const won = runs.filter(({ place }) => place === 1).length;
+  const won = runs.filter(({ stars }) => stars === 3).length;
   return extra === 'plain' ? won * 2 >= runs.length : won === 0;
 }
 
@@ -83,7 +84,8 @@ export function raceOnce(game, raceIndex, { style, seed, car, steps, round, miss
   const me = race.cars[0];
   const { track } = race;
   const out = {
-    style, seed, finished: false, time: 0, place: 0, lead: 0, stuck: null,
+    // `stars` and `value` are those of the referee: see referee.mjs. A race that was stopped has neither.
+    style, seed, finished: false, time: 0, place: 0, stars: 0, value: null, lead: 0, stuck: null,
     crashes: [], walls: [], drifts: 0, bursts: 0, perfect: 0, near: 0, knockouts: 0, knocked: 0, changes: 0,
     // By number, for all cars together: jumps and tricks of each ramp, cars on each pad and in each shortcut. Pad 1 of
     // shortcut 0 is 'fork 0.1'.
@@ -116,7 +118,7 @@ export function raceOnce(game, raceIndex, { style, seed, car, steps, round, miss
       if (driver.fork >= 0 && forks[i] < 0) count(out.forks, driver.fork);
       forks[i] = driver.fork;
     });
-    if (race.phase === 'racing' && race.steps % (5 * STEPS) === 0) {
+    if (race.phase === 'racing' && !me.out && race.steps % (5 * STEPS) === 0) {
       if (race.time > 8 && me.dist - from < LEAST_WAY) out.stuck ??= Math.round(me.s);
       from = me.dist;
     }
@@ -124,13 +126,22 @@ export function raceOnce(game, raceIndex, { style, seed, car, steps, round, miss
   }
   out.finished = race.phase === 'finished';
   out.time = Math.round(race.time * 10) / 10;
-  out.place = me.place;
-  // Seconds in front of the next car, or behind the winner when below 0.
-  const other = race.cars[race.order[0] === 0 ? race.order[1] : race.order[0]];
-  const lead = me.place === 1 ? (me.dist - other.dist) / Math.max(20, other.speed) : (other.finishedAt || race.time) - race.time;
-  out.lead = Math.round(lead * 10) / 10;
+  out.place = race.result?.place ?? me.place;
+  if (race.result) ({ stars: out.stars, value: out.value } = race.result);
+  out.lead = Math.round(leadOf(race) * 10) / 10;
   return out;
 }
+
+/** Seconds that the player is in front of the next car, or behind the winner when below 0. Alone there is no lead. */
+function leadOf({ cars, order, time }) {
+  const [me] = cars;
+  const other = cars[order[0] === 0 ? order[1] : order[0]];
+  if (!other) return 0;
+  return me.place === 1 ? (me.dist - other.dist) / Math.max(20, other.speed) : (other.finishedAt || time) - time;
+}
+
+/** The stars that a person in the middle of these runs would have. */
+const starsIn = (race, runs) => (race.rules ? Math.floor(middle(runs.map(({ stars }) => stars))) : starsFor(Math.round(middle(runs.map(({ place }) => place)))));
 
 /** The number of the pad nearest to `s`. */
 function nearest(pads, s) {
@@ -178,7 +189,7 @@ export function playtest(game, before = null, until = Infinity) {
     }
     // A race that nobody won yet is tried some more, before it is called one that cannot be won.
     const careful = () => record.runs.filter(({ style }) => style === 'careful');
-    while (game.rewards && !record.long && careful().length < MOST_EXTRA && !careful().some(({ place }) => place === 1)) {
+    while (game.rewards && !record.long && careful().length < MOST_EXTRA && !careful().some(({ stars }) => stars === 3)) {
       if (late()) return all;
       record.runs.push(raceOnce(game, index, { style: 'careful', seed: 1 + careful().length, car: record.car, steps: record.steps }));
     }
@@ -186,12 +197,12 @@ export function playtest(game, before = null, until = Infinity) {
       const runs = record.extra[what] ??= [];
       while (moreOf(what, runs)) {
         if (late()) return all;
-        const { place, time } = raceOnce(game, index, { style, seed: 1 + runs.length, car: row.car, steps: row.steps, round: row.round, wins: row.wins });
-        runs.push({ place, time });
+        const { place, time, stars: won } = raceOnce(game, index, { style, seed: 1 + runs.length, car: row.car, steps: row.steps, round: row.round, wins: row.wins });
+        runs.push({ place, time, stars: won });
       }
     }
-    const places = record.runs.filter(({ style }) => style === 'average').map(({ place }) => place);
-    if (places.length) record.won = starsFor(Math.round(middle(places)));
+    const average = record.runs.filter(({ style }) => style === 'average');
+    if (average.length) record.won = starsIn(game.races[index], average);
     stars += record.won;
     all.races.push(record);
     all.open = null;

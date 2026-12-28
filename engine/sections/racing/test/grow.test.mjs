@@ -1,7 +1,7 @@
 // What an upgrade changes on the car, so that it is seen: wider tyres, larger exhausts, a larger wing.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { carShape, wheelsOf } from '../page/carshape.js';
+import { carShape, wheelsOf } from '../page/carbody.js';
 
 const BODIES = ['wedge', 'coupe', 'muscle', 'rally', 'hyper', 'buggy'];
 const NONE = { engine: 0, tyres: 0, nitro: 0 };

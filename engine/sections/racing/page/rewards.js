@@ -16,7 +16,7 @@ import { gapText, goalNow } from '../ui/duel.mjs';
 import { LANDS, leadOf, paceOf, payFacts, wonScreen } from '../ui/payday.mjs';
 import { gainText } from '../ui/reward-texts.mjs';
 import { shelfOf, shelfScreen } from '../ui/shelf.mjs';
-import { vivid } from './cars.js';
+import { vivid } from './paint.js';
 import { missesOf, winsOf } from './save.js';
 
 const $ = (id) => document.getElementById(id);
@@ -107,12 +107,15 @@ export class Rewards {
     const { game } = this;
     this.finished = false;
     this.watch = new Watch(race, game.races[index].goals[round - 1]);
-    this.duel = new Duel(race, 1);
-    this.rival = game.rivals[race.cars[1].who];
+    // Whoever races alone has no rival.
+    const [, first] = race.cars;
+    this.duel = new Duel(race, first ? 1 : -1);
+    this.rival = game.rivals[first?.who];
     this.passed = '';
-    this.named = null; // the tag is written again: another race can have another rival
+    this.tag?.remove(); // another race can have another rival, or none
+    this.tag = this.named = null;
     this.saidAt = -AGAIN;
-    this.line = `${this.rival.name}: ${rivalOf(game, this.progress, index, round).says}`;
+    this.line = this.rival ? `${this.rival.name}: ${rivalOf(game, this.progress, index, round).says}` : '';
     // A goal that has paid already is not asked for again.
     this.extra = { goal: this.purse.goals[this.keys[index]] & round ? null : goalNow(this.watch, game.words), gap: index === this.keys.length - 1 ? this.rival : null };
     return this.extra;
@@ -128,7 +131,7 @@ export class Rewards {
   tellRace({ race, hud, racers, camera, ended }) {
     const { extra, watch, duel, rival, passed, sound } = this;
     const { words } = this.game;
-    this.nameOver(racers.shown[1], camera, hud.about, ended);
+    if (rival) this.nameOver(racers.shown[1], camera, hud.about, ended);
     if (ended) return;
     // Words are made only when something has changed: this runs in every frame.
     if (extra.goal) hud.set('goal', watch.ready ? 'ready' : watch.lost ? 'lost' : watch.of < 2 || watch.goal.kind === 'time' ? 0 : watch.at, (now) => {
@@ -149,7 +152,7 @@ export class Rewards {
   /** The name of the rival on a small tag over that car, while it is near and before the eye. */
   nameOver(view, camera, { p, style }, ended) {
     const tag = this.tag ??= $('flash').appendChild(document.createElement('i'));
-    const to = view.pos.map((v, i) => v + view.baseUp[i] * 1.9 - camera.eye[i]);
+    const to = view.pos.map((v, i) => v + view.baseUp[i] * (view.box.tall + 0.6) - camera.eye[i]);
     const along = (way) => to.reduce((sum, v, i) => sum + v * way[i], 0);
     const far = along(camera.forward);
     const seen = !ended && this.game.screens.playing.places.rival?.place !== 'off' && view.shown && far > 4 && far < NEAR;
@@ -167,18 +170,17 @@ export class Rewards {
   // ---- The finish ----
 
   /** Takes a finished race into the purse. Gives what the finish shows. */
-  finish({ cars }, index, round, stars) {
+  finish({ cars, result: { stars, ranked } }, index, round) {
     const { game, keys, progress, purse, watch } = this;
     const [{ place }, other] = cars;
     const had = purse.coins;
-    const ahead = place < other.place;
-    const rival = rivalOf(game, progress, index, round, ahead ? 'says_lost' : 'says_won');
+    const rival = rivalOf(game, progress, index, round, place < other?.place ? 'says_lost' : 'says_won');
     const main = cars.find(({ who }) => game.rivals[who]?.main);
     noteDuel(purse, main ? place < main.place : null);
-    const paid = earn(purse, game, keys[index], { place, drifts: watch.drifts, perfects: watch.perfects, met: watch.met, round });
+    const paid = earn(purse, game, keys[index], { stars, drifts: watch.drifts, perfects: watch.perfects, met: watch.met, round });
     this.finished = true;
     this.at = { car: progress.car, race: index, round, stars };
-    this.pay = payFacts(game, keys, progress, { ...this.at, paid, had, rival });
+    this.pay = payFacts(game, keys, progress, { ...this.at, paid, had, rival, ranked });
     return this.pay;
   }
 

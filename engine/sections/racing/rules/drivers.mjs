@@ -1,6 +1,6 @@
 // Drivers: the rivals in every race, and the test players that try a game before a person does.
 // They see the road and the cars, and they answer with the same three controls as a thumb.
-import { DRIFT_KEEPS, DRIFT_LEAN, DRIFT_STEER, FOLLOW, driftRate } from './handling.mjs';
+import { COUNTDOWN, DRIFT_KEEPS, DRIFT_LEAN, DRIFT_STEER, FOLLOW, driftRate, sinceLast } from './handling.mjs';
 import { clamp } from '../../../core/maths.mjs';
 import { MOODS } from './cast.mjs';
 import { valueAt } from './track.mjs';
@@ -19,9 +19,9 @@ export const STYLES = {
 
 /**
  * What a driver remembers. `random` is its own, so a test driver never changes the race's luck. `who` is a rival of the
- * game with a mood, or nothing.
+ * game with a mood, or nothing. `spot` is for a race that says where its rivals like to be: [from, to].
  */
-export function newMind(random, level, who) {
+export function newMind(random, level, who, spot) {
   const mood = MOODS[who?.mood] ?? {};
   const [luck, calm] = [random(), random()];
   const { brave = luck, steady = calm } = mood;
@@ -35,7 +35,7 @@ export function newMind(random, level, who) {
       line: 0.5 + 0.5 * steady, slips: 3.2 - 1.8 * level - steady, avoid: 0.5 + 0.5 * random(),
     },
     // Where this rival likes to be, in metres before or behind the player.
-    spot: -70 + 120 * random() + 25 * level,
+    spot: spot ? spot[0] + (spot[1] - spot[0]) * random() : -70 + 120 * random() + 25 * level,
     side: random() * 2 - 1,
     wait: 0, steer: 0, slip: 0, slipSide: 1, drifting: false, inBend: false, willDrift: false,
     fork: -1, takeFork: false, tapAt: -1, release: 0,
@@ -76,13 +76,14 @@ export function drive(race, index, style = 'average') {
 /** Looks at the road and decides about the wheel and the brake. */
 function look(race, car, mind, how) {
   const { track } = race;
+  const { ride } = car;
   const onFork = car.fork >= 0;
   const road = onFork ? track.forks[car.fork].path : track;
   const at = onFork ? car.along : car.s;
   const speed = Math.max(car.speed, 8);
   const near = 6 + speed * 0.42;
 
-  const half = valueAt(road, road.width, at + near) / 2 - 1.3;
+  const half = valueAt(road, road.width, at + near) / 2 - (ride.wide / 2 + 0.3);
   let aim = onFork ? 0 : valueAt(track, race.line, at + near) * how.line + mind.side * (1 - how.line) * half * 0.6;
   let free = false;
   if (!onFork) {
@@ -108,12 +109,14 @@ function look(race, car, mind, how) {
   // How sharp the road gets, and whether the tyres can take it at this speed.
   let sharpest = 0;
   let over = 0;
+  // It counts on a little less than the brake gives.
+  const slows = ride.brake * 8 / 9;
   for (let i = 0; i < 7; i++) {
     const metres = 4 + i * speed * 0.16;
     const bend = Math.abs(valueAt(road, road.curve, at + metres));
     if (bend > sharpest) sharpest = bend;
-    const can = Math.sqrt(car.hold / (0.74 * Math.max(bend, 0.0005))) / how.margin;
-    const then = Math.sqrt(can * can + 2 * 24 * Math.max(0, metres - 6));
+    const can = Math.sqrt(car.hold * ride.steer / (0.74 * Math.max(bend, 0.0005))) / how.margin;
+    const then = Math.sqrt(can * can + 2 * slows * Math.max(0, metres - 6));
     over = Math.max(over, speed / then);
   }
 
@@ -126,7 +129,7 @@ function look(race, car, mind, how) {
   if (free) mind.drifting = mind.input.brake = false;
   else steerDrift(car, mind, how, curve, sharpest, ahead, needed, over);
   if (!mind.drifting) {
-    const rate = Math.min(1.3, car.hold / speed);
+    const rate = Math.min(1.3, car.hold / speed) * ride.steer;
     const asked = clamp(needed / rate, -1, 1);
     mind.steer = clamp(asked * 0.86 + (mind.random() - 0.5) * 2 * how.wobble, -1, 1);
     mind.input.brake = over > 1.04 && !car.air;
@@ -150,7 +153,7 @@ function steerDrift(car, mind, how, curve, sharpest, ahead, needed, over) {
   if (bend && !mind.inBend) mind.willDrift = mind.random() < how.drifts;
   mind.inBend = bend;
   if (!mind.drifting) {
-    if (bend && mind.willDrift && sharpest > 1 / 135 && Math.abs(ahead) > 1 / 200 && ahead * curve > 0 && car.speed > 25 && !car.air && car.burst === 0) {
+    if (bend && mind.willDrift && sharpest > 1 / 135 && Math.abs(ahead) > 1 / 200 && ahead * curve > 0 && car.speed > car.ride.see && !car.air && car.burst === 0) {
       startDrift(mind, curve);
     }
     return;
@@ -218,11 +221,11 @@ function around(race, car, aim, half, how) {
   let nearest = 32;
   for (let i = 0; i < cars.length; i++) {
     const other = cars[i];
-    if (other === car || other.fork !== car.fork || other.crashed > 0) continue;
+    if (other === car || other.fork !== car.fork || other.crashed > 0 || other.out) continue;
     let gap = car.fork < 0 ? other.s - car.s : other.along - car.along;
     if (car.fork < 0 && track.loop) gap -= track.length * Math.floor(gap / track.length + 0.5);
     if (gap < 2 || gap > nearest || car.speed < other.speed - 1) continue;
-    const pass = 3 * how.avoid;
+    const pass = ((car.ride.wide + other.ride.wide) / 2 + 1) * how.avoid;
     if (Math.abs(other.x - aim) > pass) continue;
     nearest = gap;
     const roomRight = half - other.x > pass;
@@ -239,6 +242,9 @@ function tapNitro(race, car, mind, how) {
     mind.release--;
     return false;
   }
+  /*! [rule:start */
+  if (race.launch && race.phase === 'countdown') return launches(race, mind, how);
+  /*! ]rule:start */
   if (car.air || mind.drifting || race.phase === 'countdown') return false;
   if (car.burst === 1 && mind.tapAt >= 0) {
     if (car.burstTime < mind.tapAt) return false;
@@ -265,3 +271,13 @@ function tapNitro(race, car, mind, how) {
   mind.release = 6;
   return true;
 }
+
+/*! [rule:start */
+/** The tap before the start, in a race that gives a push for one at the right moment. Who misses it is too early or lets it pass. */
+function launches(race, mind, how) {
+  const { launch } = race;
+  if (race.steps === 0) mind.tapAt = mind.random() < how.perfect ? launch.from + (launch.to - launch.from) * mind.random() : mind.random() < 0.5 ? launch.from - 0.1 : COUNTDOWN;
+  const late = sinceLast(race) - mind.tapAt;
+  return late >= 0 && late < 0.1;
+}
+/*! ]rule:start */

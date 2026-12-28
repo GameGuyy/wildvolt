@@ -1,16 +1,22 @@
 // The screen after a race. It builds up: the place slams in, the stars follow one by one, and the buttons come last.
 import { button, col, pair, row, say, shade, stars, tiltOf } from '../../../core/ui/parts.mjs';
 import { payScreen } from './payday.mjs';
-import { clockText, placeText } from './text.mjs';
+import { placeText } from './text.mjs';
 
 /** Seconds from the moment the screen is there: the first star, each further one, and the least before the buttons. */
 export const BUILD = { place: 0.12, star: 0.4, each: 0.25, rest: 0.45 };
 const late = (won) => BUILD.rest + won * BUILD.each;
 
+/*! [rule:unranked */
+/** Is the place what a race came to? Not for one alone, nor where its rules made a loss of it, or a win in another place. */
+export const isPlaced = ({ of, won, place, ranked = true }) => ranked || (of > 1 && won && place === 1);
+/*! ]rule:unranked */
+
 /**
- * `end`: { place, seconds, stars, race, news: [text], hasNext, podium: [{ name, place, me }] }. The podium has the first
- * three, and the player too when that is not one of them. In a game with rewards there is `pay` too, from `payFacts`, and
- * `places` are the author's.
+ * `end`: { place, result, stars, race, news: [text], hasNext, podium: [{ name, place, me }], of, won, ranked }. The podium has
+ * the first three, and the player too when that is not one of them. `result` is from `resultText`. In a game with rewards
+ * there is `pay` too, from `payFacts`, and `places` are the author's. The last three are those of the
+ * result of a race: where that was not about the place, see `isPlaced`, the card says nothing of one.
  */
 export function finishScreen(ctx, end, places = {}) {
   const { style, tall, arrange, words } = ctx;
@@ -23,11 +29,12 @@ export function finishScreen(ctx, end, places = {}) {
   const later = (node) => ({ ...node, cls: `${node.cls ?? ''} late`.trim(), after });
   const told = (more) => [
     ...end.news.map((text) => later(say(text, 'button', { cls: 'news', ink: 'accentInk', align: 'center', lines: 2, ...more }))),
-    ...(end.stars ? [] : [say(words.no_stars, 'note', { cls: 'note', align: 'center', lines: 2, ink: 'dim', ...more })]),
+    ...(end.stars || !none ? [] : [say(none, 'note', { cls: 'note', align: 'center', lines: 2, ink: 'dim', ...more })]),
   ];
   const won = (size, more) => stars(words, end.stars, 3, size, { cls: 'pop', after: BUILD.star, each: BUILD.each, ...more });
-  const times = (type, more) => say(clockText(end.seconds), type, { cls: 'times', align: 'center', ...more });
-  const place = (type, more) => say(placeText(words, end.place), type, { cls: 'spot', after: BUILD.place, align: 'center', tight: true, ...more });
+  const { name: measured, text: came } = end.result;
+  const times = (type, more) => (came ? say(came, type, { cls: 'times', align: 'center', ...more }) : null);
+  let place = (type, more) => say(placeText(words, end.place), type, { cls: 'spot', after: BUILD.place, align: 'center', tight: true, ...more });
 
   /** The first three on their steps. */
   const podium = {
@@ -48,17 +55,26 @@ export function finishScreen(ctx, end, places = {}) {
     },
     ']finish:podium': 0,
   };
-  if (end.pay) return payScreen(ctx, end, places, { place, won, times, ...podium });
+  let stamp = (size) => ({ dir: 'over', w: size, h: size, skin: 'spot', tilt: -11, cls: 'stamp', kids: [place('place', { cls: '', after: undefined, ink: 'accentInk', scale: 1.1 })] });
+  let none = words.no_stars;
+  /*! [rule:unranked */
+  const placed = isPlaced(end);
+  if (end.ranked === false) none = '';
+  if (!placed) {
+    stamp = () => null;
+    // The name of the race stands in for the place. The card that has it anyway asks without `more`.
+    place = (type, more) => more && say(end.race, 'item', { from: `race ${end.race}`, lines: 2, least: 0.7, ink: more.ink });
+  }
+  /*! ]rule:unranked */
 
   const ways = {
     '[coins:off': 0,
     '[finish:report': 0,
     report() {
       const line = (name, value) => row([say(name, 'body', { ink: 'dim' }), say(value, 'time', { least: 0.6 })], { justify: 'between', gap: 12 });
-      const stamp = { dir: 'over', w: 112, h: 112, skin: 'spot', tilt: -11, cls: 'stamp', kids: [place('place', { cls: '', after: undefined, ink: 'accentInk', scale: 1.1 })] };
       const card = () => ({ ...col([
-        row([stamp, col([say(end.race, 'item', { from: `race ${end.race}`, lines: 2, least: 0.7 }), won(34)], { gap: 6, align: 'start', grow: 1 })], { gap: 16 }),
-        line(words.your_time, clockText(end.seconds)), ...told(),
+        row([stamp(112), col([say(end.race, 'item', { from: `race ${end.race}`, lines: 2, least: 0.7 }), won(34)], { gap: 6, align: 'start', grow: 1 })], { gap: 16 }),
+        came ? line(measured, came) : null, ...told(),
       ], { skin: 'card', w: tall ? 326 : 356, pad: [18, 20, 16, 20], gap: 8 }), tilt: tiltOf(style, -1.8) });
       const upright = () => col([main({ w: 270, h: 60 }), pair(...others)], { gap: 10, w: 270, pad: [8, 0, 0, 0] });
       const sideways = () => col([{ ...main({ h: 74, w: 212, type: 'large' }), tilt: tiltOf(style, 2) }, ...others], { gap: 12, w: 212 });
@@ -95,5 +111,9 @@ export function finishScreen(ctx, end, places = {}) {
     ']finish:side': 0,
     ']coins:off': 0,
   };
-  return ways[arrange]();
+  const screen = end.pay ? payScreen(ctx, end, places, { place, stamp, won, times, none, ...podium }) : ways[arrange]();
+  /*! [rule:unranked */
+  if (!placed) screen.parts = screen.parts.filter(({ name }) => name !== 'podium');
+  /*! ]rule:unranked */
+  return screen;
 }

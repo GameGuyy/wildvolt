@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
 import { page } from '../../../dist/racing.page.mjs';
 import { shortInShaders, WORDS } from '../../../core/build/shaders.mjs';
+import { keyOf } from '../../../core/page/store.js';
 import * as often from '../../../core/build/short.js';
 import * as control from '../../../core/page/quality.js';
 import { Racers } from '../page/racers.js';
@@ -33,13 +34,13 @@ test('what is left in the page of a game without rewards uses no name from the f
   const main = fileURLToPath(new URL('../page/main.js', import.meta.url));
   const { outputFiles } = await build({ entryPoints: [main], bundle: true, write: false, format: 'iife', target: 'es2022', legalComments: 'inline', dropLabels: ['KIT'] });
   const files = [];
-  const left = outputFiles[0].text.replace(/\/\*! \[(\w+:\w+) \*\/([^]*?)\/\*! \]\1 \*\//g, (_, way, code) => { files.push(code); return ''; })
+  const left = outputFiles[0].text.replace(/\/\*! \[(coins:on) \*\/([^]*?)\/\*! \]\1 \*\//g, (_, way, code) => { files.push(code); return ''; })
     .replace(/"\[(coins:on)": 0,([^]*?)"\]\1": 0,?/g, '').replace(/\/\*[^]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
   assert.ok(files.length >= 10, 'the marks were found');
   const names = files.flatMap((code) => [...code.matchAll(/^ {2}(?:var|let|const|function|async function|class) (\w+)/gm)].map(([, name]) => name));
   assert.ok(names.includes('Rewards') && names.includes('unpackPurse'));
   // Each use has to ask first, at most two lines before, for something that only a game with rewards has.
-  const asks = /\.rewards( \?|\)| &&)|now\.extra \?|end\.pay\)|facts\.steps\)|progress\d*\.purse( \?|\) \{)/;
+  const asks = /\.rewards( \?|\)| &&)|now\.extra \?|end\.pay( \?|\))|facts\.steps\)|progress\d*\.purse( \?|\) \{)/;
   const lines = left.split('\n').filter((line) => line.trim());
   const used = new RegExp(`(?<![.\\w$])(${names.join('|')})(?![\\w$:])`);
   const open = lines.filter((line, i) => used.test(line) && !asks.test(lines.slice(Math.max(0, i - 2), i + 1).join('\n')));
@@ -83,13 +84,40 @@ test('a phone runs the game well from 50 frames a second, with few long frames',
   assert.equal(control.runsWell(60, 35), false);
 });
 
+/** Races by the keys that a save has for them. `named`: { name: its result }. */
+const kept = (named) => Object.fromEntries(Object.entries(named).map(([name, result]) => [keyOf(name), result]));
+
 test('progress from another phone never takes away a better result', () => {
-  const mine = { opens: 9, car: 0, races: { a: { stars: 3, best: 60 }, b: { stars: 1, best: 80 }, c: { stars: 2, best: 0 } }, settings: { sound: true } };
-  const found = { opens: 4, car: 2, races: { a: { stars: 1, best: 70 }, b: { stars: 2, best: 75 }, c: { stars: 0, best: 90 }, d: { stars: 1, best: 50 } }, settings: { sound: false } };
-  const both = saves.better(mine, found);
-  assert.deepEqual(both.races, { a: { stars: 3, best: 60 }, b: { stars: 2, best: 75 }, c: { stars: 2, best: 90 }, d: { stars: 1, best: 50 } });
+  const mine = { opens: 9, car: 0, races: kept({ a: { stars: 3, best: 60 }, b: { stars: 1, best: 80 }, c: { stars: 2, best: 0 }, e: { stars: 1, best: 900 } }), settings: { sound: true } };
+  const found = { opens: 4, car: 2, races: kept({ a: { stars: 1, best: 70 }, b: { stars: 2, best: 75 }, c: { stars: 0, best: 90 }, d: { stars: 1, best: 50 }, e: { stars: 0, best: 4000 } }), settings: { sound: false } };
+  const races = ['a', 'b', 'c', 'd', 'e'].map((name) => (name === 'e' ? { name, measure: { of: 'score', better: 'more' } } : { name }));
+  const both = saves.better(mine, found, { races });
+  assert.deepEqual(both.races, kept({ a: { stars: 3, best: 60 }, b: { stars: 2, best: 75 }, c: { stars: 2, best: 90 }, d: { stars: 1, best: 50 }, e: { stars: 1, best: 4000 } }));
   assert.equal(both.opens, 9);
   assert.equal(both.car, 2);
+});
+
+test('a race is kept by its result, in what it is measured in', () => {
+  const game = { ...sample, races: sample.races.map((race, i) => (i === 1 ? { ...race, measure: { of: 'score', better: 'more' } } : race)) };
+  const [timed, scored] = game.races;
+  const progress = saves.emptyProgress(game);
+  const note = (race, stars, value, round) => saves.noteRace(progress, race, { stars, value }, round);
+  assert.deepEqual([note(timed, 3, 60), note(timed, 2, 70), note(timed, 2, 50)], [false, false, true], 'the first is no new best');
+  assert.deepEqual([note(scored, 1, 900), note(scored, 1, 300), note(scored, 2, 48250)], [false, false, true]);
+  assert.deepEqual([saves.bestOf(progress, timed), saves.bestOf(progress, scored)], [50, 48250]);
+  assert.equal(saves.starsOf(progress, timed), 3);
+  // A loss has no time: it counts as a miss, ends the wins in a row and takes nothing away.
+  const { purse } = progress;
+  assert.equal(note(game.races[2], 3, 40), false);
+  assert.equal(purse.wins, 1);
+  assert.equal(note(timed, 0, null, 2), false);
+  assert.equal(note(timed, 0, null, 2), false);
+  assert.deepEqual([purse.wins, saves.missesOf(progress, timed, 2), saves.bestOf(progress, timed, 2)], [0, 2, 0]);
+  assert.equal(note(timed, 0, null), false);
+  assert.deepEqual([saves.starsOf(progress, timed), saves.bestOf(progress, timed)], [3, 50]);
+  // The next start and another phone know it too.
+  assert.deepEqual(saves.clean(JSON.parse(JSON.stringify(progress)), game).races, progress.races);
+  assert.deepEqual(saves.fromLine(saves.toLine(progress, 'id'), 'id', game).races, progress.races);
 });
 
 test('no rain falls in a tunnel, on the main road or on a shortcut', () => {
@@ -159,7 +187,7 @@ test('names that only the page uses are short in the game, and none of them is o
   const short = from('../page/short.txt').trim().split(/\s+/);
   assert.equal(new Set(short).size, short.length);
   // What a game file and a save hold, what the words of the game are called, and what the tests of the page ask for.
-  const others = [JSON.stringify([sample, compile(oldFiles).game]), ...['../rules/lang.mjs', '../page/save.js', '../rules/purse.mjs', '../../../core/page/store.js', '../ui/steers.mjs', './browser-tools.mjs',
+  const others = [JSON.stringify([sample, compile(oldFiles).game]), ...['../rules/lang.mjs', '../rules/words/vehicles.mjs', '../rules/words/roads.mjs', '../rules/words/races.mjs', '../rules/ride.mjs', '../page/save.js', '../rules/purse.mjs', '../../../core/page/store.js', '../ui/steers.mjs', './browser-tools.mjs',
     './browser.mjs', './rewards.browser.mjs', '../../../core/test/phone.mjs', '../../../core/test/browser.mjs'].map(from)].join('\n');
   const words = new Set(others.match(/[A-Za-z_]\w*/g));
   assert.deepEqual(short.filter((name) => words.has(name)), []);

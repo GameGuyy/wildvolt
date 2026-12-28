@@ -91,8 +91,8 @@ const VOICES = {
 };
 
 export const LOOPS = {
-  low: (body) => { const [c, r, b] = VOICES[body] ?? VOICES.coupe; return engine(c, r + 0.1, b * 0.45, 5); },
-  high: (body) => { const [c, r, b] = VOICES[body] ?? VOICES.coupe; return engine(c, r * 0.6, 0.35 + b * 0.75, 9); },
+  low: (body) => { const [c, r, b] = VOICES[body]; return engine(c, r + 0.1, b * 0.45, 5); },
+  high: (body) => { const [c, r, b] = VOICES[body]; return engine(c, r * 0.6, 0.35 + b * 0.75, 9); },
   squeal: () => {
     // Rubber: a few close notes that waver.
     const size = Math.round(RATE * 1.2) + 400;

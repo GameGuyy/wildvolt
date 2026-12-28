@@ -79,3 +79,45 @@ test('close to the car it grows upwards: at the bottom it covers no more of the 
   assert.ok(close[0] < top - 5, `${close} against ${top}`);
   close.forEach((edge, i) => assert.ok(edge <= usual[i] + 2, `${close} against ${usual}`));
 });
+
+test('the screen keeps the place of a car clear, and a vehicle of any size stays within it', () => {
+  const road = { forward: [0, 0, -1], up: [0, 1, 0], right: [1, 0, 0] };
+  // How far it reaches to a side and up, in parts of the screen, at the usual distance.
+  const reach = ([wide, long, tall], w, h) => {
+    const view = { pos: [0, 0, 0], travel: road.forward, road, box: { wide, long, tall } };
+    const camera = new Chase();
+    camera.aspect = w / h;
+    camera.jump(view);
+    for (let i = 0; i < 80; i++) camera.follow(view, { speed: 0.6, nitro: 0, slide: 0, sweep: 0 }, 0.1, h > w, false);
+    const seen = [-1, 1].flatMap((x) => [0, 1].flatMap((y) => [-1, 1].map((z) => seenAt(camera, [(x * wide) / 2, y * tall, (z * long) / 2], w / h))));
+    return [Math.max(...seen.map(([x]) => x)) - 0.5, 1 - Math.min(...seen.map(([, y]) => y))];
+  };
+  for (const [w, h] of [[800, 360], [360, 800]]) {
+    const car = reach([2, 4.4, 1.3], w, h);
+    for (const size of [[0.6, 1.8, 1.7], [0.7, 1.4, 0.5], [2.5, 12, 4], [1, 1, 4], [2, 12, 1], [2.5, 5, 2.6]]) reach(size, w, h).forEach((far, i) => assert.ok(far < car[i] + 0.045, `${size} on ${w}x${h}: ${far} against ${car[i]}`));
+  }
+});
+
+test('a vehicle of any size is seen whole from behind, at the start and in the garage, and is not lost in the picture', () => {
+  const road = { forward: [0, 0, -1], up: [0, 1, 0], right: [1, 0, 0] };
+  // A car, a bicycle with its rider, a sled, a lorry, a thing as tall as the language allows, and a long flat one.
+  for (const [wide, long, tall] of [[2, 4.4, 1.3], [0.6, 1.8, 1.7], [0.7, 1.4, 0.5], [2.5, 12, 4], [1, 1, 4], [2, 12, 1]]) for (const [w, h] of [[800, 360], [360, 800]]) {
+    const view = { pos: [0, 0, 0], travel: road.forward, road, baseForward: road.forward, baseUp: road.up, box: { wide, long, tall } };
+    const camera = new Chase();
+    camera.aspect = w / h;
+    camera.jump(view);
+    const ways = {
+      behind: () => camera.follow(view, { speed: 0.6, nitro: 0, slide: 0, sweep: 0 }, 0.1, h > w, false),
+      start: () => camera.follow(view, { speed: 0, nitro: 0, slide: 0, sweep: 2.62, standing: true }, 0.1, h > w, false),
+      garage: () => camera.circle(view, Math.PI / 2, h > w ? 7 : 7.4, h > w ? 2 : 1.35, h > w ? 0.86 : 0.36, 0.1),
+    };
+    for (const [way, stand] of Object.entries(ways)) {
+      for (let i = 0; i < 60; i++) stand();
+      const seen = [-1, 1].flatMap((x) => [0, 1].flatMap((y) => [-1, 1].map((z) => seenAt(camera, [(x * wide) / 2, y * tall, (z * long) / 2], w / h))));
+      const label = `${way} ${wide} x ${long} x ${tall} on ${w}x${h}`;
+      const [across, down] = [0, 1].map((k) => [Math.min(...seen.map((at) => at[k])), Math.max(...seen.map((at) => at[k]))]);
+      assert.ok(across[0] > 0 && across[1] < 1 && down[0] > 0 && down[1] < 1, `${label}: ${across} ${down}`);
+      assert.ok(Math.max((across[1] - across[0]) * w, (down[1] - down[0]) * h) > 60, `${label}: small`);
+    }
+  }
+});

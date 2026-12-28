@@ -86,7 +86,9 @@ A screen is a list of parts, each a small tree of boxes and texts (`parts.mjs`).
 (`core/page/screens.js`) and the kit (`core/kit/screens.mjs`) both use these files, so the kit's pictures are what the player sees.
 
 A section brings its own complete styles and arrangements: see `racing/ui`. It adds `uiFields(STYLES, SCREENS)` to the fields of its language and
-`uiOf(blocks, STYLES, SCREENS, reportIn)` to its game (`core/ui/words.mjs`), and gives `letterStyles(game)` to `fillPage`.
+`uiOf(blocks, STYLES, SCREENS, reportIn)` to its game (`core/ui/words.mjs`), and gives `{ letters: letterStyles(game), uses: uses(game) }`
+to `fillPage`. Code that not every game needs stands between two marks with a kind and a way of it, and `uses(game)` says which ways a game needs:
+`{ kind: Set of ways }`. All others are cut out of its file. A kind that nobody names is an error, and so is a way that has no code, for the kinds listed in `coded` beside `uses`. See `onlyUsed` in `core/fill.mjs`.
 
 - A screen is `{ shade, parts, keep }`. `keep: { box, what }` is what the player must see, such as their car, in shares of the screen: parts stay off it
   while there is another way, and else the kit tells the author.

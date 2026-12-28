@@ -6,7 +6,7 @@ import { setBar, setNeedle } from '../../../core/page/screens.js';
 import { KMH, NITRO_MIN, PERFECT_FROM, PERFECT_TO } from '../rules/sim.mjs';
 import { outline } from '../ui/outline.mjs';
 import { speedIn } from '../ui/text.mjs';
-import { clockText, countWord, playingScreen, saidAt, saidWord } from '../ui/screens.mjs';
+import { clockText, countWord, lapText, playingScreen, saidAt, saidWord, secondsOn } from '../ui/screens.mjs';
 
 const $ = (id) => document.getElementById(id);
 const BURST_SHOWN = 1.35; // seconds that one turn of the ring stands for
@@ -71,15 +71,13 @@ export class Hud extends Callouts {
   begin(race, laps) {
     this.laps = laps;
     this.now.hint = '';
-    Object.assign(this.now, { track: race.track, cars: race.cars.length, place: race.cars[0].place, lap: this.lapText(1) });
+    Object.assign(this.now, { track: race.track, cars: race.cars.length, place: race.cars[0].place, lap: lapText(this.texts, 1, laps) });
     this.draw();
     this.screens.comeIn('hud');
     this.clear();
     this.tick = 0;
     this.update(race, 1);
   }
-
-  lapText(lap) { return this.laps > 1 ? `${this.texts.lap} ${lap}/${this.laps}` : this.texts.sprint; }
 
   update(race, dt) {
     const car = race.cars[0];
@@ -95,8 +93,8 @@ export class Hud extends Callouts {
     this.set('low', car.nitro < NITRO_MIN && !car.burst, this.writeLow ??= (v) => { this.el.bar?.classList.toggle('low', v); this.el.nitro.classList.toggle('empty', v); });
     this.set('speed', Math.round(car.speed * KMH), this.writeSpeed ??= (v) => { this.now.speed = v; this.write('speedNo', Math.round(speedIn(this.texts, v))); setNeedle(this.el.needle, v / 400); });
     this.set('place', car.place, this.writePlace ??= (v) => { this.now.place = v; this.write('placeNo', v); });
-    this.set('lap', Math.min(car.lap, this.laps), this.writeLap ??= (v) => { this.now.lap = this.lapText(v); this.write('lap', this.now.lap); });
-    this.set('clock', Math.floor((car.finishedAt || race.time) * 10), this.writeClock ??= (v) => { this.now.clock = clockText(v / 10).slice(0, -1); this.write('clock', this.now.clock); });
+    this.set('lap', Math.min(car.lap, this.laps), this.writeLap ??= (v) => { this.now.lap = lapText(this.texts, v, this.laps); this.write('lap', this.now.lap); });
+    this.set('clock', Math.floor(secondsOn(race) * 10), this.writeClock ??= (v) => { this.now.clock = clockText(v / 10).slice(0, -1); this.write('clock', this.now.clock); });
     this.drawMap(race);
   }
 

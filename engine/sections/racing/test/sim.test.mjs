@@ -75,7 +75,8 @@ function assertSound(race) {
 
 test('the simulation uses no maths that differs between browsers', () => {
   for (const name of [
-    '../rules/sim', '../rules/handling', '../rules/drivers', '../rules/track', '../rules/rewards', '../rules/watch',
+    '../rules/sim', '../rules/ride', '../rules/events', '../rules/referee', '../rules/handling', '../rules/drivers', '../rules/track',
+    '../rules/rewards', '../rules/watch',
     '../rules/cast', '../rules/next', '../rules/purse', '../rules/shop', '../rules/plan', '../../../core/maths',
   ]) {
     const code = readFileSync(new URL(`${name}.mjs`, import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\/|\/\/.*/g, '');

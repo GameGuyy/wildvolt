@@ -379,7 +379,7 @@ describe('review fixes', () => {
 
   test('a race that is too easy asks for level and rivals', () => {
     const more = { 'races.wv': `${GAME['races.wv']}race "Late Run" { track: "Pan", laps: 2, rivals: 3, level: 0.6 }\n` };
-    has(judged(more, ({ races }) => { for (const run of races[1].runs) run.place = 1; }), /too easy.* -> raise level from 0\.6 to about 0\.85 .*and rivals from 3 to 5/);
+    has(judged(more, ({ races }) => { for (const run of races[1].runs) Object.assign(run, { place: 1, stars: 3 }); }), /too easy.* -> raise level from 0\.6 to about 0\.85 .*and rivals from 3 to 5/);
   });
 
   test('plain road is measured across the start line of a loop', () => {

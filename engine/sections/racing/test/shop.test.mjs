@@ -17,7 +17,7 @@ const made = (rewards) => compile(files.map((file) => ({ ...file, text: file.tex
 /** Somebody with coins, and with a star in the races of round one with these numbers. */
 function owner(coins, starred = []) {
   const progress = saves.emptyProgress(game);
-  for (const index of starred) saves.noteRace(progress, game.races[index], 2, 60);
+  for (const index of starred) saves.noteRace(progress, game.races[index], { stars: 2, value: 60 });
   progress.purse.coins = coins;
   return progress;
 }
@@ -60,9 +60,9 @@ test('the paint of a missed goal is sold once round one is done, and the goal st
   const two = small.races.map(({ name }) => keyOf(name));
   const again = saves.emptyProgress(small);
   again.purse.coins = 5000;
-  for (const race of small.races) saves.noteRace(again, race, 3, 60);
+  for (const race of small.races) saves.noteRace(again, race, { stars: 3, value: 60 });
   assert.equal(buyGood(small, two, again, `${two[0]}.2`), false, 'round two of that race was not driven');
-  saves.noteRace(again, small.races[0], 1, 60, 2);
+  saves.noteRace(again, small.races[0], { stars: 1, value: 60 }, 2);
   assert.ok(buyGood(small, two, again, `${two[0]}.2`));
 });
 
@@ -133,7 +133,7 @@ test('an old line gives no coins back either when the author closed the shop in 
 test('a paint that was bought is not named as a prize any more', () => {
   const progress = owner(0, ALL);
   progress.purse.steps = { engine: 3, tyres: 3, nitro: 3 };
-  for (const race of game.races) saves.noteRace(progress, race, 3, 60, 2);
+  for (const race of game.races) saves.noteRace(progress, race, { stars: 3, value: 60 }, 2);
   const first = nextStep(game, keys, progress);
   assert.deepEqual([first.why, first.paint], ['goal', game.paints[0].name]);
   progress.purse.coins = 800;

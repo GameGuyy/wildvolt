@@ -2,7 +2,7 @@
 
 import { RaceStage } from './stage.js';
 import { Chase } from './chase.js';
-import { Racers, groundCar, trailCar } from './racers.js';
+import { MOST_CARS, Racers, groundCar, trailCar } from './racers.js';
 import { Quality } from '../../../core/page/quality.js';
 import { RaceSound } from './engines.js';
 import { Input } from './input.js';
@@ -24,7 +24,7 @@ const canvas = $('view');
 canvas.setAttribute('aria-label', 'The race');
 const stage = new RaceStage(canvas, game);
 const camera = new Chase();
-const racers = new Racers(9);
+const racers = new Racers(MOST_CARS);
 const quality = new Quality((navigator.deviceMemory ?? 4) <= 4 && matchMedia('(pointer: coarse)').matches ? 0.7 : 0.9);
 const sound = new RaceSound(game, progress.settings);
 const hud = new Hud(screens, game.screens.playing.places, game.words);
@@ -213,8 +213,9 @@ function garage(dt) {
   else if (rewards) rewards.stand(camera, view, angle, dt, tall, x, y);
   else camera.circle(view, angle, tall ? 7 : 7.4, tall ? 2 : 1.35, tall ? 0.86 : 0.36, dt, (tall ? 3.4 : 2.4) * (y - 0.5) - 0.15, 1 - x * 2);
   stage.effects.begin();
-  groundCar(stage.effects, view, 0, stage.air);
-  if (rewards?.shelf) trailCar(stage.effects, view, race.cars[0], stage.garage[view.car], run.effectState, dt);
+  const item = stage.garage[view.car];
+  groundCar(stage.effects, view, item, 0, stage.air);
+  if (rewards?.shelf) trailCar(stage.effects, view, race.cars[0], item, run.effectState, dt);
   stage.effects.update(dt);
   const { scene } = run;
   scene.time = run.time; scene.dt = dt; scene.blur = 0; scene.rush = 0; scene.floor = view.pos[1]; scene.velocity.fill(0);
@@ -248,13 +249,13 @@ async function startRace(index, car, round = 1) {
   life.started();
 }
 
-function whenFinished(place, seconds) {
+function whenFinished() {
   const race = game.races[state.raceIndex];
-  const stars = Math.max(0, 4 - place);
+  const { result } = state.race;
   const had = allStars(progress, game);
-  const better = noteRace(progress, race, stars, seconds, state.round);
+  const better = noteRace(progress, race, result, state.round);
   const has = allStars(progress, game);
-  const pay = rewards?.finish(state.race, state.raceIndex, state.round, stars);
+  const pay = rewards?.finish(state.race, state.raceIndex, state.round);
   const unlocked = game.cars.filter((car) => car.stars > had && car.stars <= has);
   rewards?.prizes.push(...unlocked.map((car) => game.cars.indexOf(car)));
   app.save();
@@ -270,7 +271,7 @@ function whenFinished(place, seconds) {
       const twins = all.slice(0, i).filter((other) => other !== which.cars[0] && other.car.name === car.car.name).length;
       return { name: (rewards && game.rivals[car.who]?.name) ?? car.car.name + (twins ? ` ${twins + 1}` : ''), place: car.place, me: car === which.cars[0] };
     });
-    menu.finish({ podium, place, seconds, stars, better, unlocked, race, pay, hasNext: state.raceIndex + 1 < game.races.length });
+    menu.finish(result, { podium, better, unlocked, race, pay, hasNext: state.raceIndex + 1 < game.races.length });
   }, 100);
 }
 

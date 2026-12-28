@@ -313,11 +313,20 @@ test('there are no bikes and trucks, and the way out is named', () => {
   }
 });
 
+test('a race alone is refused with the reason, for nobody could lose it', () => {
+  assert.match(mistake('rivals: 3', 'rivals: 0').text, /^rivals cannot be 0: alone nobody can lose.*write rivals: 1\.$/);
+});
+
 test('there is no chase yet, and the nearest thing is named', () => {
   for (const [from, to] of [
     ['kind: racing', 'kind: racing, mode: chase'], ['kind: racing', 'kind: racing, police: yes'], ['level: 0.3', 'level: 0.3, mode: "police chase"'], ['level: 0.3', 'level: 0.3, cops: 3'],
   ]) assert.match(mistake(from, to).text, /no chase and no police yet, only races\. The nearest is .*rival "Officer" \{ mood: angry/, to);
   assert.match(mistake('level: 0.3', 'level: 0.3, mode: drift').text, /"mode" is not known/);
+});
+
+test('a word for the mood of a rival is no advice for the mood of the music', () => {
+  const [found] = errorsOf(`${SMALL}\nmusic { mood: angry }`);
+  assert.match(found.text, /^mood cannot be "angry"\. Use one of: driving, bright, dark, dreamy, fierce\.$/);
 });
 
 test('rewards written as a line get the block to write', () => {
@@ -364,4 +373,13 @@ rival "Rex" { mood: angry }`);
   assert.deepEqual(none, []);
   assert.deepEqual([made.rewards.coins, made.rivals[0].mood, made.paints[0].name], ['many', 'angry', 'Gold']);
   assert.match(saysOf(made, made.rivals[0], 'says'), /!$/, 'hard words of its own');
+});
+
+test('what the referee knows and no screen or driver does yet cannot be written', () => {
+  const fields = ['rules', 'clock', 'score', 'lives', 'out', 'end', 'rank', 'par', 'roles', 'sides', 'start', 'things', 'like'];
+  for (const field of fields) {
+    const { game, problems } = compileOne(SMALL.replace(/^(race "[^"]*" \{)/m, `$1 ${field}: 3,`));
+    assert.equal(game, null, field);
+    assert.ok(problems.some(({ level, text }) => level === 'error' && text.includes(`"${field}"`)), `${field}: ${problems.map(({ text }) => text)}`);
+  }
 });

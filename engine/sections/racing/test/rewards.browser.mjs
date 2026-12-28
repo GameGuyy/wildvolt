@@ -435,6 +435,7 @@ describe('rewards', { concurrency: 4 }, () => {
     await page.tap('#pick-flame\\.1');
     assert.equal((await purse(page)).flame, 1);
     await page.tap('[data-press=done]');
+    await page.waitForTimeout(420); // the arrow of the races lies where Done was
     // The races between are given; the last one is driven, and a star in it opens the second round.
     await have(page, 'for (const key of window.wvr.hooks.keys.slice(2, -1)) progress.races[key] = { stars: 2, best: 90 };');
     await turnTo('race', 7);

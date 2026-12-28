@@ -46,18 +46,22 @@ export function leadOf(game, keys, progress, { car, race, round, stars }) {
 
 /**
  * All of it, for `finishScreen`. `paid` is what `earn` gave, `had` the coins before, and `ahead` whether the player beat the
- * rival of the race; that one is taken before `noteDuel`, or given as `rival`.
+ * rival of the race; that one is taken before `noteDuel`, or given as `rival`. `ranked` as in the result of a race.
  */
-export function payFacts(game, keys, progress, { car, race, round, stars, paid, had, ahead, rival = rivalOf(game, progress, race, round, ahead ? 'says_lost' : 'says_won') }) {
+export function payFacts(game, keys, progress, { car, race, round, stars, paid, had, ahead, ranked = true, rival = rivalOf(game, progress, race, round, ahead ? 'says_lost' : 'says_won') }) {
   const { words } = game;
+  let first = words.pay_place;
+  /*! [rule:unranked */
+  if (!ranked) first = words.coins;
+  /*! ]rule:unranked */
   return {
     coins: had, rival, goal: goalOf(game, keys, progress, race, round), ...leadOf(game, keys, progress, { car, race, round, stars }),
-    rows: [[words.pay_place, paid.place], [words.pay_skill, paid.skill], [words.pay_goal, paid.goal]].filter(([, n]) => n),
+    rows: [[first, paid.place], [words.pay_skill, paid.skill], [words.pay_goal, paid.goal]].filter(([, n]) => n),
   };
 }
 
 /** `tools` are the parts that finish.mjs makes for every game; `still`: all of it is there at once. */
-export function payScreen(ctx, end, places, { place, won, times, steps }) {
+export function payScreen(ctx, end, places, { place, stamp, won, times, none, steps }) {
   const { style, tall, words, p } = ctx;
   const { pay } = end;
   const { still, main, rows } = pay;
@@ -70,9 +74,9 @@ export function payScreen(ctx, end, places, { place, won, times, steps }) {
     goal: () => late({ ...goalLine(ctx, pay.goal), id: 'goalSaid' }, pace.goal),
     pay: () => row(rows.map(([name, n], i) => late({ ...col([tiny(name, { ink: 'dim', align: 'center' }), row([coin(15), say(`+${n}`, 'button')], { gap: 4, justify: 'center' })], { gap: 0, grow: 1 }), id: `pay${i}` },
       pace.pay + i * pace.each)), { gap: 6 }),
-    rival: () => rivalLine(ctx, pay.rival),
+    ...(pay.rival ? { rival: () => rivalLine(ctx, pay.rival) } : {}),
   });
-  const news = pay.told ?? end.news[0] ?? (end.stars ? '' : words.no_stars);
+  const news = pay.told ?? end.news[0] ?? (end.stars ? '' : none);
   const told = () => (news ? say(news, 'note', { id: 'told', cls: 'news', align: 'center', lines: 2, ink: end.stars || pay.told ? 'accentInk' : 'dim' }) : null);
   const lead = (more) => button(main.press, [col([say(main.text, main.text.length > 25 ? 'body' : 'main', { least: 0.5, lines: main.text.length > 25 ? 2 : 1, most: align === 'start' ? 204 : undefined }),
     main.why ? tiny(main.why, { id: 'why' }) : null], { gap: 1, align })], { skin: 'main', h: style.surface === 'paper' ? 68 : 62, justify: align, ...more });
@@ -80,7 +84,7 @@ export function payScreen(ctx, end, places, { place, won, times, steps }) {
   const full = still ? pay.coins : rows.reduce((sum, [, n]) => sum + n, pay.coins);
   const purse = { name: 'coins', place: ctx.arrange === 'side' && !tall ? 'top_left' : 'top_right', make: () => purseOf(ctx, pay.coins, { h: 40 }, full) };
   const alone = (where, pad = 9) => ({ name: 'rival', place: where, make: () => { const node = inside('rival'); return node && { ...col([node], { skin: 'panel', w: 262, pad: [pad, 12] }), tilt: tiltOf(style, 1) }; } });
-  const parts = (dark, list) => ({ shade: dark, parts: placedAs([purse, ...list.filter(({ name }) => name !== 'rival' || !places.rival?.place), ...apart()], places) });
+  const parts = (dark, list) => ({ shade: dark, parts: placedAs([purse, ...list.filter(({ name }) => name !== 'rival' || (pay.rival && !places.rival?.place)), ...apart()], places) });
 
   const ways = {
     '[finish:side': 0,
@@ -95,7 +99,7 @@ export function payScreen(ctx, end, places, { place, won, times, steps }) {
     '[finish:report': 0,
     report: () => parts(shade.all(0.16), [
       { name: 'card', place: tall ? 'bottom' : 'left', make: () => ({ ...col([
-        row([{ dir: 'over', w: 108, h: 108, skin: 'spot', tilt: -11, cls: 'stamp', kids: [place('place', { cls: '', after: undefined, ink: 'accentInk', scale: 1.1 })] },
+        row([stamp(108),
           col([say(end.race, 'item', { from: `race ${end.race}`, lines: 2, least: 0.7 }), won(34), times('time', { align: 'start' })], { gap: 5, align: 'start', grow: 1 })], { gap: 16 }),
         told(), inside('goal'), inside('pay'), inside('rival'),
       ], { skin: 'card', w: tall ? 326 : 356, pad: [16, 18, 14, 18], gap: 8 }), tilt: tiltOf(style, tall ? -1 : -1.8) }) },

@@ -2,7 +2,10 @@
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { carShape, lampsOf, numberOf } from '../page/carshape.js';
+import { Shape } from '../../../core/page/shape.js';
+import { carShape, lampsOf, numberOf } from '../page/carbody.js';
+import { itemOf } from '../page/garage.js';
+import { RIDE } from '../rules/ride.mjs';
 
 const BODIES = ['wedge', 'coupe', 'muscle', 'rally', 'hyper', 'buggy'];
 const HEIGHTS = ['low', 'normal', 'high'];
@@ -24,6 +27,20 @@ test('every car has real points and not too many triangles', () => {
     assert.ok(indices.length / 3 <= most, `${name}: ${indices.length / 3} triangles, at most ${most}`);
     assert.ok(Object.values(lampsOf(car)).flat().every(Number.isFinite), `${name}: lamps`);
   }
+});
+
+test('the garage has of every car all that is asked of a vehicle, and refuses a body that nobody has made', () => {
+  for (const body of BODIES) {
+    const item = itemOf({ name: 'One', body, height: 'normal', spoiler: 'lip', paint: '#2060d0', trim: '#101010', stripe: 'none' });
+    assert.equal(item.shape, 'car');
+    assert.ok(item.near instanceof Shape && item.far instanceof Shape);
+    assert.deepEqual([item.wheels.length, item.contacts.length, item.contacts], [4, 2, item.wheels.slice(0, 2)], 'marks come from the wheels at the back');
+    assert.ok(item.contacts.every(({ z }) => z < 0) && item.wheels.every(({ rim, spokes }) => rim.length === 3 && spokes > 4));
+    assert.ok(item.pipes.length && item.pipes.every((at) => at.length === 3 && at.every(Number.isFinite)));
+    assert.deepEqual([item.lamps.nose.length, item.lamps.tail.length, item.paint.length], [4, 4, 3]);
+    assert.equal(item.box, RIDE, 'as much room as a car takes');
+  }
+  assert.throws(() => itemOf({ name: 'One', body: 'van', height: 'normal', spoiler: 'none', paint: '#2060d0' }), /"van"/);
 });
 
 test('a car wears one of the good numbers, always the same', () => {

@@ -1,10 +1,10 @@
-// What a race game keeps: stars, the chosen car, best times and settings, and
+// What a race game keeps: stars, the chosen car, the best of each race and settings, and
 // the line that carries them to another phone.
 
 import { STEERS } from '../ui/steers.mjs';
 import { keyOf, newSettings, openLine, packSettings, sealLine, takeSettings, unpackSettings, whole } from '../../../core/page/store.js';
 import { cleanPurse, joinPurses, newPurse, noteMiss, noteWin, packPurse, unpackPurse } from '../rules/purse.mjs';
-
+import { MOST_STARS, bestIn, isBetter } from '../rules/rewards.mjs';
 
 export function emptyProgress(game) {
   const progress = { opens: 0, car: Math.max(0, game.cars.findIndex((car) => car.name === game.startCar)), races: {}, settings: newSettings(game) };
@@ -18,41 +18,44 @@ export const starsOf = (progress, race, round = 1) => resultsOf(progress, round)
 export const bestOf = (progress, race, round = 1) => resultsOf(progress, round)[keyOf(race.name)]?.best ?? 0;
 export const allStars = (progress, game) => game.races.reduce((sum, race) => sum + starsOf(progress, race), 0);
 
+/*! [coins:on */
 /** How often a race was finished without a star, for `createRace`: rivals get slower until there is one. */
 export const missesOf = (progress, race, round = 1) => (starsOf(progress, race, round) ? 0 : progress.purse?.misses[`${keyOf(race.name)}.${round}`] ?? 0);
 
 /** First places in a row, for `createRace` of any race: rivals get faster. */
 export const winsOf = (progress) => progress.purse?.wins ?? 0;
+/*! ]coins:on */
 
-/** Notes a finished race. Gives what was better than before. */
-export function noteRace(progress, race, stars, seconds, round = 1) {
+/** Notes a race that is over, by its `result`. Says whether it was better than the best before. */
+export function noteRace(progress, race, { stars, value }, round = 1) {
   const key = keyOf(race.name);
   const results = resultsOf(progress, round);
   const old = results[key] ?? { stars: 0, best: 0 };
-  const faster = seconds > 0 && (!old.best || seconds < old.best);
+  const best = bestIn(race, value);
+  const better = isBetter(race, best, old.best);
   if (progress.purse) {
     noteMiss(progress.purse, `${key}.${round}`, old.stars || stars);
-    noteWin(progress.purse, stars === 3);
+    noteWin(progress.purse, stars === MOST_STARS);
   }
-  results[key] = { stars: Math.max(old.stars, stars), best: faster ? seconds : old.best };
-  return { moreStars: Math.max(0, stars - old.stars), faster: faster && old.best > 0 };
+  results[key] = { stars: Math.max(old.stars, stars), best: better ? best : old.best };
+  return better && old.best > 0;
 }
 
 /** The better of two results in every race. */
-function mostOf(mine, found) {
+function mostOf(mine, found, game) {
   const races = { ...mine };
-  for (const [key, theirs] of Object.entries(found)) {
-    const old = races[key] ?? { stars: 0, best: 0 };
-    const times = [old.best, theirs.best].filter((time) => time > 0);
-    races[key] = { stars: Math.max(old.stars, theirs.stars), best: times.length ? Math.min(...times) : 0 };
+  for (const race of game.races) {
+    const key = keyOf(race.name);
+    const [old, theirs] = [mine[key], found[key]];
+    if (theirs) races[key] = old ? { stars: Math.max(old.stars, theirs.stars), best: isBetter(race, theirs.best, old.best) ? theirs.best : old.best } : theirs;
   }
   return races;
 }
 
 /** Progress brought from another phone, with the better of the two in everything. */
 export function better(mine, found, game) {
-  const both = { opens: Math.max(mine.opens, found.opens), car: found.car, races: mostOf(mine.races, found.races) };
-  if (mine.purse && found.purse) both.purse = { ...joinPurses(mine.purse, found.purse, game), again: mostOf(mine.purse.again, found.purse.again) };
+  const both = { opens: Math.max(mine.opens, found.opens), car: found.car, races: mostOf(mine.races, found.races, game) };
+  if (mine.purse && found.purse) both.purse = { ...joinPurses(mine.purse, found.purse, game), again: mostOf(mine.purse.again, found.purse.again, game) };
   if (!both.purse) return both;
   // A star won on either side ends the help there.
   for (const round of [1, 2]) {
@@ -71,8 +74,7 @@ export function clean(data, game) {
     const key = keyOf(race.name);
     const one = data.races && Object.hasOwn(data.races, key) ? data.races[key] : null;
     if (!one) continue;
-    const best = Number.isFinite(one.best) && one.best > 0 && one.best < 36000 ? Math.round(one.best * 1000) / 1000 : 0;
-    progress.races[key] = { stars: whole(one.stars, 3), best };
+    progress.races[key] = { stars: whole(one.stars, MOST_STARS), best: bestIn(race, one.best) };
   }
   const { settings } = data;
   if (settings && typeof settings === 'object') {

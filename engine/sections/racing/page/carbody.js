@@ -1,12 +1,17 @@
-// Our own cars, built from shaped cross-sections. x right, y up, z forward, in
-// metres, with the ground at 0 and the middle of the car at z = 0.
+/*! [shape:car */
+// The vehicles of `car` blocks: our own bodies, built from shaped cross-sections, the picture on their paint, and the
+// shader of clear-coated paint that mirrors the sky, dark glass and lamps. Only the table in garage.js reaches what is
+// here. x right, y up, z forward, in metres, with the ground at 0 and the middle of the car at z = 0.
 
 import { Shape, curve } from '../../../core/page/shape.js';
-import { clamp, hashText, mix, rounded, soft } from '../../../core/page/gl.js';
+import { FRAME, clamp, hashText, light, mix, rounded, soft, useTexture } from '../../../core/page/gl.js';
+import { LAMPS } from './air.js';
+import { MIRROR, vivid } from './paint.js';
+import { rideOf } from '../rules/ride.mjs';
 
 // What the car shader reads: [paint 1, second colour .5, glass .25 or own shade 0;
 // shade; what glows: a front .5, a back 1; shine]. Paint, glass and the car's
-// two ends also read its picture, each in its own way: see `paintPicture`.
+// two ends also read its picture, each in its own way: see `drawPicture`.
 const PAINT = [1, 0, 0, 1];
 const SECOND = [0.5, 0, 0, 0.45];
 const BLACK = [0, 0.13, 0, 0.12];
@@ -82,24 +87,34 @@ const BODIES = {
   },
 };
 
+/** The body of a car. The language knows no others. */
+function bodyOf({ body }) {
+  if (!BODIES[body]) throw new Error(`No car has the body "${body}"`);
+  return BODIES[body];
+}
+
+const SPOKES = { wedge: 5, coupe: 7, muscle: 5, rally: 6, hyper: 10, buggy: 8 };
 const LIFT = { low: -0.03, normal: 0, high: 0.13 };
 const TRACK = 0.86; // from the middle of the car to the middle of a wheel
 
 /** A car as it was made. Upgrades make one thing on it larger each: see `carShape`. */
 const NO_STEPS = { engine: 0, tyres: 0, nitro: 0 };
 
-/** Where the wheels are: [{ x, z, radius, wide, front }]. `wide` is half of it; what tyres gain goes to the outside. */
+/** The wheels, those at the back first: see `addWheels`. What tyres gain goes to the outside. */
 export function wheelsOf(car, { tyres } = NO_STEPS) {
-  const body = BODIES[car.body] ?? BODIES.coupe;
+  const body = bodyOf(car);
   const more = 0.022 * tyres;
+  const [r, g, b] = light(car.paint);
+  const grey = r + g + b > 1.6 ? 0.09 : 0.36; // dark rims on pale cars
   return body.axles.flatMap((z, axle) => [-1, 1].map((side) => ({
     x: side * ((body.open ? 0.94 : TRACK) + more * 0.9), z, radius: body.radius[axle], wide: (body.open ? 0.17 : 0.135 + (axle ? 0 : 0.02)) + more, front: axle === 1,
+    rim: [grey, grey, grey * 1.04], spokes: SPOKES[car.body],
   })));
 }
 
 /** Where the exhausts end, for flames. */
-export function pipesOf(car) {
-  const body = BODIES[car.body] ?? BODIES.coupe;
+function pipesOf(car) {
+  const body = bodyOf(car);
   const y = (body.open ? 0.62 : 0.3) + (LIFT[car.height] ?? 0);
   const x = { middle: [-0.12, 0.12], sides: [-0.58, 0.58], one: [body.open ? 0 : 0.5] }[body.pipes];
   return x.map((at) => [at, y, body.back - 0.08 - body.tail * 0.8]);
@@ -109,7 +124,7 @@ const ROUND = 0.055; // how far the nose and tail are rounded off
 
 /** The heights and widths of a car along its length, as functions of z. */
 function shell(car) {
-  const body = BODIES[car.body] ?? BODIES.coupe;
+  const body = bodyOf(car);
   const lift = LIFT[car.height] ?? 0;
   const { back, front, cabin } = body;
   const [wideLine, hipLine, deckLine] = [body.wide, body.hip, body.deck].map(curve);
@@ -423,32 +438,13 @@ function spoiler(shape, car, body, deck, hip, near, nitro) {
   }
 }
 
-/** One wheel, a metre in radius and half a metre to each side, to be scaled. */
-export function wheelShape(near) {
-  const TYRE = [0, 0.12, 0, 0];
-  const RIM = [1, 0.6, 0, 1];
-  const profile = near
-    ? [[0.7, 0], [0.64, 0.22], [0.84, 0.62], [0.9, 0.7], [1, 0.76], [0.98, 0.93], [0.8, 1], [-0.86, 1], [-1, 0.88], [-0.9, 0]]
-    : [[0.7, 0], [0.9, 0.72], [0.95, 1], [-0.95, 1], [-0.9, 0]];
-  const sides = near ? 18 : 10;
-  const shape = new Shape();
-  const rows = [];
-  for (let i = 0; i <= sides; i++) {
-    const a = (i / sides) * Math.PI * 2;
-    rows.push(profile.map(([x, r]) => [x, Math.cos(a) * r, Math.sin(a) * r]));
-  }
-  shape.grid(rows, (_, j) => {
-    const r = Math.max(profile[j][1], profile[j + 1][1]);
-    return r <= 0.721 ? RIM : TYRE;
-  });
-  return shape;
-}
-
 /** The number a car wears, always the same for one name. Some numbers stand for things nobody wants on a car. */
 export function numberOf(name) {
   const n = (hashText(name) % 98) + 1;
   return [14, 18, 69, 88].includes(n) ? n + 1 : n;
 }
+
+const PICTURE = [SHEET.wide * SMALLER, SHEET.high * SMALLER];
 
 /**
  * Draws the car's picture. Its colours are not colours but what is there:
@@ -456,17 +452,7 @@ export function numberOf(name) {
  * on glass: red for the pane, whose soft edge makes its black frame, blue for light on it, and nothing for painted pillars;
  * on the ends: red for lamp glass, red and blue for what shines in it, green for openings, blue for white.
  */
-export function paintPicture(car, number) {
-  const canvas = document.createElement('canvas');
-  [canvas.width, canvas.height] = PICTURE;
-  drawPicture(canvas.getContext('2d', { willReadFrequently: true }), car, number);
-  return canvas;
-}
-
-export const PICTURE = [SHEET.wide * SMALLER, SHEET.high * SMALLER];
-
-/** The same on any canvas of the size `PICTURE`: the kit's pictures have one of their own. */
-export function drawPicture(g, car, number) {
+function drawPicture(g, car, number = numberOf(car.name)) {
   const form = shell(car);
   const { body } = form;
   g.scale(SMALLER, SMALLER);
@@ -661,3 +647,141 @@ function tailPicture(g, { body, back, wide, hip, floor }, number) { // x to the 
   g.translate(0, plate); g.scale(1.25, -1);
   lettering(g, String(number), 0.095);
 }
+
+// ---- How it is drawn ----
+
+const CAR_VERTEX = `${FRAME}${LAMPS}
+layout(location=0) in vec3 aAt;
+layout(location=1) in vec4 aNormal;
+layout(location=2) in vec4 aLook;
+layout(location=3) in vec2 aUv;
+uniform vec3 uRight, uUp, uForward, uPos;
+uniform float uAlong;
+out vec3 vNormal, vToEye;
+out mediump vec4 vLook, vHaze;
+out mediump vec2 vUv;
+out mediump vec3 vLight;
+out mediump float vShade;
+void main() {
+  vec3 p = uPos + uRight * aAt.x + uUp * aAt.y + uForward * aAt.z;
+  vec3 n = uRight * aNormal.x + uUp * aNormal.y + uForward * aNormal.z;
+  vNormal = n;
+  vToEye = uEye.xyz - p;
+  vLook = aLook;
+  vUv = aUv;
+  vHaze = hazeAt(p);
+  // Less light reaches the lower body and what faces down.
+  vShade = mix(.30, 1., smoothstep(.02, .62, aAt.y)) * mix(.55, 1., smoothstep(-.9, .1, aNormal.y));
+  float lamp = lampAt(uAlong + aAt.z * 1.3);
+  vLight = mix(uGnd.rgb, uAmb.rgb, n.y * .5 + .5) + vec3(1., .80, .55) * lamp * max(n.y * .8 + .3, .06);
+  gl_Position = uView * vec4(p, 1.);
+}`;
+
+const CAR_FRAGMENT = `${FRAME}${MIRROR}
+uniform mediump sampler2D uDetail;
+uniform vec3 uPaint, uTrim, uStripe;
+uniform vec4 uState; // brake, front lamps, heat of the exhaust, white flash
+uniform vec2 uFinish; // matt, chrome: 0 or 1
+in vec3 vNormal, vToEye;
+in mediump vec4 vLook, vHaze;
+in mediump vec2 vUv;
+in mediump vec3 vLight;
+in mediump float vShade;
+out mediump vec4 outColor;
+void main() {
+  vec3 n = normalize(vNormal);
+  vec3 v = normalize(vToEye);
+  float facing = max(dot(n, v), 0.);
+  mediump vec3 marks = texture(uDetail, vUv).rgb;
+  float back = step(.75, vLook.z), shine = vLook.w;
+  float lens = 0., hot = 0., glass = 0.;
+  vec3 paint = uPaint, base;
+  if (vLook.x > .15) {
+    if (vLook.x < .4) { // glass between black frames and painted pillars
+      glass = smoothstep(.6, .9, marks.r);
+      base = paint * smoothstep(.4, .1, marks.r);
+      shine = max(glass, 1. - smoothstep(.1, .4, marks.r));
+    } else if (vLook.x < .75) base = uTrim + .006;
+    else if (vLook.z > .2) { // the nose or the tail
+      lens = marks.r;
+      hot = marks.r * marks.b;
+      base = mix(paint, vec3(.012), max(lens, marks.g));
+      base = mix(base, vec3(.62), marks.b * (1. - marks.r));
+      base += lens * mix(vec3(.05, .055, .06), vec3(.10, .003, .004), back);
+      shine *= 1. - max(marks.g, back * lens) * .9;
+    } else {
+      paint = mix(paint, uStripe, marks.g);
+      base = mix(paint * (1. - marks.r * .85), vec3(.88), marks.b);
+      shine *= 1. - marks.r;
+    }
+    // Paint is deeper where it turns away.
+    base *= mix(.62, 1.12, facing);
+  } else {
+    base = vec3(vLook.y * vLook.y);
+    if (vLook.z > .2) { // a round lamp in its ring
+      float r = dot(vUv, vUv);
+      lens = step(r, .74); hot = smoothstep(.62, .12, r);
+      base += .3 * (1. - lens);
+    }
+  }
+  float sun = max(dot(n, uSun.xyz), 0.);
+  vec3 c = base * (vLight + uSunCol.rgb * sun) * vShade;
+
+  vec3 r = reflect(-v, n);
+  float edge = 1. - facing;
+  edge *= edge;
+  float strength = (.05 + .20 * edge + .66 * edge * edge) * shine;
+  strength = vLook.x < .15 && vLook.y > .5 ? shine * .5 : strength; // bare metal
+  // A streak of sky lies across the deck and the roof when they are seen from behind.
+  strength += step(.15, vLook.x) * shine * .3 * smoothstep(.07, .02, abs(r.y - .24)) * step(.7, n.y);
+  strength += glass * (.09 + .3 * edge + marks.b * .45) + lens * .10;
+  // Matt paint mirrors next to nothing, chrome is nearly all mirror.
+  float coat = step(.15, vLook.x) * (1. - glass) * (1. - lens);
+  strength = mix(mix(strength, strength * .12, uFinish.x * coat), max(strength, .78), uFinish.y * coat);
+  shine *= 1. - uFinish.x * coat * .92;
+  vec3 seen = mirror(r, 1. - glass);
+  c = c * (1. - strength * .6) + seen * strength * mix(.45, 1., vShade) * 1.25;
+  float glint = max(dot(r, uSun.xyz), 0.);
+  glint *= glint; glint *= glint; glint *= glint; glint *= glint;
+  float wide = glint;
+  glint *= glint; glint *= glint; glint *= glint; glint *= glint;
+  c += uSunCol.rgb * (glint * 3.4 + wide * .16 * base) * shine * vShade;
+
+  // In front the eyes of a lamp shine. At the back a thin line does, and the whole glass when braking.
+  vec3 ahead = hot * mix(vec3(.75, .78, .8), vec3(2.6, 2.7, 2.9), uState.y) + lens * uState.y * vec3(.07, .08, .09);
+  vec3 behind = hot * vec3(1.7, .045, .025) * (.62 + uState.y * .38 + uSunCol.a * .7) + (lens * vec3(2.6, .10, .05) + hot * vec3(.6, .7, .45)) * uState.x;
+  c += mix(ahead, behind, back) * (.55 + .45 * facing);
+  // At night the lights of the place run along the edges of the paint.
+  c += (base * .22 + (uAmb.rgb + .04) * edge * .9) * (1.1 - base) * uSunCol.a * step(.15, vLook.x) * shine;
+  if (uGlow.w != 0.) { // a bar of light passes over a car in the dark: uGlow is then the way ahead, and where the bar is
+    float ahead = dot(uEye.xyz - vToEye, uGlow.xyz) + uGlow.w;
+    c = c * smoothstep(.5, -.6, ahead) + (base + .22) * 2.2 * exp(-ahead * ahead * 16.) * (.3 + facing);
+  }
+  c = mix(c, vec3(1.6), uState.w);
+  outColor = vec4(show(mix(c, vHaze.rgb, vHaze.a)), 1.);
+}`;
+
+/** The garage item of a car. `steps`: what upgrades have made larger on it. */
+function makeCar(car, steps) {
+  const wheels = wheelsOf(car, steps);
+  return {
+    near: carShape(car, true, steps), far: carShape(car, false, steps), wheels, contacts: wheels.filter(({ front }) => !front),
+    pipes: pipesOf(car), lamps: lampsOf(car), box: rideOf(car), paint: vivid(light(car.paint)),
+    trim: light(car.trim), stripe: car.stripe && car.stripe !== 'none' ? light(car.stripe) : null,
+  };
+}
+
+/** Sends what the shader of cars asks for beside the place of the body. */
+function dressCar(gl, at, item, view) {
+  const paint = view.paint ?? item.paint;
+  useTexture(gl, 6, item.picture);
+  gl.uniform1f(at.uAlong, view.s);
+  gl.uniform3fv(at.uPaint, paint);
+  gl.uniform3fv(at.uTrim, item.trim);
+  gl.uniform3fv(at.uStripe, item.stripe ?? paint);
+  gl.uniform2fv(at.uFinish, view.finish);
+  gl.uniform4f(at.uState, view.brake, view.lamps, view.nitro, view.flash);
+}
+
+export const CAR = { shaders: [CAR_VERTEX, CAR_FRAGMENT], make: makeCar, dress: dressCar, art: { size: PICTURE, draw: drawPicture } };
+/*! ]shape:car */

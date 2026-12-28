@@ -2,12 +2,14 @@
 // Clouds, fine grain, mirrors and most smoke are left out.
 import { LAYER } from '../page/art.js';
 import { Chase } from '../page/chase.js';
-import { PICTURE, carShape, drawPicture, pipesOf, wheelShape, wheelsOf } from '../page/carshape.js';
+import { CREASE, SHAPES, itemOf } from '../page/garage.js';
+import { wheelShape } from '../page/wheels.js';
 import { clamp, crossInto, hashText, light, mix, normalise, soft } from '../../../core/page/gl.js';
 import { buildLand, landMesh, placeOf } from '../page/land.js';
 import { PROPS } from '../page/props.js';
 import { placeProps } from '../page/scenery.js';
 import { LAMP_GAP, roadAir } from '../page/air.js';
+import { rideOf } from '../rules/ride.mjs';
 import { BOOST_LENGTH, BOOST_WIDTH, frameAt, newFrame, rampHeight } from '../rules/track.mjs';
 import { PlainCanvas } from '../../../core/kit/canvas.mjs';
 import { CORNER } from '../../../core/kit/raster.mjs';
@@ -15,16 +17,41 @@ import { Mesh, SHADE, Studio, makeRidges, noise, part, shapeOf } from '../../../
 
 /** Kinds of surface beyond the layers of the page's own art. */
 const ROAD = 20, GROUND = 21, PAVING = 22, WATER = 23, PAINT = 25, GLASS = 26, NOSE = 27, TAIL = 28;
-/** How far the shadow of a car reaches to its sides and ends. */
-const CAR_SHADE = [1.4, 2.8];
+/** How far the shadow of a vehicle reaches to its sides and ends. */
+const shadeOf = ({ wide, long }) => [wide * 0.7, (long * 2.8) / 4.4];
 
-const pictures = new Map();
-/** What is where on a car, as the page draws it: see `paintPicture`. */
-function pictureOf(car) {
-  const key = `${car.body} ${car.height} ${car.spoiler} ${car.stripe !== 'none' && !!car.stripe}`;
-  if (!pictures.has(key)) { const g = new PlainCanvas(...PICTURE); drawPicture(g, car, 0); pictures.set(key, g.painting.pixels); }
-  return pictures.get(key);
+const items = new Map();
+/** The garage item of a vehicle, as the page makes it, with a `key` of its own and the picture on its paint. */
+function madeOnce(car) {
+  const key = JSON.stringify(car);
+  if (!items.has(key)) {
+    const item = { ...itemOf(car), key };
+    const { art } = SHAPES[item.shape];
+    if (art) { const g = new PlainCanvas(...art.size); art.draw(g, car, 0); item.marks = { size: art.size, pixels: g.painting.pixels }; }
+    items.set(key, item);
+  }
+  return items.get(key);
 }
+
+/**
+ * What each shape's looks mean, as its shader has it: { base, shine, deep, lamp, kind } of a corner. `base` is the colour,
+ * `shine` how much of the sky is in it, `deep` how much darker it is where it turns away, `lamp` what it sends out by itself.
+ * `one` is the vehicle in the race, and `seen` { paint, item, facing, strength, night }.
+ */
+const SURFACES = {
+  car(look, one, { paint, item, facing, strength, night }) {
+    const painted = look[0] > 0.75;
+    const end = painted && look[2] > 0.2;
+    const glass = look[0] > 0.15 && look[0] < 0.4;
+    return {
+      base: painted ? paint : look[0] > 0.25 ? item.trim : [look[1] ** 2, look[1] ** 2, look[1] ** 2],
+      shine: (look[3] / 255) * (look[0] < 0.25 && look[1] > 0.5 ? 0.55 : strength),
+      deep: painted ? mix(0.62, 1.12, facing) : 1,
+      lamp: end ? [0, 0, 0] : look[2] > 0.75 ? [1.7 * (one.braking ? 2 : 0.8), 0.04, 0.03] : look[2] > 0.2 ? [1, 1.05, 1.15].map((k) => k * mix(0.35, 2, night)) : [0, 0, 0],
+      kind: end ? (look[2] > 0.75 ? TAIL : NOSE) : painted ? PAINT : glass ? GLASS : 0,
+    };
+  },
+};
 
 /** A studio with cars, and with what the road and its scenery are painted with. */
 class RoadStudio extends Studio {
@@ -36,6 +63,7 @@ class RoadStudio extends Studio {
     const { air } = this;
     for (const one of cars) {
       const { car, pos } = one;
+      const item = madeOnce(car);
       const away = Math.hypot(pos[0] - eye[0], pos[1] - eye[1], pos[2] - eye[2]);
       if (away > 900) continue;
       const near = away < close;
@@ -44,7 +72,6 @@ class RoadStudio extends Studio {
       const up = crossInto([0, 0, 0], right, forward);
       const spot = ([x, y, z]) => [0, 1, 2].map((i) => pos[i] + right[i] * x + up[i] * y + forward[i] * z);
       const paint = light(one.paint ?? car.paint);
-      const trim = light(car.trim);
       const mirrored = (normal, at) => { // the sky in the paint
         const v = normalise([0, 1, 2].map((i) => eye[i] - at[i]));
         const facing = Math.max(0, normal[0] * v[0] + normal[1] * v[1] + normal[2] * v[2]);
@@ -55,37 +82,32 @@ class RoadStudio extends Studio {
         const sky = [0, 1, 2].map((i) => (rise > 0 ? mix(air.horizon[i], air.top[i], soft(0, 0.7, rise)) : air.bounce[i] * 0.8) + air.direct[i] * sun * 2);
         return { facing, sky, strength: 0.075 + 0.2 * edge + 0.62 * edge * edge };
       };
-      const shape = shapeOf(`car ${near} ${car.body} ${car.height} ${car.spoiler} ${car.name}`, () => carShape(car, near), near ? 0.78 : 0.6);
+      const detail = near ? 'near' : 'far';
+      const shape = shapeOf(`${detail} ${item.key}`, () => item[detail], CREASE[detail]);
       const out = new Float32Array(shape.corners.length * CORNER);
       shape.corners.forEach(({ at, normal, look, u, v }, i) => {
         const place = spot(at);
         const facingOut = [0, 1, 2].map((k) => right[k] * normal[0] + up[k] * normal[1] + forward[k] * normal[2]);
         const lit = this.lit(facingOut);
         const { facing, sky, strength } = mirrored(facingOut, place);
-        const painted = look[0] > 0.75;
-        const shine = (look[3] / 255) * (look[0] < 0.25 && look[1] > 0.5 ? 0.55 : strength);
+        const { base, shine, deep, lamp, kind } = SURFACES[item.shape](look, one, { paint, item, facing, strength, night: air.night });
         const shade = mix(0.3, 1, soft(0.02, 0.62, at[1])) * mix(0.55, 1, soft(-0.9, 0.1, normal[1]));
-        const end = painted && look[2] > 0.2;
-        const glass = look[0] > 0.15 && look[0] < 0.4;
-        const deep = painted ? mix(0.62, 1.12, facing) : 1;
-        const base = painted ? paint : look[0] > 0.25 ? trim : [look[1] ** 2, look[1] ** 2, look[1] ** 2];
-        const lamp = end ? [0, 0, 0] : look[2] > 0.75 ? [1.7 * (one.braking ? 2 : 0.8), 0.04, 0.03] : look[2] > 0.2 ? [1, 1.05, 1.15].map((k) => k * mix(0.35, 2, air.night)) : [0, 0, 0];
         const n = i * CORNER;
         out.set(place, n);
         for (let k = 0; k < 3; k++) out[n + 3 + k] = base[k] * deep * lit[k] * shade * (1 - shine * 0.6) + sky[k] * shine * shade * 1.25 + lamp[k];
         out[n + 6] = u; out[n + 7] = v;
         out[n + 8] = lit[1] * shade * deep;
-        out[n + 9] = end ? (look[2] > 0.75 ? TAIL : NOSE) : painted ? PAINT : glass ? GLASS : 0;
+        out[n + 9] = kind;
       });
       const sunny = this.lit([0, 0.8, 0.6]);
       this.car = {
-        paint, stripe: car.stripe && car.stripe !== 'none' ? light(car.stripe) : paint, marks: pictureOf(car), braking: one.braking,
+        paint, stripe: item.stripe ?? paint, marks: item.marks, braking: one.braking,
         tone: sunny.map((v) => v / sunny[1]),
       };
       raster.draw(out, shape.indices, shape.indices.length, true);
 
       const wheel = shapeOf(`wheel ${near}`, () => wheelShape(near), near ? 0.8 : 0.5);
-      for (const w of away < close * 6 ? wheelsOf(car) : []) {
+      for (const w of away < close * 6 ? item.wheels : []) {
         const turn = w.front ? (one.steer ?? 0) * 0.42 : 0;
         const [c, s, side] = [Math.cos(turn), Math.sin(turn), w.x < 0 ? -1 : 1];
         const axle = right.map((v, i) => (v * c - forward[i] * s) * side);
@@ -101,14 +123,14 @@ class RoadStudio extends Studio {
         });
         raster.draw(wheels, wheel.indices);
       }
-      if (one.burst) this.drawFlames(raster, car, spot, one.burst);
+      if (one.burst) this.drawFlames(raster, item, spot, one.burst);
     }
   }
 
-  drawFlames(raster, car, spot, burst) {
+  drawFlames(raster, { pipes }, spot, burst) {
     const mesh = new Mesh();
     const long = 0.9 + burst * 0.5;
-    for (const [x, y, z] of pipesOf(car)) {
+    for (const [x, y, z] of pipes) {
       for (const [dx, dy] of [[0.07, 0], [0, 0.07]]) {
         const c = [[-1, 0], [1, 0], [0.1, 1], [-0.1, 1]].map(([side, t]) => mesh.corner(spot([x + dx * side, y + dy * side, z - long * t]), t ? [0.1, 0.4, 2] : [1.4, 2.4, 4], 0, 0, 0, LAYER.plain));
         mesh.quad(...c);
@@ -190,12 +212,11 @@ class RoadStudio extends Studio {
 
   /** The three marks of the car's picture at one place, each 0 to 1. */
   marksAt(u, v) {
-    const [wide, high] = PICTURE;
+    const { size: [wide, high], pixels } = this.car.marks;
     const [x, y] = [clamp(u * wide - 0.5, 0, wide - 1.001), clamp((1 - v) * high - 0.5, 0, high - 1.001)];
     const [i, j] = [Math.floor(x), Math.floor(y)];
     const [fx, fy, o] = [x - i, y - j, (j * wide + i) * 3];
-    const { marks } = this.car;
-    return [0, 1, 2].map((c) => mix(mix(marks[o + c], marks[o + c + 3], fx), mix(marks[o + wide * 3 + c], marks[o + wide * 3 + c + 3], fx), fy) / 255);
+    return [0, 1, 2].map((c) => mix(mix(pixels[o + c], pixels[o + c + 3], fx), mix(pixels[o + wide * 3 + c], pixels[o + wide * 3 + c + 3], fx), fy) / 255);
   }
 
   /** A point that was lit as plain paint gets another colour of its own; `mirrors` is how much of the sky stays in it. */
@@ -349,7 +370,7 @@ export class Scene extends RoadStudio {
     // What stands in front first: points behind it are then left out.
     this.drawCopies(raster, PROPS, this.props);
     raster.draw(this.roads.corners, this.roads.indices);
-    this.drawShade(raster, cars, ...CAR_SHADE);
+    for (const one of cars) this.drawShade(raster, [one], ...shadeOf(rideOf(one.car)));
     this.drawCars(raster, cars);
     raster.draw(this.ground.corners, this.ground.indices);
     return this.develop(raster);
@@ -357,9 +378,9 @@ export class Scene extends RoadStudio {
 }
 
 /** The eye behind a car, where the page's camera settles. */
-export function chase({ pos, forward, up, right, speed = 60, burst = 0, air = false }) {
+export function chase({ car, pos, forward, up, right, speed = 60, burst = 0, air = false }) {
   const camera = new Chase();
-  const view = { pos, travel: forward, road: { forward, up, right } };
+  const view = { pos, travel: forward, road: { forward, up, right }, box: rideOf(car) };
   camera.jump(view);
   const state = { speed: clamp(speed / 80, 0, 1), nitro: burst ? 1 : 0, slide: 0, air, sweep: 0, crashed: false };
   for (let i = 0; i < 40; i++) camera.follow(view, state, 0.1, false, true);
@@ -371,7 +392,7 @@ const GARAGE = { time: 'day', weather: 'clear', sky: '#5d7fa8', horizon: '#c9d3d
 /** One car in a plain bright place, seen from behind and beside, as in the game's garage. `turn` goes round it, in radians. */
 export function carPicture(width, height, car, turn = 0.75) {
   const studio = new RoadStudio(GARAGE);
-  const view = { pos: [0, 0, 0], baseForward: [0, 0, -1], baseUp: [0, 1, 0] };
+  const view = { pos: [0, 0, 0], baseForward: [0, 0, -1], baseUp: [0, 1, 0], box: rideOf(car) };
   const camera = new Chase();
   camera.circle(view, turn, 7.6, 2.1, 0.27, 10, 0.55);
   const cars = [{ car, pos: view.pos, forward: view.baseForward, up: view.baseUp }];
@@ -381,7 +402,7 @@ export function carPicture(width, height, car, turn = 0.75) {
   floor.quad(...[[-60, 60], [60, 60], [60, -60], [-60, -60]].map(([x, z]) => floor.corner([x, 0, z], lit)));
   const { corners, indices } = floor.done();
   raster.draw(corners, indices);
-  studio.drawShade(raster, cars, ...CAR_SHADE);
+  studio.drawShade(raster, cars, ...shadeOf(view.box));
   studio.drawCars(raster, cars);
   return studio.develop(raster);
 }

@@ -25,6 +25,7 @@ export function castFor(game, index, round = 1) {
   return (meets ? [...main, ...turns] : [...turns, ...main]).slice(0, game.races[index].rivals);
 }
 
+/*! [coins:on */
 /**
  * What a rival says: 'says' before a race, 'says_won' after winning it and 'says_lost' after losing it to the player.
  * Lines take turns with the races, `duel.met`. The main rival comes back to a lost race once: when `duel.won` is 1. Both
@@ -36,3 +37,4 @@ export function saysOf(game, rival, moment, { met = 0, won = 0 } = {}) {
   const lines = moment === 'says' && rival.main && won === 1 && again ? again : rival[moment] ?? usual[moment];
   return lines[met % lines.length];
 }
+/*! ]coins:on */

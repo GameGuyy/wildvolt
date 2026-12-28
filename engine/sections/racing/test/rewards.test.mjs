@@ -5,7 +5,7 @@ import { MOODS, castFor, saysOf } from '../rules/cast.mjs';
 import { drive } from '../rules/drivers.mjs';
 import { compile } from '../rules/lang.mjs';
 import { COINS, GOALS, PAINTS, castOf, rewardsFor, walk } from '../rules/plan.mjs';
-import { LINES, NO_STEPS, payFor, priceOf, rivalSpeed, topOf } from '../rules/rewards.mjs';
+import { LINES, NO_STEPS, payFor, priceOf, rivalSpeed, starsFor, topOf } from '../rules/rewards.mjs';
 import { createRace, stepRace } from '../rules/sim.mjs';
 import { Watch, goalSays } from '../rules/watch.mjs';
 import { SIZES } from './sizes.mjs';
@@ -22,6 +22,7 @@ const see = (goal, steps, { laps = 1, forks = [], step = 1 } = {}) => {
   for (const { events = [], ...change } of steps) {
     race.time += step;
     Object.assign(me, change);
+    if (me.finishedAt) race.result = { stars: starsFor(me.place) };
     race.events = events.map((event) => ({ car: 0, power: 1, ...event }));
     watch.note(race);
   }
@@ -185,6 +186,7 @@ test('to finish ahead of the main rival counts at the line, and is lost when the
     for (const [mine, theirs, over = 0, overThere = 0] of steps) {
       Object.assign(me, { place: mine, finishedAt: over });
       Object.assign(vex, { place: theirs, finishedAt: overThere });
+      if (over) race.result = { stars: starsFor(mine) };
       watch.note(race);
     }
     return [watch.at, watch.of, watch.ready, watch.met, watch.lost];

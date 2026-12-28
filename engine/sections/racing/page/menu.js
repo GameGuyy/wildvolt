@@ -2,8 +2,8 @@
 
 import { Menus } from '../../../core/page/menus.js';
 import { written } from '../../../core/ui/texts.mjs';
-import { BUILD } from '../ui/finish.mjs';
-import { finishScreen, menuFacts, menuScreen, placeText } from '../ui/screens.mjs';
+import { BUILD, isPlaced } from '../ui/finish.mjs';
+import { finishScreen, menuFacts, menuScreen, placeText, resultText } from '../ui/screens.mjs';
 import { allStars, bestOf, starsOf } from './save.js';
 
 const $ = (id) => document.getElementById(id);
@@ -89,16 +89,23 @@ export class Menu extends Menus {
 
   // ---- After a race ----
 
-  finish({ place, seconds, stars, better, unlocked, race, hasNext, podium, pay }) {
+  /** `result` is that of the referee. */
+  finish(result, { better, unlocked, race, hasNext, podium, pay }) {
     const { app, texts } = this;
-    const news = [...(better.faster ? [texts.new_best] : []), ...unlocked.map((car) => written(texts.new_car, { car: car.name }))];
+    const { place, value, stars } = result;
+    const came = resultText(texts, race, value);
+    let label = written(texts.came, { place: placeText(texts, place) });
+    /*! [rule:unranked */
+    if (!isPlaced(result)) label = race.name;
+    /*! ]rule:unranked */
+    const news = [...(better ? [came.news] : []), ...unlocked.map((car) => written(texts.new_car, { car: car.name }))];
     const press = {
       home: () => { app.sound.play('back'); app.toMenu(); },
       again: () => { app.sound.play('go2'); app.again(); },
       next: () => { app.sound.play('go2'); app.nextRace(); },
     };
-    app.cards.open((about) => finishScreen(about, { place, seconds, stars, race: race.name, news, hasNext, podium, pay }, app.game.screens.finish.places),
-      { name: 'finish', label: written(texts.came, { place: placeText(texts, place) }), press: app.rewards?.settled({ ...press, ...app.rewards.press }) ?? press });
+    app.cards.open((about) => finishScreen(about, { ...result, result: came, race: race.name, news, hasNext, podium, pay }, app.game.screens.finish.places),
+      { name: 'finish', label, press: app.rewards?.settled({ ...press, ...app.rewards.press }) ?? press });
     if (pay) app.rewards.count();
     for (let i = 0; i < stars; i++) setTimeout(() => app.sound.play('star', 0.8, 1 + i * 0.12), (BUILD.star + i * BUILD.each) * 1000 + 60);
   }

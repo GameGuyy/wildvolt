@@ -4,31 +4,25 @@
 // between where it is going and where the road goes. So a car can never leave the road, and help from the
 // road is one line. A step builds no arrays or objects of its own, because slow phones stutter when they clean up. The
 // engine under it still sets aside some memory for numbers: about 0.1 to 1.1 KB a step in Node.
+//
+// What a car can do is in its `ride`. Who wins is for the referee: here a car is only in the race or out of it.
 import { drive, newMind } from './drivers.mjs';
-import { DT, FOLLOW, GRAVITY, KMH, STEER_SPEED, airTime, riseFrom, turn } from './handling.mjs';
+import { newEvents, tell } from './events.mjs';
+import { COUNTDOWN, DT, FOLLOW, GRAVITY, KMH, STEER_SPEED, airTime, riseFrom, sinceLast, turn } from './handling.mjs';
+import { balance, judge, newReferee, sortPlaces } from './referee.mjs';
+import { RIDE, middleOf, rideOf, rowsApart, touchWithin } from './ride.mjs';
 import { castFor } from './cast.mjs';
 import { NO_STEPS, STEP, rivalSpeed, topOf } from './rewards.mjs';
-import { TURN, clamp, cos, ease, randomFrom, sin, towards } from '../../../core/maths.mjs';
+import { TURN, clamp, cos, ease, randomFrom, sin } from '../../../core/maths.mjs';
 import {
   BOOST_LENGTH, BOOST_WIDTH, buildTrack, frameAt, newFrame, offFork, ontoFork, rampAt, rampHeight, rampSlope, valueAt,
 } from './track.mjs';
 
 export { KMH };
-export const CAR_WIDTH = 2;
-export const CAR_LENGTH = 4.4;
-/** Metres from the ground to the middle of a car. */
-const MIDDLE = 0.6;
-
-const COUNTDOWN = 180;
-const LAST_EVENTS = 64;
-
-// Speed
-const BRAKE = 27;
-const CREEP = 7; // the brake never quite stops the car
-const HILL = 6;
+/** The size of a car. That of another vehicle is in its ride. */
+export const { wide: CAR_WIDTH, long: CAR_LENGTH } = RIDE;
 
 // Drift
-const DRIFT_FROM = 17;
 const DRIFT_TOP = 0.93;
 const DRIFT_REST = 0.16; // seconds without brake and steering that end it
 
@@ -47,59 +41,47 @@ const TRICK_AIR = 0.75;
 
 // Walls, hits and crashes
 const HEAD_ON = 0.64; // the sine of the angle at which a wall is hit head on
-const CRASH_FROM = 24;
 const WALL_HELP = 9;
 const WALL_GAP = 0.8;
 const CRASH_TIME = 1.4;
 const SAFE_TIME = 2;
-/** The least time between two knockouts of the player, in seconds. */
-const MERCY = 30;
-
-const makeEvent = () => ({ kind: '', car: 0, power: 0, other: -1, n: 0 });
-
-/** Tells what happened in this step. The objects are used again in the next one. */
-function tell(race, kind, car, power, other = -1, n = 0) {
-  if (race.events.length === LAST_EVENTS) return;
-  const event = race.spare[race.events.length];
-  event.kind = kind;
-  event.car = car.index;
-  event.power = clamp(power, 0, 1);
-  event.other = other;
-  event.n = n;
-  race.events.push(event);
-}
+/** The player is knocked out only `from` this second on, never twice within `rest` seconds, and by a nitro of `hard` or more. */
+const MERCY = { from: 20, rest: 30, hard: 2 };
 
 /** `who` is the rival's number in `game.rivals`, or -1. */
-function makeCar(car, index, top, start, { engine, tyres, nitro } = NO_STEPS) {
+function makeCar(car, index, top, { engine, tyres, nitro } = NO_STEPS) {
+  const ride = rideOf(car);
   return {
-    index, car, who: -1,
+    index, car, ride, who: -1,
     // where it is
-    s: start.s, x: start.x, fork: -1, along: 0, dist: start.s, lap: 1, yaw: 0, slide: 0, speed: 0,
+    s: 0, x: 0, fork: -1, along: 0, dist: 0, lap: 1, yaw: 0, slide: 0, speed: 0,
     // what it is doing
     steer: 0, braking: false, drift: 0, driftTime: 0, driftRest: 0, driftMix: 0, air: null, nitro: 0, burst: 0, burstTime: 0, pad: 0,
-    crashed: 0, place: index + 1, finishedAt: 0,
+    crashed: 0, place: index + 1, finishedAt: 0, out: 0, launched: 0, wait: 0,
     // what the screen needs
     pos: [0, 0, 0], forward: [0, 0, -1], up: [0, 1, 0],
     // what it can do
-    top: top * (1 + STEP.top * engine), pull: (10 + 12 * car.pull) * (1 + STEP.pull * engine), hold: 32 + 15 * car.grip, driftHold: (32 + 15 * car.grip) * (1.22 + 0.36 * car.drift),
+    top: top * (1 + STEP.top * engine), pull: (10 + 12 * car.pull) * (1 + STEP.pull * engine) * ride.pull,
+    hold: (32 + 15 * car.grip) * ride.hold, driftHold: (32 + 15 * car.grip) * (1.22 + 0.36 * car.drift) * ride.hold,
     strength: (0.8 + 0.4 * car.nitro) * (1 + STEP.burst * nitro), thirst: 1 / (1 + STEP.long * nitro),
     driftTop: DRIFT_TOP + STEP.keep * tyres, driftFill: (0.12 + 0.1 * car.drift) * (1 + STEP.fill * tyres), driftPush: (3 + 3 * car.drift) * (1 + STEP.push * tyres),
     pace: 1,
     // what it remembers
-    nitroHeld: false, brakeSpent: false, ramp: -1, lean: 0, slope: 0, safe: 0, wallRest: 0, hitRest: 0, nearRest: 0, tumble: 0, tumbleTo: 1, knockedAt: -MERCY,
+    nitroHeld: false, brakeSpent: false, ramp: -1, lean: 0, slope: 0, safe: 0, wallRest: 0, hitRest: 0, nearRest: 0, tumble: 0, tumbleTo: 1, knockedAt: -Infinity,
     flight: { height: 0, flip: 0, spin: 0, roll: 0 }, rise: 0, airTime: 0, airWhole: 0, trick: 'none', turns: 0, trickSide: 1,
   };
 }
 
+/*! [coins:on */
 /**
  * What a car can do with these steps, in numbers for people: [{ of, value }]. top, burst and push in km/h of the dial;
  * seconds_to a speed `to`, on a straight road; lasts, the seconds of the best nitro from a full bar; fill, the percent of
  * the bar that a second of drifting gives.
  */
 export function dialsOf(model, steps) {
-  // By the car alone, so that a step never changes to which speed the seconds are.
-  const to = model.speed > 215 ? 200 : 150;
-  const car = makeCar(model, 0, model.speed / KMH, { s: 0, x: 0 }, steps);
+  // By the car alone, so that a step never changes to which speed the seconds are. Always one that it reaches.
+  const to = model.speed > 215 ? 200 : Math.min(150, Math.floor(model.speed / 12) * 10);
+  const car = makeCar(model, 0, model.speed / KMH, steps);
   const kmh = (speed) => Math.round(speed * KMH);
   const one = (value) => Math.round(value * 100) / 100;
   const road = { phase: 'racing', track: { loop: true } };
@@ -114,9 +96,10 @@ export function dialsOf(model, steps) {
     { of: 'burst', value: kmh(car.top * BURST_TOP[3] * car.strength) }, { of: 'lasts', value: one(1 / (BURST_COST[3] * car.thirst)) },
   ];
 }
+/*! ]coins:on */
 
-/** The line that wins time: wide before a bend, close to its inside, wide after it. */
-function racingLine(road) {
+/** The line that wins time: wide before a bend, close to its inside, wide after it. `wide` is the widest vehicle of the race. */
+function racingLine(road, wide) {
   const { count, loop, curve } = road;
   const mean = (i, from, to) => {
     let sum = 0;
@@ -124,7 +107,7 @@ function racingLine(road) {
     return sum / (to - from + 1);
   };
   return Float32Array.from({ length: count }, (_, i) => (
-    clamp(95 * mean(i, -8, 8) - 45 * mean(i, -45, 45), -0.8, 0.8) * (road.width[i] / 2 - CAR_WIDTH / 2 - 0.4)
+    clamp(95 * mean(i, -8, 8) - 45 * mean(i, -45, 45), -0.8, 0.8) * (road.width[i] / 2 - wide / 2 - 0.4)
   ));
 }
 
@@ -156,6 +139,20 @@ function lastStraight(track) {
   return Math.max(150, (from - i) * track.step);
 }
 
+/** Puts the cars on the grid: two wide, the player at the back. With `level` all stand side by side on one line. */
+function lineUp(cars, track, { level = false, bar = 0 } = {}) {
+  const total = cars.length;
+  const apart = rowsApart(Math.max(...cars.map(({ ride }) => ride.long)));
+  for (const car of cars) {
+    const slot = car.index === 0 ? total - 1 : car.index - 1;
+    const row = Math.floor(slot / 2);
+    const side = slot % 2 ? 1 : -1;
+    car.s = car.dist = level ? 11 : 8 + (Math.floor((total - 1) / 2) - row) * apart + (side < 0 ? 3 : 0);
+    car.x = level ? ((slot + 0.5) / total - 0.5) * track.width[8] * 0.9 : side * track.width[8] * 0.2;
+    car.nitro = bar;
+  }
+}
+
 /** A road takes a moment to build and never changes, so racing it again uses the same one. */
 const roads = new WeakMap();
 export function roadFor(def) {
@@ -168,6 +165,7 @@ export function roadFor(def) {
  * rewards, where each race has a `pace` of its own. Where `steps` is not given, nobody in the race has upgrades: a
  * page without a place to buy them still has races that can be won. `misses` counts the finishes of this race so far
  * without a star, which make the rivals slower, and `wins` the first places in a row before it, which make them faster.
+ * What the race is about is in its `rules`: see referee.mjs.
  */
 export function createRace(game, raceIndex, { seed = 1, car: wanted, steps = null, round = 1, misses = 0, wins = 0 } = {}) {
   const def = game.races[raceIndex];
@@ -183,28 +181,31 @@ export function createRace(game, raceIndex, { seed = 1, car: wanted, steps = nul
 
   const cars = [];
   for (let i = 0; i < total; i++) {
-    // The player starts at the back; the grid is two cars wide.
-    const row = Math.floor((i === 0 ? total - 1 : i - 1) / 2);
-    const side = (i === 0 ? total - 1 : i - 1) % 2 ? 1 : -1;
-    const start = { s: 8 + (Math.floor((total - 1) / 2) - row) * 9 + (side < 0 ? 3 : 0), x: side * track.width[8] * 0.2 };
-    if (i === 0) cars.push(makeCar(player, 0, player.speed / KMH, start, steps ?? NO_STEPS));
+    if (i === 0) cars.push(makeCar(player, 0, player.speed / KMH, steps ?? NO_STEPS));
     else {
       const model = game.cars[(i + Math.floor(random() * game.cars.length)) % game.cars.length];
       const quick = 0.985 + 0.03 * random();
       const rival = game.rivals?.[cast[i - 1]];
-      cars.push(makeCar(rival ? carFor(game, rival.car) : model, i, top * (!rival?.main ? quick : raceIndex === game.races.length - 1 ? MAIN_LAST : MAIN), start, gear));
+      cars.push(makeCar(rival ? carFor(game, rival.car) : model, i, top * (!rival?.main ? quick : raceIndex === game.races.length - 1 ? MAIN_LAST : MAIN), gear));
       if (rival) cars[i].who = cast[i - 1];
     }
   }
+  const { rules = {} } = def;
+  lineUp(cars, track, rules.start);
   const race = {
-    phase: 'countdown', time: 0, track, laps: track.loop ? def.laps : 1, cars, events: [], order: cars.map((_, i) => i),
+    phase: 'countdown', time: 0, track, cars, order: cars.map((_, i) => i),
     seed, level: def.level, steps: 0,
-    spare: Array.from({ length: LAST_EVENTS }, makeEvent),
-    line: racingLine(track),
-    minds: cars.map((_, i) => newMind(randomFrom(luck * 104729 + raceIndex * 131 + i), def.level, game.rivals?.[cast[i - 1]])),
+    ...newEvents(),
+    ...newReferee(def, track, total),
+    mercy: rules.mercy ?? MERCY, launch: null,
+    line: racingLine(track, Math.max(...cars.map(({ ride }) => ride.wide))),
+    minds: cars.map((_, i) => newMind(randomFrom(luck * 104729 + raceIndex * 131 + i), def.level, game.rivals?.[cast[i - 1]], rules.band?.spot)),
     sprint: lastStraight(track),
-    gaps: new Float32Array(total * total),
+    gaps: new Float32Array(total * total), within: touchWithin(Math.max(...cars.map(({ ride }) => ride.long))),
   };
+  /*! [rule:start */
+  if (rules.start?.launch) race.launch = rules.start.launch;
+  /*! ]rule:start */
   sortPlaces(race, true);
   for (const car of cars) pose(race, car);
   return race;
@@ -212,6 +213,15 @@ export function createRace(game, raceIndex, { seed = 1, car: wanted, steps = nul
 
 const roadOf = (race, car) => (car.fork < 0 ? race.track : race.track.forks[car.fork].path);
 const alongOf = (car) => (car.fork < 0 ? car.s : car.along);
+
+/** Half of the width that a car needs. One that is longer than a car sweeps wider when it stands across the road. */
+const halfOf = ({ ride, yaw }) => ride.wide / 2 + (ride.long > RIDE.long ? Math.abs(sin(yaw)) * (ride.long - RIDE.long) / 2 : 0);
+/** The middle between the sizes of two cars: so far apart, they only just touch. */
+const wideOf = (a, b) => (a.ride.wide + b.ride.wide) / 2;
+const longOf = (a, b) => (a.ride.long + b.ride.long) / 2;
+
+/** Has this car come in? For the player also when the race is over in another way, and for all when nobody races on. */
+const isHome = (race, car) => car.finishedAt > 0 || (race.phase === 'finished' && (car.index === 0 || race.sheet.still));
 
 const STILL = { steer: 0, brake: false, nitro: false };
 
@@ -225,6 +235,9 @@ export function stepRace(race, input = STILL) {
       race.phase = 'racing';
       tell(race, 'go', cars[0], 1);
     }
+    /*! [rule:start */
+    if (race.launch) for (let i = 0; i < cars.length; i++) launch(race, cars[i], i === 0 ? input : drive(race, i, 'rival'));
+    /*! ]rule:start */
     cars[0].steer += ((clamp(input.steer, -1, 1) || 0) - cars[0].steer) * STEER_SPEED * (input.quick || 1) * DT;
     race.steps++;
     if (race.phase === 'countdown') return;
@@ -234,28 +247,36 @@ export function stepRace(race, input = STILL) {
   for (let i = 0; i < cars.length; i++) {
     const car = cars[i];
     if (i > 0) balance(race, car);
-    moveCar(race, car, i === 0 && !car.finishedAt ? input : drive(race, i, 'rival'));
+    /*! [rule:out */
+    if (car.out) {
+      rollOut(race, car);
+      continue;
+    }
+    /*! ]rule:out */
+    moveCar(race, car, i === 0 && !isHome(race, car) ? input : drive(race, i, 'rival'));
   }
   for (let a = 0; a < cars.length; a++) {
     for (let b = a + 1; b < cars.length; b++) meet(race, cars[a], cars[b], a * cars.length + b);
   }
-  for (let i = 0; i < cars.length; i++) {
-    progress(race, cars[i]);
-    pose(race, cars[i]);
-  }
-  sortPlaces(race, false);
+  for (let i = 0; i < cars.length; i++) pose(race, cars[i]);
+  judge(race);
 }
 
-/** Keeps the race close: a rival far ahead of its own spot near the player eases off, one far behind hurries a little. */
-function balance(race, car) {
-  const player = race.cars[0];
-  let pace = 1;
-  if (!player.finishedAt) {
-    const ahead = car.dist - player.dist - race.minds[car.index].spot;
-    pace = ahead > 0 ? 1 - Math.min(ahead / 170, 1) * (0.12 - 0.04 * race.level) : 1 + Math.min(-ahead / 160, 1) * 0.065;
+/*! [rule:start */
+/** Hears the first tap on the nitro before the start. In the marked moment it gives a push, sooner it costs a wait. */
+function launch(race, car, input) {
+  const { from, to, push, wait } = race.launch;
+  const tapped = input.nitro && !car.nitroHeld && !car.launched;
+  car.nitroHeld = Boolean(input.nitro);
+  if (tapped) {
+    const at = sinceLast(race);
+    car.launched = at < from ? -1 : at <= to ? 1 : 0;
   }
-  car.pace = towards(car.pace, pace, 0.04 * DT);
+  if (race.phase === 'countdown') return;
+  if (car.launched > 0) car.speed = Math.max(car.speed, push);
+  else if (car.launched < 0) car.wait = wait;
 }
+/*! ]rule:start */
 
 function moveCar(race, car, input) {
   car.wallRest -= DT;
@@ -267,6 +288,12 @@ function moveCar(race, car, input) {
     tumble(race, car);
     return;
   }
+  /*! [rule:start */
+  if (car.wait > 0) {
+    car.wait -= DT;
+    return;
+  }
+  /*! ]rule:start */
   const road = roadOf(race, car);
   const curve = valueAt(road, road.curve, alongOf(car));
   const wanted = clamp(input.steer, -1, 1) || 0;
@@ -318,7 +345,7 @@ function nitro(race, car, input) {
 function drift(race, car, brake, wanted) {
   if (car.drift === 0) {
     car.driftMix = Math.max(0, car.driftMix - 5 * DT);
-    if (brake && Math.abs(wanted) > 0.3 && car.speed > DRIFT_FROM && !car.air) {
+    if (brake && Math.abs(wanted) > 0.3 && car.speed > car.ride.drift_from && !car.air) {
       car.drift = wanted > 0 ? 1 : -1;
       car.driftTime = 0;
       car.driftRest = 0;
@@ -331,7 +358,7 @@ function drift(race, car, brake, wanted) {
   // The thumb may let go of the brake: steering into the drift holds it as well.
   const held = brake || wanted * car.drift > 0.25;
   car.driftRest = held ? 0 : car.driftRest + DT;
-  if (car.driftRest > DRIFT_REST || car.speed < DRIFT_FROM * 0.8) endDrift(race, car, true);
+  if (car.driftRest > DRIFT_REST || car.speed < car.ride.drift_from * 0.8) endDrift(race, car, true);
   else if (!car.air && car.wallRest <= 0) car.nitro = Math.min(1, car.nitro + car.driftFill * Math.min(1, 0.4 + car.driftTime) * DT);
 }
 
@@ -354,22 +381,22 @@ function partedFork(track, car) {
 }
 
 function speedUp(race, car, brake, strain) {
-  const { burst, strength } = car;
+  const { burst, strength, ride } = car;
   car.braking = brake && car.drift === 0 && !car.air;
   if (car.air) return;
   let top = car.top * car.pace * (1 + BURST_TOP[burst] * strength + (car.pad > 0 ? PAD_TOP : 0));
-  if (car.finishedAt) top *= 0.6;
+  if (isHome(race, car)) top *= 0.6;
   const pull = car.pull + BURST_PULL[burst] * strength + (car.pad > 0 ? 20 : 0);
   if (car.drift) top *= car.driftTop;
-  if (car.braking && car.speed > CREEP) car.speed = Math.max(CREEP, car.speed - BRAKE * DT);
-  else if (car.braking) car.speed = Math.min(CREEP, car.speed + car.pull * DT);
+  if (car.braking && car.speed > ride.creep) car.speed = Math.max(ride.creep, car.speed - ride.brake * DT);
+  else if (car.braking) car.speed = Math.min(ride.creep, car.speed + car.pull * DT);
   else if (car.speed < top) {
     const part = car.speed / top;
     car.speed = Math.min(top, car.speed + (pull * (1 - part * part * part) + 0.6) * DT);
   } else car.speed -= (car.speed - top) * 1.1 * DT;
   if (strain > 0.85) car.speed -= (strain - 0.85) * 7 * DT;
-  car.speed = Math.max(0, car.speed - car.slope * HILL * DT);
-  if (!race.track.loop && car.finishedAt) {
+  car.speed = Math.max(0, car.speed - car.slope * ride.hill * DT);
+  if (!race.track.loop && isHome(race, car)) {
     car.speed = Math.min(car.speed, Math.sqrt(36 * Math.max(0, race.track.length - 8 - car.s)));
   }
 }
@@ -404,7 +431,8 @@ function travel(race, car, along, across) {
       // The wedge between the two roads is not a wall to die on: the road that the car is heading for pulls it in.
       // Straight on leads into the shortcut, because the main road bends away from it.
       const heading = past + (sin(car.yaw) - valueAt(track, track.curve, car.s) * (1 - FOLLOW) * ahead / 2) * side * ahead;
-      if (past > (heading > 0 ? -2.2 : -1.3) && past < 1.3) car.x += side * (heading > 0 ? 7 : -7) * DT;
+      const half = car.ride.wide / 2;
+      if (past > (heading > 0 ? -1.2 : -0.3) - half && past < half + 0.3) car.x += side * (heading > 0 ? 7 : -7) * DT;
     } else if (past > 0) {
       car.along = ontoFork(track, fork, car);
       car.fork = i;
@@ -429,8 +457,9 @@ function advance(track, car, by) {
 function walls(race, car, curve) {
   const road = roadOf(race, car);
   const along = alongOf(car);
-  const right = valueAt(road, road.wallRight, along) - CAR_WIDTH / 2;
-  const left = valueAt(road, road.wallLeft, along) - CAR_WIDTH / 2;
+  const half = halfOf(car);
+  const right = valueAt(road, road.wallRight, along) - half;
+  const left = valueAt(road, road.wallLeft, along) - half;
   const side = car.x > right ? 1 : car.x < -left ? -1 : 0;
   // A thumb that steers too long into the inside of a bend, or that is steering away already, is trying: walls help it.
   const towardsWall = side || (car.yaw > 0 ? 1 : -1);
@@ -446,7 +475,7 @@ function walls(race, car, curve) {
   const into = sin(car.yaw) * side;
   if (into <= 0) return;
   const hard = into * car.speed;
-  if (into > HEAD_ON && car.speed > CRASH_FROM && car.safe <= 0) {
+  if (into > HEAD_ON && car.speed > car.ride.crash_from && car.safe <= 0) {
     crash(race, car, hard / 40, side);
     return;
   }
@@ -465,7 +494,7 @@ function pads(race, car) {
   const along = alongOf(car);
   for (let i = 0; i < boosts.length; i++) {
     const pad = boosts[i];
-    if (Math.abs(along - pad.s) < BOOST_LENGTH / 2 && Math.abs(car.x - pad.x) < (BOOST_WIDTH + CAR_WIDTH) / 2) {
+    if (Math.abs(along - pad.s) < BOOST_LENGTH / 2 && Math.abs(car.x - pad.x) < (BOOST_WIDTH + car.ride.wide) / 2) {
       car.pad = PAD_TIME;
       car.nitro = Math.min(1, car.nitro + 0.05);
       tell(race, 'boost', car, 0.6);
@@ -551,31 +580,46 @@ function tumble(race, car) {
   car.speed *= 0.972;
   car.steer = 0;
   travel(race, car, car.speed * cos(car.yaw) * DT, car.speed * sin(car.yaw) * DT);
-  const road = roadOf(race, car);
-  const along = alongOf(car);
-  car.x = clamp(car.x, CAR_WIDTH / 2 - valueAt(road, road.wallLeft, along), valueAt(road, road.wallRight, along) - CAR_WIDTH / 2);
+  stayInside(race, car);
   car.crashed -= DT;
   if (car.crashed > 0) return;
   car.crashed = 0;
-  comeBack(race, car);
+  if (!car.out) comeBack(race, car);
 }
+
+/*! [rule:out */
+/** A car that is out rolls to the side of the road and stands there. Nobody touches it any more. */
+function rollOut(race, car) {
+  if (car.crashed > 0) {
+    tumble(race, car);
+    return;
+  }
+  car.burst = car.drift = car.driftMix = car.pad = 0;
+  car.speed = Math.max(0, car.speed - car.ride.brake / 2 * DT);
+  car.yaw -= car.yaw * 4 * DT;
+  car.slide -= car.slide * 4 * DT;
+  travel(race, car, car.speed * DT, Math.min(5, car.speed) * (car.x < 0 ? -1 : 1) * DT);
+  stayInside(race, car);
+  fly(race, car);
+}
+/*! ]rule:out */
 
 /** Is there room for the car at this place? */
 function isFree(race, car, back, x) {
   const { track, cars } = race;
   for (let i = 0; i < cars.length; i++) {
     const other = cars[i];
-    if (other === car) continue;
+    if (other === car || other.out) continue;
     let gap = other.dist - (car.dist - back);
     if (track.loop) gap -= track.length * Math.floor(gap / track.length + 0.5);
-    if (Math.abs(gap) < CAR_LENGTH + 4 && (other.fork !== car.fork || Math.abs(other.x - x) < CAR_WIDTH + 0.6)) return false;
+    if (Math.abs(gap) < longOf(car, other) + 4 && (other.fork !== car.fork || Math.abs(other.x - x) < wideOf(car, other) + 0.6)) return false;
   }
   return true;
 }
 
 function comeBack(race, car) {
   const road = roadOf(race, car);
-  const lane = Math.max(0, valueAt(road, road.width, alongOf(car)) / 2 - CAR_WIDTH) * 0.6;
+  const lane = Math.max(0, valueAt(road, road.width, alongOf(car)) / 2 - car.ride.wide) * 0.6;
   let back = 0;
   let x = 0;
   search: for (; back < 60; back += 5) {
@@ -599,22 +643,25 @@ function meet(race, a, b, pair) {
   const { track, gaps } = race;
   const before = gaps[pair];
   gaps[pair] = 0;
-  if (a.fork !== b.fork || a.crashed > 0 || b.crashed > 0) return;
+  if (a.fork !== b.fork || a.crashed > 0 || b.crashed > 0 || a.out || b.out) return;
   let ahead = a.fork < 0 ? b.s - a.s : b.along - a.along;
   if (a.fork < 0 && track.loop) ahead -= track.length * Math.floor(ahead / track.length + 0.5);
-  if (ahead > 12 || ahead < -12) return;
+  if (ahead > race.within || ahead < -race.within) return;
   gaps[pair] = ahead;
   const aside = b.x - a.x;
   const wide = Math.abs(aside);
   const long = Math.abs(ahead);
   const high = (a.air ? a.air.height : 0) - (b.air ? b.air.height : 0);
-  if (before * ahead < 0 && wide > CAR_WIDTH && wide < CAR_WIDTH + 1.5) nearMiss(race, before > 0 ? a : b, before > 0 ? b : a);
-  if (wide >= CAR_WIDTH || long >= CAR_LENGTH || Math.abs(high) > 1.3) return;
+  // So far from each other they only just touch: beside, and one behind the other.
+  const beside = wideOf(a, b);
+  const behind = longOf(a, b);
+  if (before * ahead < 0 && wide > beside && wide < beside + 1.5) nearMiss(race, before > 0 ? a : b, before > 0 ? b : a);
+  if (wide >= beside || long >= behind || high > b.ride.tall || -high > a.ride.tall) return;
 
   const acrossA = a.speed * sin(a.yaw);
   const acrossB = b.speed * sin(b.yaw);
   const falling = Math.abs(high) > 0.7;
-  const fromSide = CAR_WIDTH - wide < (CAR_LENGTH - long) * 0.7;
+  const fromSide = beside - wide < (behind - long) * 0.7;
   // Who comes at whom, and how fast.
   const right = aside >= 0 ? 1 : -1;
   const closing = fromSide ? (acrossA - acrossB) * right : (a.speed - b.speed) * (ahead >= 0 ? 1 : -1);
@@ -631,28 +678,33 @@ function meet(race, a, b, pair) {
     on.speed = Math.max(on.speed, by.speed * 0.9);
     return;
   }
-  if (closing > 1.5 && a.hitRest <= 0 && b.hitRest <= 0 && !a.finishedAt && !b.finishedAt) {
+  if (closing > 1.5 && a.hitRest <= 0 && b.hitRest <= 0 && !isHome(race, a) && !isHome(race, b)) {
     tell(race, 'hit', by, closing / 16, on.index);
   }
   if (closing > 1.5) a.hitRest = b.hitRest = 0.35;
+  // Two that weigh the same share it all alike.
+  const shareA = 2 * b.ride.mass / (a.ride.mass + b.ride.mass);
+  const shareB = 2 - shareA;
   if (fromSide) {
-    const push = (CAR_WIDTH - wide) / 2 * right;
-    a.x -= push;
-    b.x += push;
+    const push = (beside - wide) / 2 * right;
+    a.x -= push * shareA;
+    b.x += push * shareB;
     if (closing > 0) {
       // They share the push, and both keep going forward.
-      a.yaw -= right * Math.min(0.14, closing * 0.6 / Math.max(a.speed, 10));
-      b.yaw += right * Math.min(0.14, closing * 0.6 / Math.max(b.speed, 10));
+      a.yaw -= right * Math.min(0.14, closing * 0.6 / Math.max(a.speed, 10)) * shareA;
+      b.yaw += right * Math.min(0.14, closing * 0.6 / Math.max(b.speed, 10)) * shareB;
     }
   } else {
     const front = ahead >= 0 ? b : a;
     const rear = ahead >= 0 ? a : b;
-    const push = (CAR_LENGTH - long) / 2;
-    shove(track, front, push);
-    shove(track, rear, -push);
+    const shareFront = ahead >= 0 ? shareB : shareA;
+    const shareRear = 2 - shareFront;
+    const push = (behind - long) / 2;
+    shove(track, front, push * shareFront);
+    shove(track, rear, -push * shareRear);
     if (closing > 0) {
-      rear.speed -= closing * 0.62;
-      front.speed += closing * 0.45;
+      rear.speed -= closing * 0.62 * shareRear;
+      front.speed += closing * 0.45 * shareFront;
       // A car stuck behind another one slips to its side instead of pushing it for ever.
       const slip = (aside === 0 ? 1 : right) * (rear === a ? -1 : 1) * 1.6 * DT;
       rear.x += slip;
@@ -671,15 +723,17 @@ function shove(track, car, by) {
 function stayInside(race, car) {
   const road = roadOf(race, car);
   const along = alongOf(car);
-  car.x = clamp(car.x, CAR_WIDTH / 2 - valueAt(road, road.wallLeft, along), valueAt(road, road.wallRight, along) - CAR_WIDTH / 2);
+  const half = halfOf(car);
+  car.x = clamp(car.x, half - valueAt(road, road.wallLeft, along), valueAt(road, road.wallRight, along) - half);
 }
 
 /** Does this hit throw the other car off the road? */
 function knocks(race, by, on, closing, fromSide, falling) {
-  if (on.safe > 0 || on.finishedAt || by.finishedAt || race.time < 4) return false;
+  if (on.safe > 0 || isHome(race, on) || isHome(race, by) || race.time < Math.min(4, race.mercy.from)) return false;
   if (on.index === 0) {
     // Rarely against the player, and never twice in a short time.
-    return by.burst >= 2 && closing > (fromSide ? 7 : 11) && race.time > 20 && race.time - on.knockedAt > MERCY;
+    const { from, rest, hard } = race.mercy;
+    return by.burst >= hard && closing > (fromSide ? 7 : 11) && race.time > from && race.time - on.knockedAt > rest;
   }
   const hard = by.index === 0 ? 1 : 2;
   if (falling) return by.airTime > 0.4;
@@ -692,54 +746,6 @@ function nearMiss(race, by, other) {
   by.nearRest = 0.8;
   by.nitro = Math.min(1, by.nitro + 0.08);
   tell(race, 'near', by, (by.speed - other.speed) / 20, other.index);
-}
-
-/** Laps and the finish. */
-function progress(race, car) {
-  if (car.finishedAt) return;
-  const { track, laps } = race;
-  const goal = track.loop ? laps * track.length : track.finish;
-  if (car.dist >= goal) {
-    let done = 1;
-    for (let i = 0; i < race.cars.length; i++) if (race.cars[i].finishedAt) done++;
-    car.finishedAt = race.time;
-    car.place = done;
-    car.burst = 0;
-    tell(race, 'finish', car, 1 - (done - 1) / race.cars.length, -1, done);
-    if (car.index === 0) race.phase = 'finished';
-    return;
-  }
-  const lap = Math.floor(car.dist / track.length) + 1;
-  if (track.loop && lap > car.lap) {
-    car.lap = lap;
-    tell(race, 'lap', car, lap / laps, -1, lap);
-    if (lap === laps) tell(race, 'last_lap', car, 1, -1, lap);
-  }
-}
-
-const isAhead = (a, b) => {
-  if (a.finishedAt || b.finishedAt) return a.finishedAt && b.finishedAt ? a.place < b.place : a.finishedAt > 0;
-  return a.dist > b.dist;
-};
-
-function sortPlaces(race, quiet) {
-  const { order, cars } = race;
-  for (let i = 1; i < order.length; i++) {
-    const index = order[i];
-    let j = i - 1;
-    while (j >= 0 && isAhead(cars[index], cars[order[j]])) {
-      order[j + 1] = order[j];
-      j--;
-    }
-    order[j + 1] = index;
-  }
-  for (let i = 0; i < order.length; i++) {
-    const car = cars[order[i]];
-    if (car.place === i + 1) continue;
-    const better = car.place > i + 1;
-    car.place = i + 1;
-    if (order[i] === 0 && !quiet && !car.finishedAt) tell(race, 'place', car, better ? 1 : 0, -1, i + 1);
-  }
 }
 
 const frame = newFrame();
@@ -762,6 +768,7 @@ function pose(race, car) {
   const { pos, forward, right, up } = frameAt(road, along, car.x, frame);
   car.lean = -right[1];
   car.slope = forward[1];
+  const middle = middleOf(car.ride);
   let height = 0;
   let pitch = 0;
   if (car.air) {
@@ -776,7 +783,7 @@ function pose(race, car) {
     height += 4 * t * (1 - t) * 1.8;
   }
   // The car turns over around its own middle, not around its wheels.
-  for (let axis = 0; axis < 3; axis++) pos[axis] += up[axis] * (height + MIDDLE);
+  for (let axis = 0; axis < 3; axis++) pos[axis] += up[axis] * (height + middle);
   rotate(forward, right, car.yaw + car.slide);
   if (pitch) rotate(forward, up, pitch);
   if (car.air) {
@@ -789,7 +796,7 @@ function pose(race, car) {
     rotate(forward, right, TURN * 0.5 * t * car.tumbleTo);
   }
   for (let axis = 0; axis < 3; axis++) {
-    car.pos[axis] = pos[axis] - up[axis] * MIDDLE;
+    car.pos[axis] = pos[axis] - up[axis] * middle;
     car.forward[axis] = forward[axis];
     car.up[axis] = up[axis];
   }

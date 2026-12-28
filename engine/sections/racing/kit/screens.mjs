@@ -9,6 +9,8 @@ import { written } from '../../../core/ui/texts.mjs';
 import { tuned } from '../../../core/ui/tune.mjs';
 import { Chase } from '../page/chase.js';
 import { OWN } from '../../../core/ui/words.mjs';
+import { starsFor } from '../rules/rewards.mjs';
+import { rideOf } from '../rules/ride.mjs';
 import { frameAt } from '../rules/track.mjs';
 import { keyOf } from '../../../core/page/store.js';
 import { emptyProgress } from '../page/save.js';
@@ -18,7 +20,7 @@ import { homeFacts } from '../ui/home.mjs';
 import { outline } from '../ui/outline.mjs';
 import { payFacts, wonScreen } from '../ui/payday.mjs';
 import { shelfOf, shelfScreen } from '../ui/shelf.mjs';
-import { countWord, finishScreen, menuFacts, menuScreen, playingScreen, saidWord } from '../ui/screens.mjs';
+import { countWord, finishScreen, lapText, menuFacts, menuScreen, playingScreen, resultText, saidWord } from '../ui/screens.mjs';
 import { roadOf } from './playtest.mjs';
 import { Scene } from './scene.mjs';
 
@@ -65,11 +67,11 @@ const endOf = (game, about, end, race = 0, car = 0) => {
   if (game.rewards) {
     const { progress, keys } = richPlayer(game);
     const had = progress.purse.coins;
-    const paid = earn(progress.purse, game, keys[race], { place: end.place, drifts: 3, perfects: 1, met: end.stars > 0, round: 1 });
+    const paid = earn(progress.purse, game, keys[race], { stars: end.stars, drifts: 3, perfects: 1, met: end.stars > 0, round: 1 });
     pay = payFacts(game, keys, progress, { car, race, round: 1, stars: end.stars, paid, had, ahead: end.place < 2 });
     pay.coins = progress.purse.coins;
   }
-  return finishScreen(about, { ...end, race: game.races[race].name, pay }, game.screens.finish.places);
+  return finishScreen(about, { ...end, result: resultText(game.words, game.races[race], end.value), race: game.races[race].name, pay }, game.screens.finish.places);
 };
 
 /**
@@ -96,13 +98,13 @@ export function buildersOf(game, longest, have = { stars: Math.min(7, game.races
     start: (about) => startScreen(about, { title: game.title }),
     menu: (about) => menuScreen(about, { ...menuFacts(game, car, race, have), track: roadOf(game, game.races[race]).track, ...rewardsOf(game, car, race) }, game.screens.menu.places),
     playing: (about) => steeredBy(game.controls.steer, playingScreen(about, {
-      place: 2, cars, lap: game.races[0].laps > 1 ? `${words.lap} 1/${game.races[0].laps}` : words.sprint, clock: '0:41.7',
+      place: 2, cars, lap: lapText(words, 1, game.races[0].laps), clock: '0:41.7',
       speed: Math.round(game.cars[0].speed * 0.94), nitro: 0.62, track, dots, hint: words.hint_drift, extra: extraOf(game),
     }, game.screens.playing.places)),
     pause: (about) => pauseScreen(about, { home: words.garage }),
     finish: (about) => endOf(game, about, longest
-      ? { place: 5, seconds: 108.95, stars: 0, news: [words.new_best], hasNext: true, podium: [...[1, 2, 3].map((place) => ({ place, name: game.cars[car].name })), { place: 5, me: true }] }
-      : { place: 1, seconds: 78.95, stars: 3, news: [words.new_best], hasNext: true, podium: [{ me: true, place: 1 }, { name: rival, place: 2 }, { place: 3, name: game.cars[Math.min(1, game.cars.length - 1)].name }] }, race, car),
+      ? { place: 5, value: 108.95, stars: 0, news: [words.new_best], hasNext: true, podium: [...[1, 2, 3].map((place) => ({ place, name: game.cars[car].name })), { place: 5, me: true }] }
+      : { place: 1, value: 78.95, stars: 3, news: [words.new_best], hasNext: true, podium: [{ me: true, place: 1 }, { name: rival, place: 2 }, { place: 3, name: game.cars[Math.min(1, game.cars.length - 1)].name }] }, race, car),
     settings: (about) => settingsScreen(about, { rows: [
       { key: 'sound', text: words.sound, on: game.sound.volume > 0 }, { key: 'music', text: words.music, on: game.music.volume > 0 },
       { key: 'vibration', text: words.vibration, on: true }, { key: 'calm', text: words.less_movement, on: false },
@@ -138,7 +140,7 @@ export function wordScreens(game) {
     ...['spin', 'roll', 'flip', 'trick'].flatMap((key) => ['double', 'triple'].map((times) => flash(saidWord, `${words[times]} ${words[key]}!`))),
     ...['go', 'win', 'finish'].map((key) => flash(countWord, words[key])),
     ...(game.rewards ? ['passed_you', 'you_passed'].map((key) => flash(saidWord, written(words[key], { rival: game.rivals.find(({ main }) => main).name }))) : []),
-    ...[1, 2, 3, 4].map((place) => ['finish', (about) => endOf(game, about, { place, seconds: 80, stars: 4 - place, news: [written(words.new_car, { car: game.cars[0].name })], podium: [{ place, me: true }], hasNext: place > 1 })]),
+    ...[1, 2, 3, 4].map((place) => ['finish', (about) => endOf(game, about, { place, value: 80, stars: starsFor(place), news: [written(words.new_car, { car: game.cars[0].name })], podium: [{ place, me: true }], hasNext: place > 1 })]),
     ...shelves(game),
     ...(game.rewards ? game.cars.slice(1).map(({ name }) => ['finish', (about) => wonScreen(about, name, game.screens.finish.places)]) : []),
   ];
@@ -178,10 +180,10 @@ export function judgeScreens(game, find) {
 }
 
 /** The eye behind a car, where the page's camera settles, also for a phone held upright. */
-function follow({ pos, forward, up, right, speed }, tall, feel) {
+function follow({ car, pos, forward, up, right, speed }, tall, feel) {
   const camera = new Chase();
   camera.feel = { ...feel, shake: 0 };
-  const view = { pos, travel: forward, road: { forward, up, right } };
+  const view = { pos, travel: forward, road: { forward, up, right }, box: rideOf(car) };
   camera.jump(view);
   for (let i = 0; i < 40; i++) camera.follow(view, { speed: clamp(speed / 80, 0, 1), nitro: 0, slide: 0, air: false, sweep: 0, crashed: false }, 0.1, tall, false);
   return camera;
@@ -201,12 +203,13 @@ function behind(game, scene, track, middle, kind, [w, h], fine) {
   }
   const me = spot(Math.min(34, track.length / 4), 0);
   const camera = new Chase();
+  const seen = { pos: me.pos, baseForward: me.forward, baseUp: me.up, box: rideOf(car) };
   if (kind === 'end') {
-    camera.circle({ pos: me.pos, baseForward: me.forward, baseUp: me.up }, 2.9, tall ? 9 : 7.2, 1.9, tall ? 0.6 : 0.46, 10, tall ? -0.6 : 0.4, tall ? 0 : 1 - middle[0] * 2);
+    camera.circle(seen, 2.9, tall ? 9 : 7.2, 1.9, tall ? 0.6 : 0.46, 10, tall ? -0.6 : 0.4, tall ? 0 : 1 - middle[0] * 2);
     return { width: half[0], height: half[1], bytes: scene.picture(...half, camera, [me]) };
   }
   const [x, y] = middle;
-  camera.circle({ pos: me.pos, baseForward: me.forward, baseUp: me.up }, 2.5, tall ? 7 : 7.4, tall ? 2 : 1.35, tall ? 0.86 : 0.36, 10, (tall ? 3.4 : 2.4) * (y - 0.5) - 0.15, clamp(1 - x * 2, -1, 1));
+  camera.circle(seen, 2.5, tall ? 7 : 7.4, tall ? 2 : 1.35, tall ? 0.86 : 0.36, 10, (tall ? 3.4 : 2.4) * (y - 0.5) - 0.15, clamp(1 - x * 2, -1, 1));
   return { width: half[0], height: half[1], bytes: scene.picture(...half, camera, [me]) };
 }
 

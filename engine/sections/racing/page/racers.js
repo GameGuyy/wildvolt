@@ -2,21 +2,25 @@
 // any moment between two steps: smooth places, leaning bodies, lamps and smoke.
 
 import { clamp, crossInto, ease, light, mix, normalise } from '../../../core/page/gl.js';
-import { vivid } from './cars.js';
+import { vivid } from './paint.js';
+import { RIDE } from '../rules/ride.mjs';
 import { frameAt, newFrame } from '../rules/track.mjs';
 
 const STEP = 1 / 60;
-const HALF = 2.6; // metres from the middle of a car to its corners
+/** All that can be in one race, and one more. */
+export const MOST_CARS = 9;
+/** Metres from the middle of a vehicle to its corners. */
+const reach = ({ box }) => box.long / 2 + 0.4;
 
 const makeView = () => ({
-  shown: true, away: false, car: 0, s: 0, roof: false, far: 0, paint: null, road: newFrame(),
+  shown: true, away: false, car: 0, box: RIDE, s: 0, roof: false, far: 0, paint: null, road: newFrame(),
   finish: [0, 0], flame: null, smokes: null, // what the player chose: matt or chrome paint, and colours
   free: null, // metres of road left and right of the car, unless it flies
   pos: [0, 0, 0], right: [1, 0, 0], up: [0, 1, 0], forward: [0, 0, -1],
   baseRight: [1, 0, 0], baseUp: [0, 1, 0], baseForward: [0, 0, -1],
   travel: [0, 0, -1], velocity: [0, 0, 0],
   spin: 0, steer: 0, drop: 0, blur: 0, brake: 0, lamps: 0, nitro: 0, flash: 0,
-  roll: 0, pitch: 0, speed: 0, was: [0, 0, 0, 0, 0, 0], wasNear: false, smoke: 0,
+  roll: 0, pitch: 0, speed: 0, was: new Array(12).fill(0), wasNear: false, smoke: 0,
 });
 
 // For a second car of the same kind.
@@ -41,6 +45,7 @@ export class Racers {
     race.cars.forEach((car, i) => {
       const view = this.views[i];
       view.car = game.cars.indexOf(car.car);
+      view.box = car.ride;
       view.paint = race.cars.findIndex((other) => other.car === car.car) < i ? otherPaint(car.car, spare++) : null;
       // In a game with rewards a rival is known by the own colour.
       if (own && i && car.who !== undefined) view.paint = vivid(light(game.rivals[car.who].colour));
@@ -124,7 +129,7 @@ export class Racers {
       view.lamps = lamps;
       const dx = view.pos[0] - eye[0]; const dy = view.pos[1] - eye[1]; const dz = view.pos[2] - eye[2];
       view.far = Math.sqrt(dx * dx + dy * dy + dz * dz);
-      view.shown = !view.away && view.far < 900 && (i === 0 || view.far > 3); // not a car right before the eye
+      view.shown = !view.away && view.far < 900 && (i === 0 || view.far > view.box.long / 2 + 0.8); // not a car right before the eye
     }
   }
 
@@ -135,9 +140,10 @@ export class Racers {
     for (const view of rivals) {
       const to = view.pos.map((v, k) => v - eye[k]);
       const along = to.reduce((sum, v, k) => sum + v * (me.pos[k] - eye[k]), 0) / far;
-      if (along < -HALF || along > far) continue;
+      const half = reach(view);
+      if (along < -half || along > far) continue;
       const beside = Math.sqrt(Math.max(0, to.reduce((sum, v) => sum + v * v, 0) - along * along));
-      if (beside < HALF + (HALF * Math.max(0, along)) / far) { view.away = true; view.shown = false; }
+      if (beside < half + (reach(me) * Math.max(0, along)) / far) { view.away = true; view.shown = false; }
     }
   }
 }
@@ -156,45 +162,46 @@ function otherPaint(car, n) {
 
 const spare = [0, 0, 0];
 const any = () => Math.random() - 0.5;
-const wheelAt = (out, view, wheel) => {
-  for (let k = 0; k < 3; k++) out[k] = view.pos[k] + view.baseRight[k] * wheel.x + view.baseForward[k] * wheel.z + view.baseUp[k] * 0.035;
+/** Where a vehicle touches the road: see `contacts` in garage.js. */
+const touchAt = (out, view, { x, z }) => {
+  for (let k = 0; k < 3; k++) out[k] = view.pos[k] + view.baseRight[k] * x + view.baseForward[k] * z + view.baseUp[k] * 0.035;
   return out;
 };
 
-/** The shade under a car standing or racing, and its lamps' light on the road. */
-export function groundCar(effects, view, height, air) {
+/** The shade under a car standing or racing, and its lamps' light on the road. `item` is what the garage has of it. */
+export function groundCar(effects, view, item, height, air) {
   if (!view.shown || view.far > 260 || height > 7) return;
   const thin = 1 - clamp(height / 7, 0, 1);
   const spread = 1 + height * 0.09;
   const flying = height > 0.05;
-  const { road } = view;
+  const { road, box: { wide, long } } = view;
   const up = flying ? road.up : view.baseUp;
-  effects.spot(0, view.pos, up, 0.05 - height, 0, flying ? road.right : view.baseRight, 1.42 * spread, flying ? road.forward : view.baseForward, 2.85 * spread, 0, 0, 0, 0.86 * thin * thin, 0.52, 0.72);
-  if (flying) return;
+  effects.spot(0, view.pos, up, 0.05 - height, 0, flying ? road.right : view.baseRight, wide * 0.71 * spread, flying ? road.forward : view.baseForward, ((long * 2.85) / 4.4) * spread, 0, 0, 0, 0.86 * thin * thin, 0.52, 0.72);
+  if (flying || !item.lamps) return;
   if (air.night > 0.3 && view.far < 170) {
     const k = air.night * 0.5 * thin;
-    effects.spot(1, view.pos, up, 0.07 - height, 9.6, view.baseRight, 4.6, view.baseForward, 8.2, 0.62 * k, 0.66 * k, 0.72 * k, 0);
-    effects.spot(0, view.pos, up, 0.07 - height, -3, view.baseRight, 1.9, view.baseForward, 1.7, (0.35 + view.brake * 0.5) * k, 0.015 * k, 0.01 * k, 0);
+    effects.spot(1, view.pos, up, 0.07 - height, long / 2 + 7.4, view.baseRight, 4.6, view.baseForward, 8.2, 0.62 * k, 0.66 * k, 0.72 * k, 0);
+    effects.spot(0, view.pos, up, 0.07 - height, -long / 2 - 0.8, view.baseRight, 1.9, view.baseForward, 1.7, (0.35 + view.brake * 0.5) * k, 0.015 * k, 0.01 * k, 0);
   }
 }
 
 /** Marks, smoke, dust, sparks and flames of one racing car. */
-export function trailCar(effects, view, car, model, state, dt) {
+export function trailCar(effects, view, car, { contacts, pipes }, state, dt) {
   const { time, dust, much } = state;
   if (view.away || view.far > 130) { view.wasNear = false; return; }
   const height = car.air ? car.air.height : 0;
   const sliding = car.drift !== 0 || (car.braking && car.speed > 14);
   const onRoad = height < 0.05 && !car.crashed;
-  // Two marks, one for each back wheel.
+  // A mark from each place that touches the road: the back wheels of a car.
   if (onRoad && sliding) {
-    for (let k = 0; k < 2; k++) {
-      wheelAt(spare, view, model.wheels[k]);
+    for (let k = 0; k < contacts.length; k++) {
+      touchAt(spare, view, contacts[k]);
       const o = k * 3;
       const far = Math.abs(spare[0] - view.was[o]) + Math.abs(spare[2] - view.was[o + 2]);
       if (!view.wasNear || far > 8) { view.was[o] = spare[0]; view.was[o + 1] = spare[1]; view.was[o + 2] = spare[2]; continue; }
       if (far < 1.1) continue;
       from3[0] = view.was[o]; from3[1] = view.was[o + 1]; from3[2] = view.was[o + 2];
-      effects.mark(from3, spare, view.baseRight, model.wheels[k].wide * 0.9, 0.62, time);
+      effects.mark(from3, spare, view.baseRight, contacts[k].wide * 0.9, 0.62, time);
       view.was[o] = spare[0]; view.was[o + 1] = spare[1]; view.was[o + 2] = spare[2];
     }
     view.wasNear = true;
@@ -202,11 +209,11 @@ export function trailCar(effects, view, car, model, state, dt) {
 
   // Smoke in drifts, dust or spray at speed.
   const fast = clamp(car.speed / 50, 0, 1.3);
-  const rate = onRoad ? (car.drift ? 34 : sliding ? 16 : dust ? 9 * fast * dust.much : 0) * much : 0;
+  const rate = onRoad && contacts.length ? (car.drift ? 34 : sliding ? 16 : dust ? 9 * fast * dust.much : 0) * much : 0;
   view.smoke += rate * dt;
   while (view.smoke > 1) {
     view.smoke -= 1;
-    wheelAt(spare, view, model.wheels[Math.random() < 0.5 ? 0 : 1]);
+    touchAt(spare, view, contacts[Math.floor(Math.random() * contacts.length)]);
     const drag = car.drift ? 0.30 : 0.45;
     const tone = sliding && (view.smokes || !(dust && dust.wet)) ? view.smokes ?? SMOKE : dust.tone;
     effects.puff(0, spare[0], spare[1] + 0.25, spare[2],
@@ -217,8 +224,8 @@ export function trailCar(effects, view, car, model, state, dt) {
   if (view.nitro > 0.04 && view.far < 90) {
     const strong = car.burst === 3;
     const tone = view.flame ?? (strong ? VIOLET : BLUE);
-    for (let p = 0; p < model.pipes.length; p++) {
-      const pipe = model.pipes[p];
+    for (let p = 0; p < pipes.length; p++) {
+      const pipe = pipes[p];
       for (let k = 0; k < 3; k++) spare[k] = view.pos[k] + view.right[k] * pipe[0] + view.up[k] * pipe[1] + view.forward[k] * pipe[2];
       const long = (0.7 + view.nitro * 2.6) * (0.75 + Math.random() * 0.5);
       effects.flame(spare[0], spare[1], spare[2], view.forward, long, 0.15 + view.nitro * 0.13, tone[0], tone[1], tone[2]);
@@ -233,9 +240,10 @@ const VIOLET = [0.75, 0.22, 1.0];
 
 /** Sparks flying from a place, away from the car's way. */
 export function sparks(effects, view, side, count, power) {
+  const { wide, long } = view.box;
   for (let i = 0; i < count; i++) {
     const back = 0.25 + Math.random() * 0.6;
-    for (let k = 0; k < 3; k++) spare[k] = view.pos[k] + view.baseRight[k] * side * 1.02 + view.baseForward[k] * (any() * 3.4);
+    for (let k = 0; k < 3; k++) spare[k] = view.pos[k] + view.baseRight[k] * side * (wide / 2 + 0.02) + view.baseForward[k] * ((any() * long * 3.4) / 4.4);
     effects.puff(1, spare[0], spare[1] + 0.3 + Math.random() * 0.4, spare[2],
       view.velocity[0] * back - view.baseRight[0] * side * (2 + Math.random() * 5) + any() * 5,
       2 + Math.random() * 5 * power, view.velocity[2] * back - view.baseRight[2] * side * (2 + Math.random() * 5) + any() * 5,
@@ -245,9 +253,10 @@ export function sparks(effects, view, side, count, power) {
 
 /** A burst of dust or smoke around a car, for landings and crashes. */
 export function cloud(effects, view, count, tone, power) {
+  const { wide, long } = view.box;
   for (let i = 0; i < count; i++) {
     const a = (i / count) * Math.PI * 2;
-    effects.puff(0, view.pos[0] + Math.cos(a) * 1.2, view.pos[1] + 0.3, view.pos[2] + Math.sin(a) * 1.8,
+    effects.puff(0, view.pos[0] + Math.cos(a) * wide * 0.6, view.pos[1] + 0.3, view.pos[2] + (Math.sin(a) * long * 1.8) / 4.4,
       Math.cos(a) * 5 * power + view.velocity[0] * 0.5, 0.6 + Math.random(), Math.sin(a) * 5 * power + view.velocity[2] * 0.5,
       0.5, 2.6 * power, 0.9, tone[0], tone[1], tone[2], 0.34);
   }

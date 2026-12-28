@@ -7,6 +7,13 @@ export const DT = 1 / 60;
 export const KMH = 5.5;
 export const GRAVITY = 24;
 
+/** Steps before the start. */
+export const COUNTDOWN = 180;
+/*! [rule:start */
+/** Seconds since the last of the three numbers was counted. */
+export const sinceLast = ({ steps }) => (steps - COUNTDOWN) * DT + 1;
+/*! ]rule:start */
+
 /** How fast a ramp throws a car upwards. */
 export const riseFrom = (speed, height, run) => speed * 1.7 * height / run * 0.82;
 /** Seconds until a car thrown up at `rise` from `height` is down on the road again. */
@@ -24,7 +31,7 @@ export const DRIFT_LEAN = 0.1;
 export const DRIFT_STEER = 0.27;
 
 /** The fastest that a drifting car can turn, in radians a second. */
-export const driftRate = (car) => Math.min(SLOW_TURN * 1.4, car.driftHold / Math.max(car.speed, 1));
+export const driftRate = (car) => Math.min(SLOW_TURN * 1.4, car.driftHold / Math.max(car.speed, 1)) * car.ride.steer;
 
 /**
  * Turns the car. `helped` is the bend that it follows by itself and `ahead` the angle that it straightens to.
@@ -43,7 +50,7 @@ export function turn(car, curve, helped, ahead) {
   // The tyres give way little by little: twice the steering is not twice the turn.
   const asked = Math.abs(car.steer) * FULL_STEER;
   const given = asked * (1 - 0.148 * asked * asked);
-  const rate = Math.min(SLOW_TURN, hold / Math.max(speed, 1));
+  const rate = Math.min(SLOW_TURN, hold / Math.max(speed, 1)) * car.ride.steer;
   let turning = (car.steer < 0 ? -1 : 1) * given * rate;
   let slide = car.steer * 0.07 * asked;
   if (car.driftMix > 0 && car.drift !== 0) {

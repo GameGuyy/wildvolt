@@ -111,6 +111,26 @@ function actions(words, nitro, tall, size) {
   ] };
 }
 
+/** The number under the lap, or beside it: seconds left where a race ends by them, else those that are gone. */
+export function secondsOn({ time, cars: [me], rules, clock }) {
+  /*! [rule:clock */
+  if (rules.clock) return clock;
+  /*! ]rule:clock */
+  /*! [rule:end */
+  const end = rules.end.find(({ when }) => when === 'time');
+  if (end) return Math.max(0, end.at - time);
+  /*! ]rule:end */
+  return me.finishedAt || time;
+}
+
+/** Laps of a race where nobody comes in are counted without an end. */
+export function lapText(words, lap, laps) {
+  /*! [rule:end */
+  if (laps === Infinity) return `${words.lap} ${lap}`;
+  /*! ]rule:end */
+  return laps > 1 ? `${words.lap} ${lap}/${laps}` : words.sprint;
+}
+
 // ---- The whole screen ----
 
 /** `now`: { place, cars, lap, clock, speed, nitro, track, hint }, with the speed in km/h, what it shows at first; the page then writes what changes. `extra`: see raceParts. */
@@ -134,10 +154,15 @@ export function playingScreen(ctx, now, places = {}) {
     { name: 'speed', make: () => speedOf[surface]({ dial: now.speed / 400, speed: Math.round(speedIn(words, now.speed)) }, words.speed_unit) },
     { name: 'nitro_bar', make: () => ({ kind: 'bar', id: 'bar', value: now.nitro, pieces, w, h, keep: true }) },
   ].map((part) => ({ ...part, place: usual[part.name] })).concat(now.extra ? raceParts(ctx, now.extra) : []);
+  // Who races alone has no place. What hangs on it goes where it would be.
+  let shown = placedAs(all, places);
+  /*! [rule:unranked */
+  if (now.cars === 1) shown = shown.map((part) => (part.name === 'place' ? { ...part, home: part.home ?? part.place, place: 'off' } : part));
+  /*! ]rule:unranked */
   return {
     shade: surface === 'glass' ? { way: 'down', stops: [[0, 0.55], [tall ? 0.24 : 0.34, 0], [1, 0]] } : null,
     keep: { what: 'the player\'s car', ...carBox(ctx) },
-    parts: [...placedAs(all, places), { name: 'hint', place: 'top', last: true, make: () => hintOf(now.hint, words, style, tall) }],
+    parts: [...shown, { name: 'hint', place: 'top', last: true, make: () => hintOf(now.hint, words, style, tall) }],
   };
 }
 

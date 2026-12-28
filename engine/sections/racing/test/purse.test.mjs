@@ -16,16 +16,16 @@ const { game: old } = compile(files.map((file) => ({ ...file, text: file.text.re
 function played() {
   const progress = saves.emptyProgress(game);
   progress.opens = 12;
-  saves.noteRace(progress, game.races[0], 3, 39.512);
-  saves.noteRace(progress, game.races[1], 2, 101.25);
-  saves.noteRace(progress, game.races[0], 1, 29.75, 2);
+  saves.noteRace(progress, game.races[0], { stars: 3, value: 39.512 });
+  saves.noteRace(progress, game.races[1], { stars: 2, value: 101.25 });
+  saves.noteRace(progress, game.races[0], { stars: 1, value: 29.75 }, 2);
   progress.car = 1;
   earn(progress.purse, game, keys[0], { place: 1, drifts: 4, perfects: 3, met: true });
   earn(progress.purse, game, keys[1], { place: 2 });
   assert.ok(buy(progress.purse, game, 'engine') && buy(progress.purse, game, 'nitro'));
   progress.purse.paint = `${keys[0]}.1`;
-  for (let i = 0; i < 2; i++) saves.noteRace(progress, game.races[2], 0, 80);
-  saves.noteRace(progress, game.races[3], 0, 75, 2);
+  for (let i = 0; i < 2; i++) saves.noteRace(progress, game.races[2], { stars: 0, value: 80 });
+  saves.noteRace(progress, game.races[3], { stars: 0, value: 75 }, 2);
   for (const ahead of [null, false, true]) noteDuel(progress.purse, ahead);
   return progress;
 }
@@ -66,7 +66,7 @@ test('a line from before rewards is read, and a line of a game without them stay
   const before = saves.emptyProgress(old);
   assert.equal(before.purse, undefined);
   before.opens = 3;
-  saves.noteRace(before, old.races[0], 3, 81.5);
+  saves.noteRace(before, old.races[0], { stars: 3, value: 81.5 });
   const line = saves.toLine(before, ID);
   assert.equal(line.split('-').length, 6);
   assert.deepEqual(saves.fromLine(line, ID, old), before);
@@ -144,21 +144,21 @@ test('bringing in an old line gives nothing back that was spent', () => {
 test('an old line brings neither the help back after a star, nor a row of wins after a loss', () => {
   const progress = saves.emptyProgress(game);
   const [race, other] = game.races;
-  for (const round of [1, 2]) for (let i = 0; i < 3; i++) saves.noteRace(progress, race, 0, 60, round);
-  saves.noteRace(progress, other, 0, 60);
+  for (const round of [1, 2]) for (let i = 0; i < 3; i++) saves.noteRace(progress, race, { stars: 0, value: 60 }, round);
+  saves.noteRace(progress, other, { stars: 0, value: 60 });
   const early = saves.toLine(progress, ID);
   const bring = (line) => Object.assign(progress, saves.better(progress, saves.fromLine(line, ID, game), game));
-  for (const round of [1, 2]) saves.noteRace(progress, race, 3, 60, round);
+  for (const round of [1, 2]) saves.noteRace(progress, race, { stars: 3, value: 60 }, round);
   assert.equal(saves.winsOf(progress), 2);
   bring(early);
   assert.deepEqual([saves.missesOf(progress, race), saves.missesOf(progress, race, 2), saves.missesOf(progress, other)], [0, 0, 1]);
   assert.deepEqual(progress.purse.misses, { [`${keys[1]}.1`]: 1 });
   assert.equal(saves.winsOf(progress), 0, 'the shorter row of the two');
-  for (let i = 0; i < 3; i++) saves.noteRace(progress, race, 3, 60);
+  for (let i = 0; i < 3; i++) saves.noteRace(progress, race, { stars: 3, value: 60 });
   const winner = saves.toLine(progress, ID);
   bring(winner);
   assert.equal(saves.winsOf(progress), 3, 'the same line again');
-  saves.noteRace(progress, race, 2, 60);
+  saves.noteRace(progress, race, { stars: 2, value: 60 });
   bring(winner);
   assert.equal(saves.winsOf(progress), 0, 'a loss is not undone');
   const both = { ...progress, purse: { ...progress.purse, misses: { [`${keys[0]}.1`]: 3 } } };
@@ -170,22 +170,22 @@ test('finishes without a star are counted for each race and round, until there i
   const [race, other] = game.races;
   const misses = (round) => saves.missesOf(progress, race, round);
   assert.equal(misses(1), 0);
-  for (let i = 0; i < 5; i++) saves.noteRace(progress, race, 0, 60);
+  for (let i = 0; i < 5; i++) saves.noteRace(progress, race, { stars: 0, value: 60 });
   assert.deepEqual([misses(1), misses(2), saves.missesOf(progress, other)], [3, 0, 0], 'three count, and only here');
-  saves.noteRace(progress, race, 0, 60, 2);
+  saves.noteRace(progress, race, { stars: 0, value: 60 }, 2);
   assert.deepEqual([misses(1), misses(2)], [3, 1]);
-  saves.noteRace(progress, race, 1, 60);
+  saves.noteRace(progress, race, { stars: 1, value: 60 });
   assert.deepEqual([misses(1), misses(2)], [0, 1]);
-  saves.noteRace(progress, race, 0, 60);
+  saves.noteRace(progress, race, { stars: 0, value: 60 });
   assert.equal(misses(1), 0, 'a star once won stays');
   const old = saves.emptyProgress({ ...game, rewards: undefined });
-  saves.noteRace(old, race, 0, 60);
+  saves.noteRace(old, race, { stars: 0, value: 60 });
   assert.equal(saves.missesOf(old, race), 0, 'a game without rewards counts nothing');
 });
 
 test('first places in a row are counted over all races and both rounds, up to three', () => {
   const progress = saves.emptyProgress(game);
-  const after = (race, stars, round) => { saves.noteRace(progress, game.races[race], stars, 60, round); return saves.winsOf(progress); };
+  const after = (race, stars, round) => { saves.noteRace(progress, game.races[race], { stars, value: 60 }, round); return saves.winsOf(progress); };
   assert.equal(saves.winsOf(progress), 0);
   assert.deepEqual([after(0, 3), after(1, 3), after(1, 3), after(2, 3), after(0, 3, 2)], [1, 2, 3, 3, 3]);
   assert.equal(saves.winsOf(saves.fromLine(saves.toLine(progress, ID), ID, game)), 3, 'in the line to copy');
@@ -193,7 +193,7 @@ test('first places in a row are counted over all races and both rounds, up to th
   assert.deepEqual([after(3, 3), after(3, 0)], [1, 0]);
   assert.equal(saves.clean({ purse: { wins: 99 } }, game).purse.wins, 3);
   const old = saves.emptyProgress({ ...game, rewards: undefined });
-  saves.noteRace(old, game.races[0], 3, 60);
+  saves.noteRace(old, game.races[0], { stars: 3, value: 60 });
   assert.equal(saves.winsOf(old), 0);
 });
 
