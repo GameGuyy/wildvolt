@@ -217,7 +217,13 @@ test('a speed is in the unit that the game writes beside it, on every screen and
   const [top, to] = now.map((one, i) => gainText(words, one, then[i]));
   assert.deepEqual([top.now, top.faster], [Math.round(now[0].value * 0.621371), `${Math.round(then[0].value * 0.621371) - top.now} mph faster`]);
   assert.deepEqual([to.name, to.now, to.faster], [`0 to ${Math.round(now[1].to * 0.621371)}`, now[1].value, null]);
-  assert.match(gainText(sample.words, now[0], then[0]).faster, /^\d+ km\/h faster$/);
+  // Every step of every car is a whole number of km/h or mph, the same as what is seen to change.
+  for (const one of [words, sample.words]) for (const car of sample.cars) for (const line of ['engine', 'tyres', 'nitro']) for (const n of [0, 1, 2]) {
+    const gain = gainOf(sample, car, { engine: 0, tyres: 0, nitro: 0, [line]: n }, line);
+    const { now: before, then: after, faster } = gainText(one, gain.now[0], gain.then[0]);
+    assert.equal(parseInt(faster, 10), after - before);
+    assert.match(faster, /^[1-9]\d* (km\/h|mph) faster$/);
+  }
 });
 
 test('larger text in the menus, and none of it is cut off or lies on another', () => {

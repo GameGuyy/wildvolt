@@ -326,7 +326,11 @@ test('every mood has three lines for each moment, and one that knows the last ra
     return [...says, ...won, ...lost, ...again];
   });
   assert.equal(new Set(all).size, 50, 'no line twice');
-  for (const line of all) assert.ok(line.length <= 40, line);
+  for (const line of all) {
+    assert.ok(line.length <= 40, line);
+    // Nobody knows the place of the player, whether the track has a shortcut, or how the race went.
+    assert.doesNotMatch(line, /\b(first|second|third|last(?! time)|front row|podium|shortcut|little road|long way|bend|drift|nitro|close one|nearly|every time|go by|you were)\b/i);
+  }
   assert.deepEqual(game.rivals.slice(0, 5).map(({ name, tag, mood }) => [name, tag, mood]), [
     ['Vex', 'never lifts', 'proud'], ['Juno Ray', 'waves as she passes', 'friendly'], ['Old Moss', 'never a scratch', 'calm'],
     ['Pike', 'knows a back road', 'sly'], ['Ember Kroll', 'door-banger', 'angry'],
@@ -336,7 +340,7 @@ test('every mood has three lines for each moment, and one that knows the last ra
 test('a rival has another line each time, and remembers a lost race', () => {
   const [vex, juno] = game.rivals;
   const before = (met, won = 0, who = vex) => saysOf(game, who, 'says', { met, won });
-  assert.deepEqual([0, 1, 2, 3].map((met) => before(met)), ['Front row is mine. You may watch.', 'Still here? Brave. Pointless.', 'I polished my tail lights for you.', 'Front row is mine. You may watch.']);
+  assert.deepEqual([0, 1, 2, 3].map((met) => before(met)), ['This race is mine. You may watch.', 'Still here? Brave. Pointless.', 'I polished my tail lights for you.', 'This race is mine. You may watch.']);
   assert.equal(before(1, 1), 'Last time was luck. Watch this.');
   assert.equal(before(1, 2), before(1), 'said once, not after every loss');
   assert.equal(before(1, 1, juno), saysOf(game, juno, 'says', { met: 1, won: 0 }), 'only the main rival was in that duel');

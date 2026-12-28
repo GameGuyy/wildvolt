@@ -309,11 +309,11 @@ describe('rewards', { concurrency: 4 }, () => {
     await page.tap('#shop');
     await page.waitForTimeout(600);
     const [one, two] = await Promise.all(['1', '2'].map((n) => page.locator(`[id="pick-flame.${n}"]`).boundingBox()));
-    const picked = () => page.getAttribute('#buy', 'data-press');
+    const onBuy = () => page.getAttribute('#buy', 'data-press');
     await page.touchscreen.tap(one.x + one.width - 6, one.y + 20);
     await page.waitForTimeout(150);
     await page.touchscreen.tap(two.x + 6, two.y + 20);
-    assert.equal(await picked(), 'buy:flame.2');
+    assert.equal(await onBuy(), 'buy:flame.2');
     for (let i = 0; i < 6; i++) { await page.touchscreen.tap(two.x + 20, two.y + 20); await page.waitForTimeout(140); }
     assert.equal((await purse(page)).coins, 5000);
     await page.waitForTimeout(450);
