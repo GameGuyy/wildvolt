@@ -1,6 +1,6 @@
 # Handover
 
-Where the work on Wildvolt stands on 28 December 2026, 22:55, for whoever goes on with it: a person or an AI. Read this first, then `MEMORY.md` and `TODO.md` in the same folder (on the owner's Mac only, never in git).
+Where the work on Wildvolt stands on 28 December 2026, 23:30, for whoever goes on with it: a person or an AI. **All agents are stopped on purpose, near 90 % of the 5-hour token window. It opens again on 29 December at 01:50.** Read this first, then `MEMORY.md` and `TODO.md` in the same folder (on the owner's Mac only, never in git).
 
 ## What is being made
 
@@ -12,7 +12,7 @@ An engine whose user is an AI agent. A person types a wish for a race game in a 
 |---|---|
 | `main` | What is released, v0.1.0 |
 | `any-race` | **Go on here.** Made from `style`. Only on the owner's Mac, not pushed |
-| `any-race-wip` | Automatic saves of the checkout while wave 0 is being joined. Not tested |
+| `any-race-wip` | Automatic saves of the checkout from before wave 0 was committed. No longer needed |
 | `any-race-lab` | Automatic saves of the temp folder: the new design, its prototype, the six parts, the critics' reports. `STATUS.txt` says which steps were finished, `LEFT-OUT.txt` what was too big |
 | `style` | The next racing version, the base of all this |
 | `rewards` | Faster rivals for players who win every race. One test is red, do not merge it yet |
@@ -22,16 +22,20 @@ To read the lab: `git show any-race-lab:kernel/DESIGN.md`, or `git worktree add 
 
 ## Where it stands
 
-1. **Wave 0**, clean seams and stronger checks in the old racing section with no change of behaviour: joined in the checkout, not committed. The agent that joined it reports 544 of 544 for `npm test` and 103 of 106 for `npm run test:browser`. One critic found 3 serious problems, the other is at work, the repair comes after. Then the old section gets nothing new.
-2. **The open design** is decided and attacked three times: `engine/ARCHITECTURE.md`. A tiny safe language in which the agent writes racers, mechanics, places and goals. Fatal problems 0, 0, 0; serious 54, 18, 18. All were answered, 3 of them with "cannot be fixed", which the text says at its end. **The third repair has not been attacked.** It replaces `engine/sections/racing/ARCHITECTURE.md` for all new work. Paths in it such as `attack/repair-3/w` and `parts/` are in the lab.
-3. **Six parts that the design needs**, in `parts/` in the lab, none joined to a game yet: sound and cues, controls and display, robot players, bodies, places and the polish meter. All six are built, attacked and repaired; no repair was attacked again. Seen on pictures: **bodies look good and move believably; places are varied but look like a test scene** (flat loud skies, bare ground, boxes that fill a tunnel). Light, colour and scenery of places need real work before a game can look polished. Their set pieces are still a menu of 10 kinds.
-4. **The new engine has begun**, in `new/` in the lab: a page that tests the owner's phone, the reader and the world. `new/PROGRESS-*.md` say how far each is.
+1. **Wave 0 is done and committed** on `any-race` (4a8f412): vehicles as data, a referee for the rules, packing by what a game uses. `npm test` 560 of 560, run again before the commit; the old race fingerprints are unchanged. `npm run test:browser`: 100 of 106 in one full run on a busy Mac, and the six that failed pass when run alone. **No full run was ever all green**: these tests measure time, so run them once with nothing else running. The old racing section gets nothing new from here on.
+2. **The open design** is decided and attacked three times: `engine/ARCHITECTURE.md`. A tiny safe language in which the agent writes racers, mechanics, places and goals. Fatal problems 0, 0, 0; serious 54, 18, 18. All were answered, 3 of them with "cannot be fixed", which the text says at its end. **The third repair has not been attacked.** Paths in it such as `attack/repair-3/w` and `parts/` are in the lab.
+3. **Six parts that the design needs**, in `parts/` in the lab, none joined to a game yet: sound and cues, controls and display, robot players, bodies, places and the polish meter. All are built, attacked and repaired; no repair was attacked again. Seen on pictures: **bodies look good and move believably; places are varied but look like a test scene** (flat loud skies, bare ground, boxes that fill a tunnel). Light, colour and scenery of places need real work before a game can look polished. Their set pieces are still a menu of 10 kinds.
+4. **The new engine, step 1**, in `new/` in the lab (`PROGRESS-*.md` there):
+   - the phone test is finished and with the owner;
+   - the reader (`core/wv`) and the world (`core/world`) are built;
+   - **the joining was cut off in the middle.** Tests as it was left: world 48 of 49 with 1 skipped, reader 115 of 116. The one that fails is "the asks of the reader, and how meant silences them"; its builder had 116 of 116, so the joining broke it or was changing it. The agent was working on the reader's crash (`walk` in `read.mjs` runs out of stack on some programs, about a quarter of the random ones by the world builder's count), on one source for limits, on the command `wv.mjs` and on four new games in `games/`;
+   - the world is 30 to 35 KB in the games tried, the design allows 25.
 
 ## Next, in this order
 
-1. Finish the points above. Commit wave 0 on `any-race` once both test commands pass and the old race fingerprints are the same.
-2. The owner's test phone is a **Samsung Galaxy A12** (his choice, 28 December 2026). He runs `new/phone/phone-test.html` on it and sends back the text; it was given to him at 22:55. Ask for the result if it is not here. Its numbers set the limits in the design (step 0b).
-3. One thin game, from a wish to a file on that phone (step 2).
+1. Go on with step 1: finish the joining, then its two critics and the repair. Same session: resume `new-engine-step-1`; the three builders are kept, the joining starts again on the files as they are. Tell it to read `new/PROGRESS-join.md` first.
+2. The result of the phone test. The owner's phone is a **Samsung Galaxy A12** (his choice). He has `phone-test.html` and sends back its text; ask for it if it is not here. Its numbers set the limits in the design (step 0b).
+3. One thin game, from a wish to a file on that phone (step 2). With it the look of places: light, sky, colour, scenery, and a critic of looks.
 4. Then steps 3 to 9 of the design, each with its proof. Critics after every step.
 
 ## Warnings
@@ -48,20 +52,20 @@ To read the lab: `git show any-race-lab:kernel/DESIGN.md`, or `git worktree add 
 ## How the owner wants it done
 
 - Opus at high effort does the work, Fable at medium effort only criticises. A critic must prove each problem. Attack, repair, attack again, after every step.
+- **Stop at 90 % of a 5-hour token window**: stop the agents, save, commit, update this file.
 - Commit often, and keep this file true after every step. Push only when the owner says so. No AI is named in commits.
 - Work in parallel, lead with numbers, say plainly what is not proved.
 
 ## Going on after a stop
 
-- Same session: resume the open runs with the Workflow tool, `scriptPath` and `resumeFromRunId`; finished steps are kept.
+- Same session: resume the open run with the Workflow tool, `scriptPath` and `resumeFromRunId`; finished steps are kept.
 
 | Run | What |
 |---|---|
-| `wf_606fd168-751` | Wave 0 |
-| the newest `new-engine-step-1-*.js` in `workflows/` | Phone test, reader, world |
+| `wf_3e9dd11f-a3d` | `new-engine-step-1`: joining, critics, repair |
 
-- New session: read `STATUS.txt` and `workflows/*-results.json` in the lab. The scripts beside them hold every step's task: start the ones marked OPEN again.
-- `save/checkpoint.sh` in the lab saves both automatic branches. It never touches the checkout and never pushes.
+- New session: read `STATUS.txt` and `workflows/*-results.json` in the lab. The scripts beside them hold every step's task: start the ones marked OPEN in the last run again.
+- `save/checkpoint.sh` in the lab saves the temp folder and the checkout to both save branches. **The save every 15 minutes is stopped too: start it again with the work.** It never touches the checkout and never pushes.
 
 # The older racing work (branch `style`)
 
