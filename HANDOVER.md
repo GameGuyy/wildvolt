@@ -1,6 +1,6 @@
 # Handover
 
-Where the work on Wildvolt stands on 28 December 2026, 22:35, for whoever goes on with it: a person or an AI. Read this first, then `MEMORY.md` and `TODO.md` in the same folder (on the owner's Mac only, never in git).
+Where the work on Wildvolt stands on 28 December 2026, 22:40, for whoever goes on with it: a person or an AI. Read this first, then `MEMORY.md` and `TODO.md` in the same folder (on the owner's Mac only, never in git).
 
 ## What is being made
 
@@ -24,7 +24,7 @@ To read the lab: `git show any-race-lab:kernel/DESIGN.md`, or `git worktree add 
 
 1. **Wave 0**, clean seams and stronger checks in the old racing section with no change of behaviour: joined in the checkout, not committed. The agent that joined it reports 544 of 544 for `npm test` and 103 of 106 for `npm run test:browser`. One critic found 3 serious problems, the other is at work, the repair comes after. Then the old section gets nothing new.
 2. **The open design** is decided and attacked three times: `engine/ARCHITECTURE.md`. A tiny safe language in which the agent writes racers, mechanics, places and goals. Fatal problems 0, 0, 0; serious 54, 18, 18. All were answered, 3 of them with "cannot be fixed", which the text says at its end. **The third repair has not been attacked.** It replaces `engine/sections/racing/ARCHITECTURE.md` for all new work. Paths in it such as `attack/repair-3/w` and `parts/` are in the lab.
-3. **Six parts that the design needs**, in `parts/` in the lab, none joined to a game yet: sound and cues, controls and display, robot players and bodies are built, attacked and repaired. Places and the polish meter are in repair.
+3. **Six parts that the design needs**, in `parts/` in the lab, none joined to a game yet: sound and cues, controls and display, robot players, bodies, places and the polish meter. All six are built, attacked and repaired; no repair was attacked again. Seen on pictures: **bodies look good and move believably; places are varied but look like a test scene** (flat loud skies, bare ground, boxes that fill a tunnel). Light, colour and scenery of places need real work before a game can look polished. Their set pieces are still a menu of 10 kinds.
 4. **The new engine has begun**, in `new/` in the lab: a page that tests the owner's phone, the reader and the world. `new/PROGRESS-*.md` say how far each is.
 
 ## Next, in this order
@@ -40,7 +40,7 @@ To read the lab: `git show any-race-lab:kernel/DESIGN.md`, or `git worktree add 
 - **The first prototype (`kernel/lang`) can run any program that a game file contains.** Never give it a file from a stranger. The trial reader in `attack/repair-1` refused the attacker's file.
 - `sealed/fresh-wishes.json` in the lab is for the last test. Nobody who designs or builds may read it.
 - Expected on new wishes: 50 to 70 % whole at first (inferred). A first draft is seldom a good game: of five that could be judged, one was.
-- Bodies need 25 KB of page code, not the 14 KB asked for. A finished page is expected near 343,000 bytes of 400,000 (calculated).
+- Bodies need 30.7 KB of page code, more than twice the 14 KB asked for: they fit only in place of the old car builder (30.4 KB). A finished page is expected near 343,000 bytes of 400,000 (calculated).
 - Nobody has listened to the sounds yet.
 - **The robot players are not a gate to trust alone.** On five new games they judged 7 of 10 right at first (measured). They have no verdict on the engine's cars yet, and they cannot say whether a game is fun.
 - **The repository is on a USB drive that dropped out twice on 28 December, 21:25:51 to 21:33:37 and at 21:47:10 for 3 seconds, both times without a clean unmount.** The cause is not known: cable, port, hub or power. After such a stop run `git fsck` and compare the checkout with `any-race-wip`. `save/checkpoint.sh` also keeps a whole copy of the repository on the internal disk, in the temp folder under `backup/`.
@@ -58,7 +58,6 @@ To read the lab: `git show any-race-lab:kernel/DESIGN.md`, or `git worktree add 
 | Run | What |
 |---|---|
 | `wf_606fd168-751` | Wave 0 |
-| `wf_17a09fc5-949` | Bodies, places, polish meter |
 | the newest `new-engine-step-1-*.js` in `workflows/` | Phone test, reader, world |
 
 - New session: read `STATUS.txt` and `workflows/*-results.json` in the lab. The scripts beside them hold every step's task: start the ones marked OPEN again.
