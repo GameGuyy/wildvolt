@@ -1,14 +1,71 @@
 # Handover
 
-Where the work on Wildvolt stands on 28 December 2026, for whoever goes on with it: a person or an AI.
+Where the work on Wildvolt stands on 28 December 2026, 21:30, for whoever goes on with it: a person or an AI. Read this first, then `MEMORY.md` and `TODO.md` in the same folder (on the owner's Mac only, never in git).
 
-`main` is what is released (v0.1.0). The branches below are unfinished work and may change or fail.
+## What is being made
+
+An engine whose user is an AI agent. A person types a wish for a race game in a chat, the agent writes short text files, the kit builds and test-drives the game, and the person gets one offline HTML file for the phone. **Any** race: characters, mechanics, places and goals are generated, nothing comes from a fixed list, only what the person wants is in the game, and it must look, sound and feel polished. The owner's own examples are examples, never the plan.
+
+## Branches
 
 | Branch | What it holds |
 |---|---|
-| `style` | The next racing version: screens in three styles, words, controls, feel, coins, upgrades, shop, goals, rivals. Go on here |
-| `rewards` | A trial on top of it: faster rivals for players who win every race. One test is red, do not merge it yet |
+| `main` | What is released, v0.1.0 |
+| `any-race` | **Go on here.** Made from `style`. Only on the owner's Mac, not pushed |
+| `any-race-wip` | Automatic saves of the checkout while wave 0 is being joined. Not tested |
+| `any-race-lab` | Automatic saves of the temp folder: the new design, its prototype, the six parts, the critics' reports. `STATUS.txt` says which steps were finished, `LEFT-OUT.txt` what was too big |
+| `style` | The next racing version, the base of all this |
+| `rewards` | Faster rivals for players who win every race. One test is red, do not merge it yet |
 | `models-in-core` | People and a dog made from code, half moved into the core. Paused |
+
+To read the lab: `git show any-race-lab:kernel/DESIGN.md`, or `git worktree add ../wildvolt-lab any-race-lab`.
+
+## Where it stands
+
+1. **Wave 0**, clean seams and stronger checks in the old racing section with no change of behaviour: the three builders are done, the joining runs. Then critics, then repair. After that the old section gets nothing new.
+2. **The open design** is chosen: a tiny safe language in which the agent writes racers, mechanics, places and goals. 33 of 60 wishes that its designer never saw were whole, 25 part, 2 no. The first attack found 0 fatal and 54 serious problems; the repair answered all 54, and a second attack is checking that. Text: `kernel/DESIGN.md` in the lab. It replaces `engine/sections/racing/ARCHITECTURE.md`, which is out of date.
+3. **Six parts that the design needs**, in `parts/` in the lab, none joined to a game yet: sound and cues, controls and display (both attacked and repaired), robot players (in repair), bodies (under attack), places and the polish meter (being built).
+
+## Next, in this order
+
+1. Finish the three points above. Commit wave 0 on `any-race` once `npm test` and `npm run test:browser` pass and the old race fingerprints are the same.
+2. Put the repaired design in the repository in place of `ARCHITECTURE.md`.
+3. One thin game, from a wish to a file on the owner's phone, before anything is widened.
+4. Widen: bodies, places, sound, controls, robots, the guide. Critics after every step.
+5. Games from wishes nobody has seen, then the owner plays, then a review of everything.
+
+The design's own order of work has the proof for each step.
+
+## Warnings
+
+- **Nothing has been measured on a phone.** All times are from a busy Mac.
+- **The first prototype (`kernel/lang`) can run any program that a game file contains.** Never give it a file from a stranger. The trial reader in `attack/repair-1` refused the attacker's file.
+- `sealed/fresh-wishes.json` in the lab is for the last test. Nobody who designs or builds may read it.
+- Expected on new wishes: 50 to 70 % whole at first (inferred). A first draft is seldom a good game: of five that could be judged, one was.
+- Bodies need 25 KB of page code, not the 14 KB asked for. A finished page is expected near 343,000 bytes of 400,000 (calculated).
+- Nobody has listened to the sounds yet.
+
+## How the owner wants it done
+
+- Opus at high effort does the work, Fable at medium effort only criticises. A critic must prove each problem. Attack, repair, attack again, after every step.
+- Commit often, and keep this file true after every step. Push only when the owner says so. No AI is named in commits.
+- Work in parallel, lead with numbers, say plainly what is not proved.
+
+## Going on after a stop
+
+- Same session: resume the open runs with the Workflow tool, `scriptPath` and `resumeFromRunId`; finished steps are kept.
+
+| Run | What |
+|---|---|
+| `wf_606fd168-751` | Wave 0 |
+| `wf_39e70f5f-3d3` | Attack and repair of the design |
+| `wf_17a09fc5-949` | Bodies, places, polish meter |
+| `wf_d7c7d0a5-dfb` | Sound, controls, robot players |
+
+- New session: read `STATUS.txt` and `workflows/*-results.json` in the lab. The scripts beside them hold every step's task: start the ones marked OPEN again.
+- `save/checkpoint.sh` in the lab saves both automatic branches. It never touches the checkout and never pushes.
+
+# The older racing work (branch `style`)
 
 ## Left before the next racing release
 
