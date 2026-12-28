@@ -8,6 +8,8 @@ import { compile } from '../rules/lang.mjs';
 import { buildGame } from '../page.mjs';
 import { drive } from '../rules/drivers.mjs';
 import { STYLES } from '../ui/styles.mjs';
+import { keyOf } from '../../../core/page/store.js';
+import { emptyProgress, toLine } from '../page/save.js';
 import { placeScreen } from '../../../core/kit/screens.mjs';
 import { buildersOf, richPlayer } from '../kit/screens.mjs';
 import { CAR_LENGTH, CAR_WIDTH, createRace, fingerprint, stepRace } from '../rules/sim.mjs';
@@ -309,6 +311,21 @@ describe('racing page', { concurrency: 4 }, () => {
     assert.equal(await third.textContent('.card .note'), game.words.purse_lost);
     assert.equal(await third.textContent('#total'), total);
     assert.equal(await third.textContent('#coinCount'), '0');
+  });
+
+  test('a line with a purse moves the stars into a game without rewards', async (t) => {
+    const rich = emptyProgress(game);
+    rich.purse.coins = 500;
+    rich.races[keyOf(game.races[0].name)] = { stars: 3, best: 80 };
+    const { game: plain } = compile(files.map((file) => ({ ...file, text: file.text.replace(/^rewards\s*\{[^}]*\}/gm, '') })));
+    assert.equal(plain.rewards, undefined);
+    const page = await open(t, { of: plain, name: 'plain' });
+    await page.tap('#openSettings');
+    await page.tap('.card button:has(:text-is("Move progress"))');
+    await page.fill('.line >> nth=1', toLine(rich, 'plain'));
+    await page.tap('.card button:has(:text-is("Use this line"))');
+    assert.match(await page.textContent('.card .note'), /moved/);
+    assert.match(await page.textContent('#total'), /^3 \//);
   });
 
   test('plays on where nothing can be kept, and with a spoiled save', async (t) => {

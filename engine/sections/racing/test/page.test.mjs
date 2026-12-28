@@ -3,6 +3,8 @@
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import { fileURLToPath } from 'node:url';
+import { build } from 'esbuild';
 import { page } from '../../../dist/racing.page.mjs';
 import { shortInShaders, WORDS } from '../../../core/build/shaders.mjs';
 import * as often from '../../../core/build/short.js';
@@ -26,6 +28,23 @@ function play(quality, seconds, time) {
   }
   return seen;
 }
+
+test('what is left in the page of a game without rewards uses no name from the files that were cut out', async () => {
+  const main = fileURLToPath(new URL('../page/main.js', import.meta.url));
+  const { outputFiles } = await build({ entryPoints: [main], bundle: true, write: false, format: 'iife', target: 'es2022', legalComments: 'inline', dropLabels: ['KIT'] });
+  const files = [];
+  const left = outputFiles[0].text.replace(/\/\*! \[(\w+:\w+) \*\/([^]*?)\/\*! \]\1 \*\//g, (_, way, code) => { files.push(code); return ''; })
+    .replace(/"\[(coins:on)": 0,([^]*?)"\]\1": 0,?/g, '').replace(/\/\*[^]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+  assert.ok(files.length >= 10, 'the marks were found');
+  const names = files.flatMap((code) => [...code.matchAll(/^ {2}(?:var|let|const|function|async function|class) (\w+)/gm)].map(([, name]) => name));
+  assert.ok(names.includes('Rewards') && names.includes('unpackPurse'));
+  // Each use has to ask first, at most two lines before, for something that only a game with rewards has.
+  const asks = /\.rewards( \?|\)| &&)|now\.extra \?|end\.pay\)|facts\.steps\)|progress\d*\.purse( \?|\) \{)/;
+  const lines = left.split('\n').filter((line) => line.trim());
+  const used = new RegExp(`(?<![.\\w$])(${names.join('|')})(?![\\w$:])`);
+  const open = lines.filter((line, i) => used.test(line) && !asks.test(lines.slice(Math.max(0, i - 2), i + 1).join('\n')));
+  assert.deepEqual(open.map((line) => line.trim().slice(0, 140)), []);
+});
 
 test('quality comes back to everything at full size when the phone is fast', () => {
   for (const [scale, level] of [[1, LAST], [1, 1], [0.5, LAST], [0.7, 0]]) {

@@ -117,7 +117,7 @@ export function fromLine(text, gameId, game) {
       races[key] = { stars: Number(stars), best: parseInt(best, 36) / 1000 };
     }
   }
-  const found = clean({ opens, car, races, purse: purse && unpackPurse(purse[0]), settings: unpackSettings(flags, STEERS) }, game);
+  const found = clean({ opens, car, races, purse: game.rewards && purse && unpackPurse(purse[0]), settings: unpackSettings(flags, STEERS) }, game);
   if (more && !purse && found.purse) found.purseLost = true;
   return found;
 }
