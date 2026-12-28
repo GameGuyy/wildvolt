@@ -1,6 +1,6 @@
 # Handover
 
-Where the work on Wildvolt stands on 28 December 2026, 21:30, for whoever goes on with it: a person or an AI. Read this first, then `MEMORY.md` and `TODO.md` in the same folder (on the owner's Mac only, never in git).
+Where the work on Wildvolt stands on 28 December 2026, 21:55, for whoever goes on with it: a person or an AI. Read this first, then `MEMORY.md` and `TODO.md` in the same folder (on the owner's Mac only, never in git).
 
 ## What is being made
 
@@ -24,7 +24,7 @@ To read the lab: `git show any-race-lab:kernel/DESIGN.md`, or `git worktree add 
 
 1. **Wave 0**, clean seams and stronger checks in the old racing section with no change of behaviour: the three builders are done, the joining runs. Then critics, then repair. After that the old section gets nothing new.
 2. **The open design** is chosen: a tiny safe language in which the agent writes racers, mechanics, places and goals. 33 of 60 wishes that its designer never saw were whole, 25 part, 2 no. The first attack found 0 fatal and 54 serious problems; the repair answered all 54, and a second attack is checking that. Text: `kernel/DESIGN.md` in the lab. It replaces `engine/sections/racing/ARCHITECTURE.md`, which is out of date.
-3. **Six parts that the design needs**, in `parts/` in the lab, none joined to a game yet: sound and cues, controls and display (both attacked and repaired), robot players (in repair), bodies (under attack), places and the polish meter (being built).
+3. **Six parts that the design needs**, in `parts/` in the lab, none joined to a game yet: sound and cues, controls and display, and robot players are built, attacked and repaired. Bodies are in repair, the polish meter is under attack, places are being built.
 
 ## Next, in this order
 
@@ -44,6 +44,8 @@ The design's own order of work has the proof for each step.
 - Expected on new wishes: 50 to 70 % whole at first (inferred). A first draft is seldom a good game: of five that could be judged, one was.
 - Bodies need 25 KB of page code, not the 14 KB asked for. A finished page is expected near 343,000 bytes of 400,000 (calculated).
 - Nobody has listened to the sounds yet.
+- **The robot players are not a gate to trust alone.** On five new games they judged 7 of 10 right at first (measured). They have no verdict on the engine's cars yet, and they cannot say whether a game is fun.
+- **The repository is on a USB drive that dropped out for some minutes on 28 December, about 21:20 to 21:50.** After such a stop run `git fsck` and compare the checkout with `any-race-wip`. `save/checkpoint.sh` also keeps a whole copy of the repository on the internal disk, in the temp folder under `backup/`.
 
 ## How the owner wants it done
 
