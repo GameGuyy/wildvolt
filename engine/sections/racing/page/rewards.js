@@ -179,7 +179,7 @@ export class Rewards {
     return this.pay;
   }
 
-  /** The card of the finish is open: line after line flies to the purse. A touch shows the end at once. */
+  /** The card of the finish is open: line after line flies to the purse. A touch shows the end at once, and so does every way out. */
   count() {
     const { pay, purse, at, menu } = this;
     const { rows } = pay;
@@ -192,6 +192,7 @@ export class Rewards {
       // What this touch brings under the finger is not pressed by it.
       if (e && !e.target.closest('[data-press]')) this.hush(e);
       waiting.forEach(clearTimeout);
+      this.flying.forEach((coin) => coin.remove());
       cards.removeEventListener('pointerdown', end, true);
       pay.still = true;
       pay.coins = purse.coins;
@@ -199,13 +200,18 @@ export class Rewards {
       cards.getAnimations({ subtree: true }).forEach((one) => one.finish());
       menu.app.cards.again();
     };
-    waiting.push(setTimeout(() => end(), last * 1000 + 400));
+    this.flying = [];
+    this.settle = () => end();
+    waiting.push(setTimeout(this.settle, last * 1000 + 400));
     cards.addEventListener('pointerdown', end, true);
   }
 
+  /** The buttons of the finish. Enter presses one without a touch before it: the count ends first. */
+  settled(press) { return Object.fromEntries(Object.entries(press).map(([name, go]) => [name, (...more) => { this.settle(); go(...more); }])); }
+
   /** The coins of one line go to the purse, which counts them. */
   fly(i, from, to) {
-    const { sound, progress } = this;
+    const { sound, progress, pay, flying } = this;
     const [line, end] = [$(`pay${i}`), seen('coins')];
     const { calm } = progress.settings;
     if (line && end && !calm) {
@@ -219,10 +225,11 @@ export class Rewards {
         coin.animate([{ opacity: 1 }, { transform: `translate(${x * 0.3 + k * 12 - 24}px,${y * 0.3 + 14}px) scale(1.5)`, offset: 0.4 }, { transform: `translate(${x}px,${y}px)` }],
           { duration: 380, delay: k * 35, easing: 'ease-in-out', fill: 'backwards' }).onfinish = () => coin.remove();
         document.body.append(coin);
+        flying.push(coin);
       }
     }
-    setTimeout(() => { if (!this.pay.still) countTo('coinCount', from, to, calm ? 0 : 240); }, calm ? 0 : 300);
-    [0, 1, 2].forEach((k) => setTimeout(() => sound.play('coin', 0.7, 1 + i * 0.12 + k * 0.06), 300 + k * 70));
+    setTimeout(() => { if (!pay.still) countTo('coinCount', from, to, calm ? 0 : 240); }, calm ? 0 : 300);
+    [0, 1, 2].forEach((k) => setTimeout(() => { if (!pay.still) sound.play('coin', 0.7, 1 + i * 0.12 + k * 0.06); }, 300 + k * 70));
   }
 
   // ---- A car is won ----

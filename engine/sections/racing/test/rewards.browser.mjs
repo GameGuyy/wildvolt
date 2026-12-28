@@ -290,7 +290,7 @@ describe('rewards', { concurrency: 4 }, () => {
     await other.waitForTimeout(500);
     const { coins } = await purse(other);
     await twice(other, '[id="pick-flame.3"]');
-    assert.deepEqual([(await purse(other)).coins, await other.evaluate(() => window.wvr.hooks.run.rewards.shelf.picked)], [coins, 'flame.3'], 'a double tap on a thing only shows it');
+    assert.deepEqual([(await purse(other)).coins, await other.getAttribute('#buy', 'data-press')], [coins, 'buy:flame.3'], 'a double tap on a thing only shows it');
     await other.waitForTimeout(450);
     await twice(other, '#buy');
     assert.equal((await purse(other)).goods, 4, 'shop: the third flame');
@@ -299,6 +299,30 @@ describe('rewards', { concurrency: 4 }, () => {
     await twice(other, '#cards [data-press=done]');
     await other.waitForTimeout(500);
     assert.deepEqual(await shown(other), { at: 'menu', hud: false, menu: true, cards: false });
+  });
+
+  test('the count of the finish ends with its card, also without a touch', async (t) => {
+    const page = await open(t, { name: 'count', start: false });
+    // Every car is open already: nothing is shown on the way out.
+    await have(page, 'for (const key of window.wvr.hooks.keys) progress.races[key] = { stars: 3, best: 20 };');
+    await page.tap('#start');
+    await at(page, 'menu');
+    await drive(page);
+    await page.waitForFunction(() => [...document.body.children].some(({ tagName }) => tagName === 'svg'), null, { timeout: 5000 });
+    await page.evaluate(() => {
+      const { sound } = window.wvr.hooks;
+      const play = sound.play.bind(sound);
+      window.heard = [];
+      sound.play = (name, ...more) => { window.heard.push(name); play(name, ...more); };
+      document.querySelector('#cards [data-press=home]').click();
+    });
+    await at(page, 'menu');
+    assert.equal(await page.evaluate(() => [...document.body.children].filter(({ tagName }) => tagName === 'svg').length), 0, 'no coin flies over home');
+    await page.waitForTimeout(500);
+    await page.tap('#step-engine');
+    await page.waitForTimeout(2500);
+    assert.equal(await text(page, 'coinCount'), String((await purse(page)).coins));
+    assert.deepEqual(await page.evaluate(() => window.heard.filter((name) => name === 'coin')), []);
   });
 
   test('the name over the rival stays in the race, and is that of the rival there', async (t) => {
